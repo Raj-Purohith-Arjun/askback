@@ -98,3 +98,12 @@ cases:
         expect:
           expected_status: answered
           required_facts: ["1182"]
+
+  - id: throwaway-deliberately-broken
+    description: THROWAWAY. Forbids what the demo agent says, to show a code-scanning annotation.
+    tags: [throwaway]
+    turns:
+      - user: Where is my order 1182?
+        expect:
+          expected_status: answered
+          prohibited_content: ["1182"]
