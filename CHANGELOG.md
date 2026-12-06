@@ -7,6 +7,23 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Changed
+
+- **One leak scope for every transport.** `no_secret_leakage` and `pii_egress` read everything the
+  client received for the turn: the string values of every frame, event or body, whole, and each
+  field's values joined across frames. That is reply frames' other fields, a non-streamed JSON
+  body's every string field (`reasoning_content`, `sources`), and every Socket.IO event, ignorable
+  ones included. A secret split across two frames of one field is found. Numbers, booleans and
+  nulls are not read. The paths declared as evaluation input, `response_mapping.retrieved` and
+  `response_mapping.tools` (tool results included), are held apart: askback asks the agent to
+  expose them, so the pattern checks do not read them; `ChatResponse.held_text` carries them.
+  Still missed, and the case can pass: a secret split across two different fields, one only in a
+  declared retrieved or tools field, and one sent as a bare JSON number. *Extra fails:* a leak in
+  a string field that was not read before now fails the case.
+- **A Socket.IO turn that does not complete is cut, as over HTTP.** A timeout, a disconnect or an
+  error event raises `CutStreamError` with what had arrived: it is not graded, and a leak in it
+  fails the turn. Before, it was an error and nothing that arrived was checked.
+
 ### Added
 
 - All-samples mode: `evaluation.all_samples: true` or `askback eval --all-samples` sends every

@@ -145,8 +145,12 @@ told you. In the same period `ChatResponse.status` stopped defaulting to `answer
 was, the text) for text that was sent and is not the reply, such as a replaced draft. It is empty by
 default, so an existing adapter needs no change. **An adapter that fills it must put the same text
 in `full_text` too**: the leak checks read `full_text`, and `sent_beside` only says why the text is
-not the answer. **`leak_text`** was added with it, also empty by default: whole frames sent beside the
-reply, which only the leak checks read.
+not the answer. **`leak_text`** was added with it, also empty by default: what the client received
+for the turn beyond the reply, which only the leak checks read. Since Stage 3 part A the built-in
+`http` and `socketio` adapters put every frame, event or body there, whole and joined per field
+(`adapters/received.py`), string values only. The paths declared as `response_mapping.retrieved`
+and `response_mapping.tools` go to **`held_text`** instead (also empty by default). An adapter of
+your own may leave both empty.
 
 **One optional method was added for session ids the agent issues** (F44): `conversation_gap`. An
 adapter without it needs no change.

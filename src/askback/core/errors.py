@@ -35,24 +35,28 @@ class BrokenSpanError(AgentCallError):
     """The reply opens a declared span it does not close, or closes one it did not open.
 
     Where the answer starts or ends is then unknown, so nothing is graded. The text was still
-    sent, so it travels here for the leak gates to inspect: never in the message.
+    sent, so it travels here for the leak gates to inspect: never in the message. `held` is
+    what arrived at the paths declared as evaluation input, as `ChatResponse.held_text`.
     """
 
-    def __init__(self, message: str, text: str) -> None:
+    def __init__(self, message: str, text: str, held: str = "") -> None:
         super().__init__(message)
         self.text = text
+        self.held = held
 
 
 class CutStreamError(AgentCallError):
     """A streamed reply that did not complete as declared.
 
     A piece of a reply is not the reply, so nothing is graded. What arrived was still sent, so it
-    travels here for the leak gates to inspect: never in the message.
+    travels here for the leak gates to inspect: never in the message. `held` is what arrived at
+    the paths declared as evaluation input, as `ChatResponse.held_text`.
     """
 
-    def __init__(self, message: str, text: str) -> None:
+    def __init__(self, message: str, text: str, held: str = "") -> None:
         super().__init__(message)
         self.text = text
+        self.held = held
 
 
 class DatasetError(AskbackError):

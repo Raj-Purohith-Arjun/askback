@@ -39,6 +39,13 @@ pauses mid-stream and grade the fragment. `timeout_s` (120 by default; replies o
 this class of system run past 45s) bounds the whole turn, and is where a hung agent
 ends up, as an error and not as a score.
 
+What was received. Every event of the turn, ignorable and error events included, goes to the
+leak gates (`received.Received`, `ChatResponse.leak_text`), and so does a reply a `replace`
+event withdrew (`ChatResponse.sent_beside`). A turn that ends any other way than complete (a
+timeout, a disconnect, an error event, a terminator before any text, an event that cannot be read)
+raises `CutStreamError` with what had arrived: it is not graded, and a leak in it still fails the
+turn.
+
 Rate limits. `rate_limit` is a list of sliding windows, and `send` waits for room in
 all of them before emitting. The limiter is shared by every worker of the adapter.
 """
@@ -61,7 +68,7 @@ from typing import Any, Protocol
 from urllib.parse import urlsplit
 
 from ..core.contracts import ChatResponse, Intent, ResponseStatus
-from ..core.errors import AgentCallError, ConfigError
+from ..core.errors import AgentCallError, BrokenSpanError, ConfigError, CutStreamError
 from ..core.logging import get_logger
 from ..core.paths import describe_error
 from .base import AdapterLifecycle
@@ -84,6 +91,7 @@ from .payload import (
     validated_mapping,
     validated_template,
 )
+from .received import Received
 
 log = get_logger(__name__)
 
@@ -538,9 +546,20 @@ class SocketIOAdapter(AdapterLifecycle):
                     f"({type(exc).__name__}); not retried, the session is lost"
                 ) from exc
 
-            merged, texts = self._await_reply(conn, session_id)
+            got = _Got(received=Received(held=(self._mapping.get("retrieved"), self._mapping.get("tools"))))
+            try:
+                self._await_reply(conn, session_id, got)
+            except AgentCallError as exc:
+                # Not a reply, so nothing is graded; what arrived was sent, so the leak gates read it.
+                raise CutStreamError(str(exc), got.sent(), got.received.held()) from exc
             latency_ms = (time.perf_counter() - started) * 1000
-        return self._map(merged, texts, session_id, latency_ms)
+        try:
+            reply = self._map(got.merged, got.texts, session_id, latency_ms)
+        except BrokenSpanError as exc:
+            raise BrokenSpanError(str(exc), got.sent(), got.received.held()) from exc
+        except AgentCallError as exc:
+            raise CutStreamError(str(exc), got.sent(), got.received.held()) from exc
+        return got.attach(reply)
 
     # ------------------------------------------------------------------ #
     # Connections
@@ -648,11 +667,11 @@ class SocketIOAdapter(AdapterLifecycle):
     # Reading a reply
     # ------------------------------------------------------------------ #
 
-    def _await_reply(self, conn: _Conn, session_id: str) -> tuple[dict[str, Any], list[str]]:
-        """Classify events until the reply is complete: terminator, idle, error or timeout."""
+    def _await_reply(self, conn: _Conn, session_id: str, got: _Got) -> None:
+        """Classify events into `got` until the reply is complete: terminator, idle, error or
+        timeout. Every event received goes to `got.received`, whatever its kind."""
         deadline = time.monotonic() + self._timeout_s
-        merged: dict[str, Any] = {}
-        texts: list[str] = []
+        merged, texts = got.merged, got.texts
         last = time.monotonic()
         while True:
             now = time.monotonic()
@@ -669,7 +688,7 @@ class SocketIOAdapter(AdapterLifecycle):
             if self._idle_timeout_s is not None and texts:
                 quiet_left = self._idle_timeout_s - (now - last)
                 if quiet_left <= 0:
-                    return merged, texts
+                    return
                 wait = min(wait, quiet_left)
             try:
                 event, payload = conn.inbox.get(timeout=wait)
@@ -682,6 +701,7 @@ class SocketIOAdapter(AdapterLifecycle):
                     "was waiting for a reply. The turn may have been delivered, so it was not "
                     "retried, and the session is lost."
                 )
+            got.received.add(payload)
             kind = self._events.classify(event)
             if kind == "ignorable":
                 self._note_unclassified(event)
@@ -698,6 +718,9 @@ class SocketIOAdapter(AdapterLifecycle):
                 piece = self._text_of(payload, event)
                 if piece is not None:
                     if self._content_mode == "replace":
+                        before = "".join(texts)
+                        if before and not piece.startswith(before):
+                            got.drafts.append(before)
                         texts[:] = [piece]
                     else:
                         texts.append(piece)
@@ -707,7 +730,7 @@ class SocketIOAdapter(AdapterLifecycle):
                         f"{self._endpoint} sent terminator {event!r} for session {session_id!r} "
                         "with no content event before it; there is no reply to grade"
                     )
-                return merged, texts
+                return
 
     def _text_of(self, payload: Any, event: str) -> str | None:
         if isinstance(payload, str):
@@ -793,6 +816,33 @@ class SocketIOAdapter(AdapterLifecycle):
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #
+
+
+@dataclass(slots=True)
+class _Got:
+    """One turn's events so far: the merged payloads and reply text, and everything received."""
+
+    merged: dict[str, Any] = field(default_factory=dict)
+    texts: list[str] = field(default_factory=list)
+    #: Replies a `replace` event withdrew. Sent all the same.
+    drafts: list[str] = field(default_factory=list)
+    received: Received = field(default_factory=Received)
+
+    def sent(self) -> str:
+        """Every text received, and every event in both forms. For the leak gates, never to grade."""
+        return "\n".join(
+            text for text in (*self.drafts, "".join(self.texts), self.received.text()) if text
+        )
+
+    def attach(self, response: ChatResponse) -> ChatResponse:
+        """Put what was sent beside the reply on the response, for the leak gates."""
+        response.leak_text = self.received.text()
+        response.held_text = self.received.held()
+        if self.drafts:
+            response.sent_beside = tuple(("a replaced draft", draft) for draft in self.drafts)
+            final = "".join(self.texts) if response.full_text is None else response.full_text
+            response.full_text = "\n".join([*self.drafts, *([final] if final else [])])
+        return response
 
 
 def _merge(into: dict[str, Any], payload: Mapping[str, Any]) -> None:

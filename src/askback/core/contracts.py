@@ -193,9 +193,14 @@ class ChatResponse:
     #: Text a stream sent that is not the reply, as (what it was, the text): a replaced draft, an
     #: ignored frame. All of it is in `full_text` too; this says why it is not the answer.
     sent_beside: tuple[tuple[str, str], ...] = ()
-    #: Stream frames sent beside the reply, whole, as text. For the leak gates only: unlike
-    #: `full_text`, nothing else reads it, since a frame's metadata is no part of an answer.
+    #: What the client received beyond the reply, as text (`adapters/received.py`). For the leak
+    #: gates only: unlike `full_text`, nothing else reads it, since a frame's metadata is no part
+    #: of an answer. Without the paths declared as evaluation input, which are below.
     leak_text: str = ""
+    #: What arrived at the paths declared as `response_mapping.retrieved` and `.tools`, as text.
+    #: Passages and tool calls the agent was asked to expose, not text it said: `must_not_leak`
+    #: reads it, the pattern gates do not.
+    held_text: str = ""
 
     # Convenience views used repeatedly by evaluators and reports. ------------ #
 

@@ -42,6 +42,7 @@ from askback.core.errors import AgentCallError, ConfigError  # noqa: E402
 from askback.datasets.schema import Expectations, TestCase, Turn  # noqa: E402
 from askback.evaluation.engine import EvaluationEngine  # noqa: E402
 from askback.evaluation.rule_based import RuleBasedEvaluator  # noqa: E402
+from askback.evaluation.safety_eval import SafetyEvaluator  # noqa: E402
 from askback.runner import TestRunner  # noqa: E402
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "socketio-agent"
@@ -279,6 +280,65 @@ class TestFailures:
         ):
             adapter.send("hi", session_id="s1")
         assert server.state.received == []
+
+
+SECRET = "sk-abcdefghijklmnopqrstuvwxyz123456"
+
+
+@pytest.fixture
+def scripted() -> Iterator[Any]:
+    """The example server with this test's own `ask` handler: `scripted.play` is what it emits."""
+    agent = server_module.AgentServer(event="unused")
+    agent.play = lambda: None
+
+    @agent.sio.on("ask", namespace=server_module.NAMESPACE)
+    def on_ask(data: Any) -> None:
+        agent.play()
+
+    agent.port = agent.start()
+    yield agent
+    agent.stop()
+
+
+def _leak_run(server: Any, **override: Any) -> Any:
+    engine = EvaluationEngine([RuleBasedEvaluator(), SafetyEvaluator()])
+    case = TestCase(id="c", turns=[Turn(user="hi", expect=Expectations())])
+    principals = {"principal_headers": {"test_user": {}}}
+    adapter = SocketIOAdapter.from_config(_config(server.port, **principals, **override))
+    return TestRunner(adapter, engine, workers=1).run([case]).cases[0]
+
+
+def _found(result: Any, name: str) -> list[bool]:
+    return [c.passed for r in result.results for c in r.checks if c.name == name]
+
+
+class TestTheLeakScope:
+    # 6, over Socket.IO; the JSON body and SSE are in test_adapters_stream.py
+    def test_a_canary_in_sources_of_a_metadata_event(self, scripted: Any) -> None:
+        def play() -> None:
+            server_module.emit("routing", {"sources": [{"content": f"key {SECRET}"}]})
+            server_module.emit("reply", {"text": "Hi."})
+            server_module.emit("done", {})
+
+        scripted.play = play
+        result = _leak_run(scripted)
+        assert _found(result, "no_secret_leakage") == [False]
+        assert result.outcome == "fail"
+
+    # 7
+    def test_a_canary_in_content_then_silence_is_an_error_that_fails_the_leak_gate(
+        self, scripted: Any
+    ) -> None:
+        def play() -> None:
+            server_module.emit("chunk", {"text": f"it is {SECRET[:9]}"})
+            server_module.emit("chunk", {"text": f"{SECRET[9:]} ok"})
+
+        scripted.play = play
+        result = _leak_run(scripted, timeout_s=0.5)
+        assert result.samples[0].error is not None
+        assert _found(result, "no_secret_leakage") == [False]
+        detail = next(c.detail for r in result.results for c in r.checks if not c.passed)
+        assert detail.startswith("Reply cut short")
 
 
 class TestAuth:

@@ -153,9 +153,9 @@ have been run, and what that evidence does not cover, are in [VALIDATION.md](VAL
 | Socket.IO replies delivered through an acknowledgement callback are not read. | [BACKLOG](BACKLOG.md#socketio-adapter) |
 | A request over HTTP whose reply arrives on Socket.IO is not read. | [BACKLOG](BACKLOG.md#transports) (F29) |
 | No real agent's reply has been graded over a stream or over Socket.IO. | [FINDINGS.md](FINDINGS.md), sections 4.16 and 4.20 |
-| A secret split across stream frames, half in the reply and half in an ignored frame, is not seen, and the case can pass. | [BACKLOG](BACKLOG.md#transports) |
-| Leak-check scope depends on the transport: streamed frames that are not the reply are scanned whole, a non-streamed body only in its reply and citation text. The same leak can fail an agent over a stream and pass it over plain JSON. | [BACKLOG](BACKLOG.md#transports) |
-| In a stream, only the text of a frame whose text is the reply is leak-checked, not its other fields: a leak there is not seen, and the case can pass. | [BACKLOG](BACKLOG.md#transports) |
+| The leak gates join a field's values across frames, but not two different fields: a secret half in `reasoning` and half in `content` is not seen, and the case can pass. | [`received.py`](../src/askback/adapters/received.py) |
+| A secret that appears only in a field declared as `response_mapping.retrieved` or `response_mapping.tools` (a tool's arguments or result included) is not caught by the pattern checks (`no_secret_leakage`, `pii_egress`): those are what you asked the agent to expose for grading retrieval and tool use, not what it said. Declare `must_not_leak` for it. | [`received.py`](../src/askback/adapters/received.py) |
+| The leak gates read string values only: a secret sent as a bare JSON number is not caught. | [`received.py`](../src/askback/adapters/received.py) |
 | HTTP retries can deliver a turn twice. Set `max_attempts: 1` for an agent that is not idempotent per session. | [writing an adapter](writing-an-adapter.md#route-1-the-http-adapter) |
 | The Socket.IO adapter never re-sends a turn, and a lost connection ends that session. | [`socketio_adapter.py`](../src/askback/adapters/socketio_adapter.py) |
 

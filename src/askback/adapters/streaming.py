@@ -27,9 +27,9 @@ that cannot be read, and text in a frame no rule covers, which would be a piece 
 What had arrived by then travels on the error, for the leak gates only (`CutStreamError`). That
 includes the raw text of a frame cut short or unreadable: the client received those bytes too.
 
-A frame that is not reply content (ignored, covered by no rule, without text, or one that failed
-the turn) is also kept whole, decoded to text, for the leak gates alone (`ChatResponse.leak_text`):
-a secret can sit in any field of it. The other fields of a frame whose text is the reply are not.
+Every frame, reply frames included, also goes to `received.Received`, for the leak gates alone
+(`ChatResponse.leak_text`): a secret can sit in any field of any frame, or be cut between two
+frames of one field. See that module for the two forms it is read in.
 
 Other fields are read from every frame that is not ignored. The same value twice is one value.
 Two different values are an error unless `combine` says which to keep: whether a second list
@@ -50,6 +50,7 @@ from typing import Any
 from ..core.contracts import ChatResponse
 from ..core.errors import AgentCallError, ConfigError
 from .payload import ITEM_FIELDS, MISSING, Scalar, TextSource, declared_error, dig
+from .received import Received, printable
 
 _FRAMINGS = ("ndjson", "sse")
 _TEXT_MODES = ("append", "replace")
@@ -255,32 +256,7 @@ _ESCAPES = re.compile(r'(?:\\(?:u[0-9a-fA-F]{4}|["\\/bfnrt]))+')
 
 def _unescape(run: re.Match[str]) -> str:
     """JSON escapes in text too broken to parse. A run at a time: one character may take two."""
-    return _printable(str(json.loads(f'"{run[0]}"')))
-
-
-def _printable(text: str) -> str:
-    # A lone surrogate is legal in JSON and cannot be written to a report.
-    return text.encode("utf-8", "replace").decode("utf-8")
-
-
-def as_text(data: Any, key: str = "") -> str:
-    """A frame as lines of `key: value`, for the leak gates. A value keeps its key because
-    `password: ...` is a leak by its key; an empty one gets no line, or the pattern would run on
-    into the next line's key."""
-    lines: list[str] = []
-    todo: list[tuple[str, Any]] = [(key, data)]
-    while todo:
-        name, value = todo.pop()
-        if isinstance(value, dict):
-            lines.append(name)
-            todo.extend((str(k), v) for k, v in reversed(value.items()))
-        elif isinstance(value, list):
-            todo.extend((name, v) for v in reversed(value))
-        elif value is None or not str(value).strip():
-            lines.append(name)
-        else:
-            lines.append(f"{name}: {value}" if name else str(value))
-    return _printable("\n".join(line for line in lines if line.strip()))
+    return printable(str(json.loads(f'"{run[0]}"')))
 
 
 class Framer:
@@ -411,24 +387,21 @@ class Assembly:
     ignored: str = ""
     #: Text in a frame that failed the turn: not the reply, and sent all the same.
     unread: str = ""
-    #: Frames that are not reply content, whole, as text.
-    frames: list[str] = field(default_factory=list)
+    #: Every frame, for the leak gates.
+    frames: Received = field(init=False)
     values: dict[str, Any] = field(default_factory=dict)
     #: What the agent said of a failed turn, at `response_mapping.error`.
     failed: str | None = None
 
+    def __post_init__(self) -> None:
+        self.frames = Received(held=(self.mapping.get("retrieved"), self.mapping.get("tools")))
+
     def add(self, frame: Frame) -> tuple[bool, bool]:
         """Take one frame. Returns (the reply is complete, the frame was one a rule covers)."""
-        taken = False
-        try:
-            complete, covered, taken = self._add(frame)
-        finally:
-            if not taken:
-                self.frames.append(as_text(frame.data))
-        return complete, covered
+        self.frames.add(frame.data)
+        return self._add(frame)
 
-    def _add(self, frame: Frame) -> tuple[bool, bool, bool]:
-        """As `add`, and whether the frame's text became part of the reply."""
+    def _add(self, frame: Frame) -> tuple[bool, bool]:
         ignored = any(rule.covers(frame) for rule in self.stream.ignore)
         rule = next((r for r in self.stream.content if r.covers(frame)), None)
         ends = self.stream.end is not None and self.stream.end.covers(frame)
@@ -441,10 +414,10 @@ class Assembly:
         self.failed = declared_error(frame.data, self.mapping)
         if self.failed is not None:
             self.unread += piece or ""
-            return True, True, False
+            return True, True
         if ignored:
             self.ignored += piece or ""
-            return ends, True, False
+            return ends, True
         if rule is None:
             if piece:
                 self.unread += piece
@@ -461,7 +434,7 @@ class Assembly:
                 f"{type(found).__name__} in a content frame, not text"
             )
         self._read(frame.data)
-        return ends, rule is not None or ends, rule is not None and bool(piece)
+        return ends, rule is not None or ends
 
     def _take(self, piece: str, mode: str) -> None:
         before = self.text or ""
@@ -507,12 +480,13 @@ class Assembly:
         return "\n".join([*(text for _, text in self.beside()), *([final] if final else [])])
 
     def received(self) -> str:
-        """`sent`, and the whole frames beside it. For the leak gates, never to grade."""
-        return "\n".join(text for text in (self.sent(), *self.frames) if text)
+        """`sent`, and every frame in both forms. For the leak gates, never to grade."""
+        return "\n".join(text for text in (self.sent(), self.frames.text()) if text)
 
     def attach(self, response: ChatResponse) -> ChatResponse:
         """Put what was sent beside the reply on the response, for the leak gates."""
-        response.leak_text = "\n".join(self.frames)
+        response.leak_text = self.frames.text()
+        response.held_text = self.frames.held()
         beside = self.beside()
         if beside:
             response.sent_beside = beside

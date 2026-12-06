@@ -103,6 +103,7 @@ from .payload import unmapped as _unmapped
 from .payload import validated_headers as _validated_headers
 from .payload import validated_mapping as _validated_mapping
 from .payload import validated_template as _validated_template
+from .received import Received
 from .streaming import SENTINEL, Assembly, Framer, stream_from
 
 log = get_logger(__name__)
@@ -331,7 +332,13 @@ class HTTPAdapter(AdapterLifecycle):
             self._note_gap(principal, session_id, "a reply that was sent could not be read")
         streamed: Assembly | None = None
         if self._stream is None:
-            reply = self._map(_json_object(response), session_id, latency_ms)
+            payload = _json_object(response)
+            reply = self._map(payload, session_id, latency_ms)
+            # The whole body reached the client, every field of it: the leak gates read it all,
+            # the paths declared as evaluation input apart (`received.py`).
+            body = Received(held=(self._mapping.get("retrieved"), self._mapping.get("tools")))
+            body.add(payload)
+            reply.leak_text, reply.held_text = body.text(), body.held()
         else:
             streamed, latency_ms = self._receive(response, session_id, latency_ms)
             reply = self._map_stream(streamed, session_id, latency_ms)
@@ -539,6 +546,7 @@ class HTTPAdapter(AdapterLifecycle):
                 f"frame(s); content-type {response.headers.get('content-type', 'none')!r}). "
                 "The turn was delivered and is not retried",
                 "\n".join(t for t in (assembly.received(), framer.unread()) if t),
+                assembly.frames.held(),
             ) from exc
         finally:
             _hang_up(response, reader)
@@ -662,10 +670,10 @@ class HTTPAdapter(AdapterLifecycle):
         try:
             reply = self._respond(streamed.text or "", streamed.values, keys, session_id, latency_ms)
         except BrokenSpanError as exc:
-            raise BrokenSpanError(str(exc), streamed.received()) from exc
+            raise BrokenSpanError(str(exc), streamed.received(), streamed.frames.held()) from exc
         except AgentCallError as exc:
             # An item that cannot be read: an error, which must not hide a leak in what was sent.
-            raise CutStreamError(str(exc), streamed.received()) from exc
+            raise CutStreamError(str(exc), streamed.received(), streamed.frames.held()) from exc
         return streamed.attach(reply)
 
     def _list(self, payload: dict[str, Any], m: Mapping[str, str], key: str) -> list[Any]:
