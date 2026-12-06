@@ -7,6 +7,15 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Added
+
+- All-samples mode: `evaluation.all_samples: true` or `askback eval --all-samples` sends every
+  sample of a sampled case, also those after its pass rule has decided it. They are reported under
+  `beyond_gate` with per-case and per-check k-of-n counts, and change no case's verdict; a critical
+  failure in one fails the run (`beyond_gate_critical` in the summary). Off by default; with it
+  off, a committed fixture checks that a scripted sampled run serialises to the same bytes as
+  before. The HTML and Markdown reports do not show the extra samples yet.
+
 ## [0.4.1] - 2026-12-06
 
 Docs only: refreshes the README and docs shown on PyPI. Nothing else changes: the only code change is the version string.

@@ -6,6 +6,7 @@ same reason - a verdict regression must not hide behind a simulator change.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -257,3 +258,35 @@ def test_baseline_save_never_replaces_the_baseline_without_a_case(
     assert str(report_file) in err
     assert "Traceback" not in err
     assert baseline.read_bytes() == earlier
+
+
+class TestAllSamplesFlag:
+    def test_a_value_that_is_not_true_or_false_is_refused_with_exit_3(
+        self, tmp_path: Any, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from askback.demo import demo_config
+
+        data = demo_config()
+        data["evaluation"]["all_samples"] = "yes"
+        config = tmp_path / "askback.yaml"
+        config.write_text(json.dumps(data), encoding="utf-8")
+        monkeypatch.delenv("ASKBACK_CONFIG", raising=False)
+
+        code = main(["--config", str(config), "eval", "--quiet", "--reports-dir", str(tmp_path)])
+
+        assert code == EXIT_ERROR
+        assert "evaluation.all_samples" in capsys.readouterr().err
+
+    def test_the_flag_runs_the_demo_with_no_config_and_says_what_it_sent(
+        self, tmp_path: Any, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("ASKBACK_CONFIG", raising=False)
+        code = main(
+            ["eval", "--all-samples", "--quiet", "--format", "json", "--reports-dir", str(tmp_path)]
+        )
+
+        out = capsys.readouterr().out
+        assert code == EXIT_OK and "8/8 passed" in out
+        assert "all-samples: 0 extra sample(s) sent beyond the pass rule; 0 critical" in out
+        (written,) = tmp_path.glob("*.json")
+        assert json.loads(written.read_text(encoding="utf-8"))["context"]["all_samples"] is True

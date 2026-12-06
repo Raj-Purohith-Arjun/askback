@@ -98,6 +98,10 @@ evaluation:
   # How often a case that does not declare `samples` is run, each in a fresh session. Leave it
   # at 1 until you are measuring flakiness: raising it multiplies run time and cost by N.
   default_samples: 1
+  # Send every sample of a sampled case, also those after its pass rule has decided it, to see
+  # how often the agent fails rather than only that it did. The extra samples change no case's
+  # verdict; a critical failure in one fails the run. true or false. `eval --all-samples` sets it.
+  all_samples: false
   # A run passes when this share of cases pass.
   suite_pass_rate: 0.8
   # Per-suite floors, checked independently of the global rate. The risky suites are small, so

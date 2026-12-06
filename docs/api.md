@@ -26,7 +26,7 @@ This is what `askback eval` does: the command calls these two functions and prin
 ```python
 evaluate(config, *, dataset=None, suites=None, tags=None, case_ids=None,
          adapter=None, engine=None, workers=None, run_id=None,
-         on_start=None, on_case=None) -> RunReport
+         on_start=None, on_case=None, all_samples=None) -> RunReport
 ```
 
 | Argument | Meaning |
@@ -39,6 +39,7 @@ evaluate(config, *, dataset=None, suites=None, tags=None, case_ids=None,
 | `workers` | instead of `evaluation.parallel_workers` |
 | `on_start` | called once with a `RunPlan` (`cases`, `suites`, `workers`, `judge`) before anything is sent |
 | `on_case` | called with each finished case, **from worker threads** |
+| `all_samples` | `True` or `False` instead of `evaluation.all_samples`; `None` (the default) keeps the config's. Sends every sample of a sampled case ([first-suite.md](first-suite.md#non-determinism-samples)) |
 
 It prints nothing, never exits the process and writes no file. A case the agent fails to
 answer is recorded on the report; a config, suite or selection that cannot be run raises

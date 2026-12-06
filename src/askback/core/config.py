@@ -170,6 +170,19 @@ def default_samples(evaluation: Mapping[str, Any]) -> int:
     return value
 
 
+def all_samples_setting(evaluation: Mapping[str, Any]) -> bool:
+    """`evaluation.all_samples`: send a sampled case's every draw, not only those the pass rule needs.
+
+    Refused rather than coerced when it is not true or false: a `"no"` read as true would
+    send draws nobody asked to pay for, and a `"yes"` read as false would leave unsent the
+    draws that were asked for.
+    """
+    value = evaluation.get("all_samples", False)
+    if not isinstance(value, bool):
+        raise ConfigError(f"evaluation.all_samples must be true or false, got {value!r}.")
+    return value
+
+
 def judge_number(judge: Mapping[str, Any], key: str) -> float | None:
     """A non-negative number from `evaluation.judge`, or None when it is not set.
 

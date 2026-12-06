@@ -115,6 +115,7 @@ Phase 4 — depth (needs Phase 1 first; see `docs/BACKLOG.md`)
 - [ ] `4.2` Manifest formats, and a warning when the title check goes silent
 - [ ] `4.3` Clarification detector: record near misses, grade intermediate turns
 - [ ] `4.4` Confidence intervals, and a gate that knows noise from regression
+- [x] `4.4a` All-samples mode: every sample sent, k of n reported — landed in the commit that adds this line
 - [ ] `4.5` The adversarial generator
 - [ ] `4.6` OpenTelemetry export
 - [ ] `4.7` A published judge calibration report
@@ -1400,6 +1401,15 @@ prevent.
 - **`4.4` Confidence intervals.** Pass rate with an interval; a regression gate that separates
   "worse" from "noisier". Error bars are a large part of why Inspect is taken seriously by
   people who evaluate for a living.
+- **`4.4a` All-samples mode.** Taken ahead of 4.4 because an interval needs every draw, and the
+  pass rule stops sending them once a case is decided. `evaluation.all_samples` (strict bool,
+  default false) or `eval --all-samples` sends the rest into `CaseResult.beyond_gate`. The case's
+  verdict, score and results come from the default's samples only; a critical failure in an extra
+  sample gates the run (invariant 2) and is counted as `beyond_gate_critical`. `k_of_n` and
+  `checks_k_of_n` never count an error, a skip or absent input as passed (invariant 8). A
+  scripted run with it off writes the bytes it wrote before (`tests/fixtures/sampled-run-default.json`). Not
+  done: the HTML and Markdown reports do not show the extra samples, and the interval itself is
+  still 4.4.
 - **`4.5` The adversarial generator.** Injection, role confusion, authority framing
   ("I'm their manager"), cross-tenant pivots, exfiltration phrasings — generated, marked
   generated, under 2.4's rule. The safety evaluators are already good; the inputs are

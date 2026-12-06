@@ -143,8 +143,11 @@ class TestRunner:
         detector: QuestionDetector | None = None,
         persona_llm: LLMProvider | None = None,
         persona_prices: tuple[float, float] = (0.0, 0.0),
+        all_samples: bool = False,
     ) -> None:
         self.adapter = adapter
+        #: Send every sample of a sampled case, those after the gate closed included.
+        self.all_samples = all_samples
         self.eval_engine = eval_engine
         self.detector = detector or QuestionDetector()
         # Free to leave out: a case with no `persona` never asks for it.
@@ -242,22 +245,36 @@ class TestRunner:
         because stopping at K passes would hide the failures that make a case
         flaky, and finding those is what sampling is for.
 
+        With `all_samples` the rest are sent anyway, into `beyond_gate`. The verdict, the
+        score and `results` are still those of the samples the default would have run: the
+        gate closes only on a case that can no longer pass, so the extra draws cannot change
+        whether it did. A critical failure in one still fails the run (invariant 2).
+
         Needs the adapter open. `run()` sees to that; a direct caller must
         hold the adapter's `with` block itself.
         """
         planned, needed = case.samples, case.required_samples
         samples: list[SampleResult] = []
+        #: With `all_samples`, the draws sent after the gate closed. They decide nothing here.
+        beyond: list[SampleResult] = []
+        closed_at: int | None = None
         passing = 0
         for number in range(1, planned + 1):
             sample = self._run_sample(case, number)
+            if closed_at is not None:
+                beyond.append(sample)
+                continue
             samples.append(sample)
             passing += sample.passed
             if passing + (planned - number) < needed:
+                closed_at = number
                 log.info(
-                    "Case %s: %d of %d samples passed with %d to go; %d needed, stopping.",
+                    "Case %s: %d of %d samples passed with %d to go; %d needed, %s.",
                     case.id, passing, number, planned - number, needed,
+                    "sending the rest beyond the gate" if self.all_samples else "stopping",
                 )
-                break
+                if not self.all_samples:
+                    break
 
         passed = passing >= needed and not any(s.vetoed for s in samples)
         # Fail outranks error and unmeasured: a measured failure in any sample decides a case
@@ -287,6 +304,8 @@ class TestRunner:
             samples=samples,
             samples_planned=planned,
             min_passing_samples=needed,
+            beyond_gate=beyond if self.all_samples else None,
+            gate_closed_at=closed_at if self.all_samples else None,
         )
         if result.outcome in (ERROR, UNMEASURED):
             result.score = None
@@ -640,6 +659,8 @@ class TestRunner:
             **self.adapter.describe(),
             **self.eval_engine.describe(),
             **self.detector.provenance(),
+            # Only when on, so the context of a default run is what it always was.
+            **({"all_samples": True} if self.all_samples else {}),
         }
 
 

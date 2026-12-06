@@ -46,7 +46,14 @@ from .adapters.factory import (
     unconfirmed,
 )
 from .adapters.in_process import InProcessEngine
-from .core.config import AppConfig, default_samples, judge_budget, max_degraded, resolve_path
+from .core.config import (
+    AppConfig,
+    all_samples_setting,
+    default_samples,
+    judge_budget,
+    max_degraded,
+    resolve_path,
+)
 from .core.errors import AskbackError, ConfigError
 from .datasets import SUPPORTED_SUFFIXES, TestCase, filter_cases, load_cases
 from .evaluation import safety_eval
@@ -166,6 +173,7 @@ def evaluate(
     run_id: str | None = None,
     on_start: Callable[[RunPlan], None] | None = None,
     on_case: Callable[[CaseResult], None] | None = None,
+    all_samples: bool | None = None,
 ) -> RunReport:
     """Run the selected cases against the agent and return the graded report.
 
@@ -175,7 +183,9 @@ def evaluate(
     where the config's own paths start at the config's folder. `suites`, `tags` and `case_ids`
     narrow the run and are recorded on the report. `adapter` is your own `AgentAdapter`,
     used instead of the one the config names; `engine` is what an `in_process` config
-    drives. `on_case` is called from worker threads.
+    drives. `on_case` is called from worker threads. `all_samples` replaces the config's
+    `evaluation.all_samples` (None keeps it): send every sample of a sampled case, including
+    those after its pass rule has decided it (docs/evaluators.md, "Sampling").
 
     A report is not a verdict: pass it to `gate`. Raises `AskbackError` for a config,
     suite or selection that cannot be run; a case the agent fails to answer is recorded
@@ -186,6 +196,10 @@ def evaluate(
     loaded = _loaded(config)
     settings = loaded.evaluation
     guesses = unconfirmed(loaded)  # a bad list is found before anything is sent
+    # Read even when the argument overrides it: a bad value in the file is still a bad config.
+    every_sample = all_samples_setting(settings)
+    if all_samples is not None:
+        every_sample = all_samples
     selection = {
         name: list(values)
         for name, values in (("suites", suites), ("tags", tags), ("cases", case_ids))
@@ -255,6 +269,7 @@ def evaluate(
                     clarification.price_per_1k_prompt,
                     clarification.price_per_1k_completion,
                 ),
+                all_samples=every_sample,
             ).run(cases, run_id=run_id)
 
     report.selection = selection

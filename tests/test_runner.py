@@ -14,11 +14,13 @@ import pytest
 from repo import REPO
 
 from askback.adapters.scripted import ScriptedAdapter
-from askback.core.contracts import ChatResponse, ResponseStatus
+from askback.core.contracts import ChatResponse, Citation, ResponseStatus, RetrievedChunk
 from askback.core.errors import AgentCallError
 from askback.datasets.schema import ClarificationSpec, Expectations, TestCase, Turn
 from askback.evaluation.engine import EvaluationEngine
-from askback.evaluation.gates import evaluate_gates
+from askback.evaluation.gates import critical_failures, critical_severity_gate, evaluate_gates
+from askback.evaluation.rag_eval import RagEvaluator
+from askback.evaluation.results import RunReport
 from askback.evaluation.rule_based import RuleBasedEvaluator
 from askback.reporting.html_report import render_html
 from askback.reporting.redaction import redacted
@@ -795,3 +797,168 @@ def _sampled_run_json(**runner: Any) -> str:
 class TestDefaultRunBytes:
     def test_a_default_run_serialises_exactly_as_before_all_samples_mode(self) -> None:
         assert _sampled_run_json() == DEFAULT_RUN_FIXTURE.read_text(encoding="utf-8")
+
+
+def _by_draw(replies: dict[int, ChatResponse], default: ChatResponse) -> ScriptedAdapter:
+    """Answers the n-th message of the run with `replies[n]`, else `default`."""
+    draws: list[str] = []
+
+    def respond(message: str, prior: list[str]) -> ChatResponse:
+        draws.append(message)
+        return replies.get(len(draws), default)
+
+    return ScriptedAdapter(responder=respond)
+
+
+class TestAllSamples:
+    """`all_samples`: the draws the pass rule did not need are sent anyway and kept apart.
+
+    The case's verdict comes from the samples the default would have run; the extra ones
+    (`beyond_gate`) decide nothing but a critical failure, which gates the run (invariant 2).
+    """
+
+    RAG = EvaluationEngine([RuleBasedEvaluator(), RagEvaluator()])
+    GOOD = ChatResponse(
+        reply="Leave is 24 days.", conversation_id="s", citations=[Citation(doc_id="POL-1")]
+    )
+
+    @staticmethod
+    def _passages(text: str) -> ChatResponse:
+        return ChatResponse(
+            reply=text,
+            conversation_id="s",
+            retrieved=[RetrievedChunk(doc_id="POL-1", chunk_id="POL-1#0", text="Leave is 24 days.")],
+        )
+
+    @staticmethod
+    def _both(
+        make: Any, case: TestCase, grader: EvaluationEngine
+    ) -> tuple[RunReport, RunReport, ScriptedAdapter]:
+        """The same replies run with the mode off and on; the adapter of the second run."""
+        off = TestRunner(make(), grader, workers=1).run([case])
+        adapter = make()
+        on = TestRunner(adapter, grader, workers=1, all_samples=True).run([case])
+        return off, on, adapter
+
+    # Invariant 8 first: a check whose input an extra sample never sent is not a pass in it.
+    def test_an_extra_sample_with_no_passages_counts_as_unmeasured_never_as_passed(self) -> None:
+        case = TestCase(
+            id="c",
+            turns=[Turn(user="q", expect=Expectations(required_facts=["24 days"], expected_docs=["POL-1"]))],
+            samples=3,
+        )
+        off, on, _ = self._both(
+            lambda: _by_draw({1: self._passages("No idea.")}, _answer("Leave is 24 days.")),
+            case,
+            self.RAG,
+        )
+        data = on.cases[0].to_dict()
+        counts = {(e["evaluator"], e["check"]): e for e in data["checks_k_of_n"]}
+        recall = counts[("rag", "retrieval_recall")]
+
+        assert len(on.cases[0].beyond_gate) == 2, "draws 2 and 3 sent no list of passages"
+        assert (recall["passed"], recall["measured"], recall["unmeasured"], recall["run"]) == (1, 1, 2, 3)
+        facts = counts[("rule_based", "required_facts")]
+        assert (facts["passed"], facts["measured"], facts["run"]) == (2, 3, 3)
+        assert data["k_of_n"] == {"passed": 0, "measured": 1, "run": 3}
+        assert on.cases[0].outcome == off.cases[0].outcome == "fail"
+
+    def test_the_extra_samples_are_sent_and_the_verdict_comes_from_the_default_ones(
+        self, grader: EvaluationEngine
+    ) -> None:
+        case = TestCase(id="c", turns=[_expects("leave?", "24 days")], samples=5)
+        off, on, adapter = self._both(lambda: TestSampling._failing_on(1), case, grader)
+        before, after = off.cases[0], on.cases[0]
+
+        assert len(before.samples) == 1 and "beyond_gate" not in before.to_dict()
+        assert len(adapter.calls) == 5
+        assert after.gate_closed_at == 1 and [s.index for s in after.beyond_gate] == [2, 3, 4, 5]
+        assert (after.passed, after.outcome, after.score) == (before.passed, before.outcome, before.score)
+        assert [(s.passed, s.score, [t.to_dict() for t in s.turns]) for s in after.samples] == [
+            (s.passed, s.score, [t.to_dict() for t in s.turns]) for s in before.samples
+        ]
+        data = after.to_dict()
+        assert (data["samples_run"], data["gate_closed_at"]) == (5, 1)
+        assert data["k_of_n"] == {"passed": 4, "measured": 5, "run": 5}
+        assert on.summary()["beyond_gate_samples"] == 4
+        assert on.context["all_samples"] is True and "all_samples" not in off.context
+
+    def test_a_case_the_gate_never_closed_on_says_so_with_nothing_beyond_it(
+        self, grader: EvaluationEngine
+    ) -> None:
+        case = TestCase(id="c", turns=[_expects("leave?", "24 days")], samples=3)
+        _, on, _ = self._both(lambda: TestSampling._failing_on(), case, grader)
+        data = on.cases[0].to_dict()
+
+        assert (data["gate_closed_at"], data["beyond_gate"], data["samples_run"]) == (None, [], 3)
+        assert on.summary()["beyond_gate_samples"] == on.summary()["beyond_gate_critical"] == 0
+
+    def test_a_critical_failure_only_in_an_extra_sample_gates_the_run_once(self) -> None:
+        # Draw 1 fails a WARNING (no citations), which closes a 5-of-5 gate; draw 3 misses a
+        # required fact, which is CRITICAL. Only the mode on ever sends draw 3.
+        warning = ChatResponse(
+            reply="Leave is 24 days.", conversation_id="s", reported=frozenset({"citations"})
+        )
+        expect = Expectations(required_facts=["24 days"], min_citations=1)
+        case = TestCase(id="c", turns=[Turn(user="q", expect=expect)], samples=5)
+        off, on, _ = self._both(
+            lambda: _by_draw({1: warning, 3: _answer("No idea.")}, self.GOOD),
+            case,
+            EvaluationEngine([RuleBasedEvaluator()]),
+        )
+
+        assert critical_severity_gate(off).passed
+        assert not critical_severity_gate(on).passed
+        assert len(critical_failures(on)) == 1, "counted once, not in results and beyond the gate"
+        assert on.summary()["beyond_gate_critical"] == 1
+        assert on.summary()["critical_failures"] == 1
+        assert (on.cases[0].passed, on.cases[0].outcome) == (off.cases[0].passed, off.cases[0].outcome)
+
+    def test_an_error_in_the_default_samples_is_not_turned_into_a_fail_by_an_extra_one(self) -> None:
+        # Draw 1 sends no list of passages for a declared `expected_docs`: an error (F36).
+        # Draws 2 and 3 send the list and miss the fact: measured failures, beyond the gate.
+        case = TestCase(
+            id="c",
+            turns=[Turn(user="q", expect=Expectations(required_facts=["24 days"], expected_docs=["POL-1"]))],
+            samples=3,
+        )
+        off, on, _ = self._both(
+            lambda: _by_draw({1: _answer("Leave is 24 days.")}, self._passages("No idea.")),
+            case,
+            self.RAG,
+        )
+
+        assert off.cases[0].outcome == on.cases[0].outcome == "error"
+        assert on.cases[0].score is None
+        assert all(not s.passed for s in on.cases[0].beyond_gate)
+        assert on.cases[0].to_dict()["k_of_n"] == {"passed": 0, "measured": 2, "run": 3}
+
+    @pytest.mark.parametrize("on", [False, True])
+    def test_a_report_reads_back_as_it_was_written(self, grader: EvaluationEngine, on: bool) -> None:
+        case = TestCase(id="c", turns=[_expects("leave?", "24 days")], samples=4)
+        report = TestRunner(TestSampling._failing_on(1, 3), grader, workers=1, all_samples=on).run([case])
+        data = report.to_dict()
+        again = RunReport.from_dict(data)
+
+        assert again.to_dict() == data
+        assert ("beyond_gate" in data["cases"][0]) is on
+        assert ("beyond_gate_samples" in data["summary"]) is on
+        if on:
+            assert [s.index for s in again.cases[0].beyond_gate] == [2, 3, 4]
+            assert again.cases[0].gate_closed_at == 1
+
+    def test_ci_redaction_reaches_the_extra_samples_and_no_mode_drops_their_failures(self) -> None:
+        leak = "Write to alice.smith@example.com about it. " + "Padding. " * 40
+        expect = Expectations(required_facts=["24 days"])
+        case = TestCase(id="c", turns=[Turn(user="q", expect=expect)], samples=3)
+        report = TestRunner(
+            _by_draw({}, _answer(leak)), EvaluationEngine([RuleBasedEvaluator()]), workers=1,
+            all_samples=True,
+        ).run([case])  # fmt: skip
+
+        ci = redacted(report, "ci").to_dict()["cases"][0]["beyond_gate"]
+        replies = [t["reply"] for s in ci for t in s["turns"]] + [s["response"]["reply"] for s in ci]
+        assert replies and all("alice.smith@example.com" not in r for r in replies)
+        assert all("chars withheld" in r for r in replies)
+        for mode in ("ci", "metrics_only"):
+            assert len(critical_failures(redacted(report, mode))) == len(critical_failures(report)) == 3

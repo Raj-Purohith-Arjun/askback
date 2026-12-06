@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from ..core.contracts import ChatResponse
+from ..core.contracts import ChatResponse, Severity
 from ..core.errors import DatasetError
 from .base import Check, EvalResult, JudgeUsage, mean_of
 from .clarification import Detection, PersonaUsage, Round
@@ -123,6 +123,25 @@ def graded_failures(
 
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+#: Least first: what `_worse` ranks by.
+_SEVERITY_ORDER = (Severity.INFO, Severity.WARNING, Severity.CRITICAL)
+
+
+def _worse(a: Severity | None, b: Severity | None) -> Severity | None:
+    """The more severe of two, where None is a severity not known yet."""
+    if a is None or b is None:
+        return a or b
+    return max(a, b, key=_SEVERITY_ORDER.index)
+
+
+def _measured(sample: SampleResult) -> bool:
+    """Whether a sample reached a verdict: it passed, or it is neither an error nor unmeasured.
+
+    Read from fields a report keeps, so a sample read back from a file counts the same.
+    """
+    return sample.passed or (sample.error is None and sample.unmeasured is None)
 
 
 @dataclass(slots=True)
@@ -344,6 +363,14 @@ class CaseResult:
     #: The representative sample's `unmeasured`: our gap, so the case neither passed nor
     #: counts as the agent failing it.
     unmeasured: str | None = None
+    #: The samples sent after the pass rule had decided the case (`all_samples`). None when
+    #: the run did not ask for them, which is not the same as a run that sent none. They are
+    #: in no verdict, score or `results` of the case; a critical failure in one still gates
+    #: the run (invariant 2), through `beyond_gate_critical_checks`.
+    beyond_gate: list[SampleResult] | None = None
+    #: The sample after which the pass rule decided the case and the default stops. None when
+    #: it never did, or when `beyond_gate` is None.
+    gate_closed_at: int | None = None
 
     @property
     def outcome(self) -> str:
@@ -407,6 +434,75 @@ class CaseResult:
     def critical_checks(self) -> list[Check]:
         return [c for _, c in graded_failures(self.results, critical=True)]
 
+    @property
+    def beyond_gate_critical_checks(self) -> list[Check]:
+        """Failed CRITICAL checks in the samples beyond the gate. Never also in `critical_checks`:
+        those samples' results are not in `results`."""
+        return [
+            c
+            for s in self.beyond_gate or ()
+            for _, c in graded_failures(s.results, critical=True)
+        ]
+
+    @property
+    def k_of_n(self) -> dict[str, int]:
+        """Over every sample run: how many passed, how many reached a verdict, how many ran.
+
+        A sample in error or unmeasured is not measured, and never passed (invariant 8).
+        """
+        run = [*self.samples, *(self.beyond_gate or ())]
+        return {
+            "passed": sum(1 for s in run if s.passed),
+            "measured": sum(1 for s in run if _measured(s)),
+            "run": len(run),
+        }
+
+    @property
+    def checks_k_of_n(self) -> list[dict[str, Any]]:
+        """Per (turn, evaluator, check) over every sample run, in the order first seen.
+
+        A sample counts once per check. It is failed when any occurrence of the check on that
+        turn failed, passed when every occurrence graded something and passed, and otherwise
+        unmeasured. A declared check that reached no verdict in a sample (its input was
+        never sent, or it was held) counts under `unmeasured`. An undeclared check that did
+        not run, or a turn that was never sent, counts in neither, so `run` minus `measured`
+        minus `unmeasured` is the samples in which the check did not appear as either.
+        """
+        run = [*self.samples, *(self.beyond_gate or ())]
+        rows: dict[tuple[int, str, str], dict[str, Any]] = {}
+        for sample in run:
+            # Per check on this sample: its severity (None until one graded), its verdicts,
+            # and whether a declared occurrence of it reached none.
+            seen: dict[tuple[int, str, str], tuple[Severity | None, list[bool], bool]] = {}
+            for turn in sample.turns:
+                for result in turn.results:
+                    for check in [] if result.skipped else result.checks:
+                        key = (turn.index, result.evaluator, check.name)
+                        severity, verdicts, held = seen.get(key, (None, [], False))
+                        seen[key] = (_worse(severity, check.severity), [*verdicts, check.passed], held)
+                    for name in (*result.declared_unmeasured, *result.declared_absent):
+                        key = (turn.index, result.evaluator, name)
+                        severity, verdicts, _ = seen.get(key, (None, [], True))
+                        seen[key] = (severity, verdicts, True)
+            for (index, evaluator, name), (severity, verdicts, held) in seen.items():
+                row = rows.setdefault(
+                    (index, evaluator, name),
+                    {"turn": index, "evaluator": evaluator, "check": name, "severity": None,
+                     "passed": 0, "measured": 0, "unmeasured": 0},
+                )  # fmt: skip
+                row["severity"] = _worse(row["severity"], severity)
+                failed = not all(verdicts)
+                if failed or not held:
+                    row["measured"] += 1
+                    row["passed"] += not failed
+                else:
+                    row["unmeasured"] += 1
+        # A severity is known only from a check that graded: one never measured has none.
+        return [
+            {**row, "severity": row["severity"].value if row["severity"] else None, "run": len(run)}
+            for row in rows.values()
+        ]
+
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {
             "case_id": self.case_id,
@@ -437,6 +533,15 @@ class CaseResult:
                 passing_samples=self.passing_samples,
                 flaky=self.flaky,
                 samples=[s.to_dict() for s in self.samples],
+            )
+        # Likewise only from a run that asked for every sample, so a default one is unchanged.
+        if self.sampled and self.beyond_gate is not None:
+            data.update(
+                samples_run=len(self.samples) + len(self.beyond_gate),
+                gate_closed_at=self.gate_closed_at,
+                beyond_gate=[s.to_dict() for s in self.beyond_gate],
+                k_of_n=self.k_of_n,
+                checks_k_of_n=self.checks_k_of_n,
             )
         return data
 
@@ -485,6 +590,13 @@ class CaseResult:
             samples_planned=int(data.get("samples_planned", 1)),
             min_passing_samples=int(data.get("min_passing_samples", 1)),
             unmeasured=data.get("unmeasured"),
+            # Absent reads as a run that did not ask for them, never as one that sent none.
+            beyond_gate=[SampleResult.from_dict(s) for s in data["beyond_gate"]]
+            if "beyond_gate" in data
+            else None,
+            gate_closed_at=None
+            if data.get("gate_closed_at") is None
+            else int(data["gate_closed_at"]),
         )
 
 
@@ -551,8 +663,23 @@ class RunReport:
 
     @property
     def critical_failures(self) -> int:
-        """Failed CRITICAL checks. Any one of them fails the run, whatever the pass rate."""
-        return sum(len(c.critical_checks) for c in self.cases)
+        """Failed CRITICAL checks. Any one of them fails the run, whatever the pass rate.
+
+        Those in samples sent beyond a case's gate count too (invariant 2): see
+        `beyond_gate_critical`.
+        """
+        return sum(len(c.critical_checks) + len(c.beyond_gate_critical_checks) for c in self.cases)
+
+    @property
+    def all_samples(self) -> bool:
+        """Whether the run sent every sample of a sampled case (`evaluation.all_samples`)."""
+        return self.context.get("all_samples") is True
+
+    @property
+    def beyond_gate_critical(self) -> int:
+        """The failed CRITICAL checks in samples sent beyond a case's gate. Each is counted here
+        and in `critical_failures`, never in a case's `critical_checks`."""
+        return sum(len(c.beyond_gate_critical_checks) for c in self.cases)
 
     @property
     def unmeasured_cases(self) -> int:
@@ -632,6 +759,13 @@ class RunReport:
         # about cases that were run more than once, and none were.
         if self.sampled:
             summary["flaky"] = len(self.flaky_cases)
+        # Stated even at zero once the run asked for every sample, so silence never reads as
+        # "checked"; absent from a run that did not ask.
+        if self.all_samples:
+            summary.update(
+                beyond_gate_samples=sum(len(c.beyond_gate or ()) for c in self.cases),
+                beyond_gate_critical=self.beyond_gate_critical,
+            )
         # Likewise absent for a free judge: zero calls would claim a metered one ran.
         if (usage := self.judge_usage) is not None:
             summary.update(

@@ -97,8 +97,16 @@ class RunVerdict:
 
 
 def critical_failures(report: RunReport) -> list[tuple[CaseResult, Check]]:
-    """Every failing CRITICAL check in the run, paired with the case that produced it."""
-    return [(case, check) for case in report.cases for check in case.critical_checks]
+    """Every failing CRITICAL check in the run, paired with the case that produced it.
+
+    Including those in samples sent beyond a case's gate (`all_samples`): they decide no case,
+    and they still fail the run (invariant 2).
+    """
+    return [
+        (case, check)
+        for case in report.cases
+        for check in (*case.critical_checks, *case.beyond_gate_critical_checks)
+    ]
 
 
 def pass_rate_gate(report: RunReport, settings: Mapping[str, Any]) -> GateVerdict:

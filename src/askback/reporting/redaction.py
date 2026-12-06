@@ -75,8 +75,13 @@ _METRIC_KEYS = frozenset({
     "samples_planned", "min_passing_samples", "passing_samples", "flaky", "index",
     "session_id", "evaluated", "evaluator", "skipped", "judge", "name", "severity",
     "declared_unmeasured", "declared_absent",
+    # All-samples mode: counts, check names and severities only.
+    "samples_run", "gate_closed_at", "k_of_n", "checks_k_of_n",
 })
-_METRIC_CONTAINERS = frozenset({"results", "checks", "unmeasured_checks", "turns", "samples"})
+# `beyond_gate` holds samples like `samples`: emptied, its critical failures would stop gating.
+_METRIC_CONTAINERS = frozenset(
+    {"results", "checks", "unmeasured_checks", "turns", "samples", "beyond_gate"}
+)
 
 
 def resolve_mode(evaluation: Mapping[str, Any], override: str | None = None) -> str:

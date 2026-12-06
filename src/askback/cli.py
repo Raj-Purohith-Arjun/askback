@@ -242,6 +242,8 @@ def cmd_eval(args: argparse.Namespace) -> int:
         workers=args.workers,
         on_start=started,
         on_case=_progress if not args.quiet else None,
+        # Only ever turns it on: without the flag the config decides, and its default is off.
+        all_samples=True if args.all_samples else None,
     )
 
     formats = [f.strip() for f in args.format.split(",") if f.strip()]
@@ -674,8 +676,23 @@ def _progress(result: CaseResult) -> None:
     line = f"  [{mark}] {result.case_id:<24} {shown(result.score):>4}  {result.message[:58]}"
     if result.sampled:
         flaky = "  FLAKY" if result.flaky else ""
-        line += f"  ({result.passing_samples}/{len(result.samples)} samples{flaky})"
+        beyond = ""
+        if result.beyond_gate is not None:
+            extra = result.beyond_gate
+            beyond = f", {sum(s.passed for s in extra)}/{len(extra)} beyond gate"
+            if result.gate_closed_at is not None:
+                beyond += f", decided at {result.gate_closed_at}"
+        line += f"  ({result.passing_samples}/{len(result.samples)} samples{beyond}{flaky})"
     print(line)
+    if result.sampled and result.beyond_gate is not None:
+        # Only the checks whose draws disagreed: one that always or never passed says
+        # nothing the line above does not.
+        for row in result.checks_k_of_n:
+            if 0 < row["passed"] < row["measured"]:
+                print(
+                    f"         turn {row['turn']} {row['evaluator']}.{row['check']}: "
+                    f"passed {row['passed']} of {row['measured']} measured, {row['run']} run"
+                )
     # The bundled smoke suite is run by people who have not read its file yet.
     if result.suite == SMOKE and (result.error or result.unmeasured):
         print(f"         {result.outcome}: {result.error or result.unmeasured}")
@@ -707,6 +724,12 @@ def _print_summary(
         f"mean score {shown_mean(summary['mean_score'], summary['scored'], summary['total'])}  "
         f"critical failures {summary['critical_failures']}{flaky}{judge}  in {report.duration_s:.1f}s"
     )
+    if "beyond_gate_samples" in summary:
+        print(
+            f"all-samples: {summary['beyond_gate_samples']} extra sample(s) sent beyond the pass "
+            f"rule; {summary['beyond_gate_critical']} critical failure(s) only in them "
+            "(these gate the run)."
+        )
     if report.unmeasured_checks:
         print(
             f"{report.unmeasured_checks} check(s) could not be measured: neither passed nor "
@@ -965,6 +988,12 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--quiet", action="store_true", help="Do not print per-case lines")
     ev.add_argument("--compare-baseline", action="store_true", help="Also run the regression gate")
     ev.add_argument("--baseline", help="Baseline report path")
+    ev.add_argument(
+        "--all-samples",
+        action="store_true",
+        help="Send every sample of a sampled case, including those after its pass rule "
+        "decided it. They change no case's verdict; a critical failure in one fails the run",
+    )
     ev.add_argument(
         "--fail-on-unmeasured",
         action="store_true",

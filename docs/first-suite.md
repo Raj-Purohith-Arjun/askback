@@ -272,6 +272,18 @@ above `samples` is refused when the file loads. `evaluation.default_samples` set
 number for cases that do not say; raise it only when you are measuring flakiness, because
 it multiplies run time, and judge cost, by N.
 
+The run stops sending a case's samples once the passes it still needs outnumber the samples
+left: in a 5-of-5 case whose first sample fails, the other four are not sent, because they
+cannot change the verdict. To see how often the agent fails, not only that it did, set
+`evaluation.all_samples: true` or pass `askback eval --all-samples`. Every sample is then sent.
+The verdict, the score and the checks of the case are still those of the samples the default
+would have sent; the others are reported under `beyond_gate`, and a critical failure in one of
+them fails the run, counted in the summary as `beyond_gate_critical`. A sampled case in such a
+run also reports `samples_run`, `gate_closed_at` (the sample at which the verdict was decided,
+or null), `k_of_n` (passed, measured and run, over every sample) and `checks_k_of_n` (the same
+per turn and check). A sample or check that was in error or had no input counts as run, never
+as passed or measured. None of these fields is written by a run without the setting.
+
 ## Other formats
 
 CSV and XLSX are one row per case, so one turn per case: `id`, `message`, and each
