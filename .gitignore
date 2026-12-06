@@ -59,3 +59,7 @@ examples/validation/*/local/
 examples/validation/*/data/
 examples/validation/*/.env*
 examples/validation/*/*.token
+
+# Coverage data from pytest-cov: local output, rebuilt by every test run.
+.coverage
+.coverage.*

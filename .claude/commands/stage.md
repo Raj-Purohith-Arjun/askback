@@ -83,7 +83,8 @@ echo "$review"
 ```
 
 Call the `reviewer` agent. Give it that path and the task text, and nothing else: not your reasons,
-and not your summary.
+and not your summary. If the task text names a sha of a commit made in this run, describe that
+commit in words instead: the reviewer answers UNREVIEWABLE when a named commit is not in the file.
 
 The review runs once. Do not argue with its findings. Act on the last line of its answer:
 

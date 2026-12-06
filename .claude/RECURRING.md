@@ -7,10 +7,14 @@ continue. Add a row when a new error recurs.
 "First seen" is `2026-12-06 (recorded)` where the date the error first happened was not
 written down; that is the date the row was recorded, not a first occurrence.
 
-| Symptom | First seen | Workaround | Fix idea |
+A row is removed once a change to this repository stops the error happening; the last column
+says why each remaining row has not been fixed that way. Removed so far: the `reviewer` agent
+answering UNREVIEWABLE because the task text named a commit that did not exist yet (step 7 of
+`stage.md` now says to describe such a commit in words).
+
+| Symptom | First seen | Workaround | Why it stays |
 |---|---|---|---|
-| A push is refused by `.claude/hooks/push_guard.py` when it is chained with other commands. The hook also fires on any Bash command whose text merely contains the word "push" (a heredoc, a commit message) | 2026-12-06 (recorded) | Run `git push origin main` as its own command, with nothing joined to it. To write text that mentions a push, use the Write or Edit tool, not a shell heredoc | None needed: the hook reads the command line, so the form is the rule |
-| `sed -i` fails or edits the wrong thing on macOS (BSD `sed` wants `sed -i ''`) | 2026-12-06 (recorded) | Use the Edit tool, not `sed` | Use the Edit tool, or a short Python script, where a command must run on both |
-| `git commit -m` used together with `-F` is refused or ignores one of them | 2026-12-06 (recorded) | Write the message to a file outside the tree and use `git commit -F` alone | None needed |
-| `git stash pop` fails (conflict, or the stash is not what you expect) | 2026-12-06 (recorded) | Do not stash: `stage.md` stops on a dirty tree anyway. If a stash already exists, `git stash show -p`, then apply the hunks by hand | None needed |
-| The `reviewer` agent answers UNREVIEWABLE | 2026-12-06 (recorded) | The task text named commits that do not exist yet. Describe the change in words and never name a future sha | State in `stage.md` that the task text must not name a sha |
+| A push is refused by `.claude/hooks/push_guard.py` when it is chained with other commands. The hook also fires on any Bash command whose text merely contains the word "push" (a heredoc, a commit message) | 2026-12-06 (recorded) | Run `git push origin main` as its own command, with nothing joined to it. To write text that mentions a push, use the Write or Edit tool, not a shell heredoc | The hook matches the command text on purpose; narrowing what it matches is a decision about the guard, not one edit |
+| `sed -i` fails or edits the wrong thing on macOS (BSD `sed` wants `sed -i ''`) | 2026-12-06 (recorded) | Use the Edit tool, not `sed` | The cause is the platform's `sed`, not a file in this repository |
+| `git commit -m` used together with `-F` is refused or ignores one of them | 2026-12-06 (recorded) | Write the message to a file outside the tree and use `git commit -F` alone | `stage.md` step 4 already says to use `-F`; the row is the workaround for when that is not followed |
+| `git stash pop` fails (conflict, or the stash is not what you expect) | 2026-12-06 (recorded) | Do not stash: `stage.md` stops on a dirty tree anyway. If a stash already exists, `git stash show -p`, then apply the hunks by hand | No script, hook or command file in this repository runs `git stash`; the error comes from an ad hoc command, which no edit here prevents |
