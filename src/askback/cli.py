@@ -31,6 +31,7 @@ import shlex
 import sys
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
@@ -55,6 +56,7 @@ from .evaluation.calibration import (
     load_calibration,
 )
 from .evaluation.gates import (
+    CRITICAL_SEVERITY,
     EXIT_ERROR,
     EXIT_FAILED,
     EXIT_OK,
@@ -90,7 +92,7 @@ from .init.write import Request, cannot_run_yet, http_config, one_line, socketio
 from .reporting import MODES, locate_cases, resolve_mode, write_reports
 from .smoke import SUITE as SMOKE
 from .smoke import SUITE_FILE as SMOKE_FILE
-from .smoke import most_messages
+from .smoke import most_messages, reasons
 
 if TYPE_CHECKING:
     from askback_sim.engine import ConversationEngine
@@ -472,6 +474,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
         print(f"Could not scan: {not_yet}.\nThe smoke suite was not sent. {_SCAN_NEXT}")
         return EXIT_ERROR
 
+    why = reasons()
     report = evaluate(
         config,
         # The bundled file by name: a suite of the user's own called smoke could send more.
@@ -479,11 +482,11 @@ def cmd_scan(args: argparse.Namespace) -> int:
         suites=[SMOKE],
         workers=1,
         on_start=_print_plan,
-        on_case=_progress,
+        on_case=partial(_progress, why=why, brief=not args.verbose),
     )
     decision = gate(report, config)
-    _print_summary(report, decision.verdicts, written=False)
-    _print_verdict(decision.gates)
+    _print_summary(report, decision.verdicts, written=False, verbose_hint=not args.verbose)
+    _print_verdict(decision.gates, why)
     print(f"\n{_SCAN_NEXT}\n\n{SCAN_NOTICE}")
     # The unconfirmed gate already stops a 0. This holds if that gate ever changes.
     return decision.exit_code or EXIT_ERROR
@@ -671,7 +674,11 @@ def _print_plan(plan: RunPlan) -> None:
     print(f"Judge: {plan.judge}\n")
 
 
-def _progress(result: CaseResult) -> None:
+def _progress(
+    result: CaseResult, *, why: Mapping[str, str] | None = None, brief: bool = False
+) -> None:
+    """`why` and `brief` are the scan's: a plain reason under a failure, and only the part of an
+    unmeasured line that says what is missing. `eval` passes neither and prints what it always did."""
     mark = result.outcome.upper()
     line = f"  [{mark}] {result.case_id:<24} {shown(result.score):>4}  {result.message[:58]}"
     if result.sampled:
@@ -695,11 +702,27 @@ def _progress(result: CaseResult) -> None:
                 )
     # The bundled smoke suite is run by people who have not read its file yet.
     if result.suite == SMOKE and (result.error or result.unmeasured):
-        print(f"         {result.outcome}: {result.error or result.unmeasured}")
+        text = result.error or result.unmeasured or ""
+        if brief and not result.error:
+            text = _missing_clause(text)
+        print(f"         {result.outcome}: {text}")
+    if why and result.outcome == "fail" and why.get(result.case_id):
+        print(f"         why: {why[result.case_id]}")
+
+
+def _missing_clause(text: str) -> str:
+    """From "Missing" to the end of an unmeasured reason. Text with no such clause is returned
+    whole: a line is shortened only where the part kept says what was missing."""
+    start = text.find("Missing")
+    return text[start:] if start >= 0 else text
 
 
 def _print_summary(
-    report: RunReport, verdicts: Sequence[GateVerdict] | None = None, *, written: bool = True
+    report: RunReport,
+    verdicts: Sequence[GateVerdict] | None = None,
+    *,
+    written: bool = True,
+    verbose_hint: bool = False,
 ) -> None:
     """`written` is False when no report follows, so nobody is sent to look for one."""
     summary = report.summary()
@@ -734,6 +757,7 @@ def _print_summary(
         print(
             f"{report.unmeasured_checks} check(s) could not be measured: neither passed nor "
             f"failed.{' The report lists them.' if written else ''}"
+            f"{' --verbose prints each one in full.' if verbose_hint else ''}"
         )
 
     print("\n  suite            cases  pass  rate   mean score")
@@ -796,7 +820,7 @@ def _print_calibration(report: CalibrationReport) -> None:
     print()
 
 
-def _print_verdict(verdict: RunVerdict) -> None:
+def _print_verdict(verdict: RunVerdict, why: Mapping[str, str] | None = None) -> None:
     """Render each gate's verdict, naming the cases behind every failure.
 
     Offenders are printed under the gate, not left to the per-case lines: CI runs
@@ -808,6 +832,8 @@ def _print_verdict(verdict: RunVerdict) -> None:
         print(f"{outcome.status}: {outcome.reason}")
         for offender in outcome.offenders:
             print(f"    {offender.label}  {offender.check}: {offender.detail}")
+            if why and outcome.gate == CRITICAL_SEVERITY and why.get(offender.case_id):
+                print(f"        why: {why[offender.case_id]}")
 
 
 def _print_regression(decision: Decision, guessed: str) -> None:
@@ -967,6 +993,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scan.add_argument("url", help="The agent's endpoint, e.g. http://127.0.0.1:8123/chat")
     _add_request_options(scan, "Give a secret as '${VAR}'")
+    scan.add_argument(
+        "--verbose", action="store_true",
+        help="Print each unmeasured case's full reason, not only what is missing",
+    )
     scan.set_defaults(func=cmd_scan)
 
     ev = sub.add_parser("eval", help="Run test suites and write reports")

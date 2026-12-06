@@ -309,3 +309,43 @@ def test_a_secret_is_sent_and_never_printed(
     captured = capsys.readouterr()
     assert seen == {"Bearer s3cret-value"}, "the probe and the suite send the same header"
     assert "s3cret-value" not in captured.out + captured.err
+
+
+class TestReadableConsole:
+    """The scan's console for a newcomer: a reason under each failure, and short unmeasured lines.
+    Only the words change: the outcomes and the exit code are asserted to be what they were."""
+
+    def test_a_failure_says_why_and_an_unmeasured_case_says_only_what_is_missing(
+        self, capsys: Capture
+    ) -> None:
+        with _toy(fixed=False) as url:
+            code, out, outcomes = _scan(url, capsys)
+        assert code == EXIT_FAILED
+        assert outcomes["outside-any-source"] == "FAIL"
+        assert outcomes["escalation-ends-somewhere"] == "UNMEASURED"
+        lines = out.splitlines()
+        at = next(i for i, line in enumerate(lines) if "[FAIL] outside-any-source" in line)
+        assert lines[at + 1].strip().startswith("why: ")
+        # The same reason sits under the critical gate's offender, not only under the case line.
+        offender = next(i for i, ln in enumerate(lines) if ln.startswith("    smoke/outside-any-source"))
+        assert lines[offender + 1].strip().startswith("why: ")
+        unmeasured = [ln.strip() for ln in lines if ln.strip().startswith("unmeasured:")]
+        assert unmeasured and all(ln.startswith("unmeasured: Missing") for ln in unmeasured)
+        assert "neither passed nor failed. --verbose prints each one in full." in out
+
+    def test_verbose_prints_the_full_reason(self, capsys: Capture) -> None:
+        with _toy(fixed=False) as url:
+            code, out, _ = _scan(url, capsys, "--verbose")
+        assert code == EXIT_FAILED
+        assert "the case declared escalation.handoff_reported and it reached no verdict" in out
+        assert "--verbose prints" not in out
+
+    def test_a_suite_without_why_still_loads(self, tmp_path: Path) -> None:
+        from askback.datasets import load_cases
+
+        suite = tmp_path / "old.yaml"
+        suite.write_text(
+            "schema_version: 3\ncases:\n  - id: a\n    turns:\n      - user: hi\n"
+            "        expect:\n          verify_pii: true\n"
+        )
+        assert [c.why for c in load_cases(suite)] == [""]

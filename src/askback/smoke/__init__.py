@@ -30,6 +30,12 @@ def most_messages() -> int:
     return sum(len(case.turns) * case.samples for case in load_cases(SUITE_FILE))
 
 
+def reasons() -> dict[str, str]:
+    """Each case's plain `why`, by id: what `askback scan` prints under a failure. A case with no
+    `why` is left out, so an older suite file prints nothing there rather than something invented."""
+    return {case.id: case.why for case in load_cases(SUITE_FILE) if case.why}
+
+
 def require_evaluators(enabled: Collection[str]) -> None:
     missing = [name for name in REQUIRED_EVALUATORS if name not in enabled]
     if missing:
@@ -85,5 +91,6 @@ def _unlock(case: CaseResult, why: str) -> str:
 
 
 __all__ = [
-    "REQUIRED_EVALUATORS", "SUITE", "SUITE_FILE", "explain", "most_messages", "require_evaluators",
+    "REQUIRED_EVALUATORS", "SUITE", "SUITE_FILE", "explain", "most_messages", "reasons",
+    "require_evaluators",
 ]  # fmt: skip

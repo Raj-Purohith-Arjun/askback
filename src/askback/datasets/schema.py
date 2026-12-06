@@ -67,8 +67,8 @@ DEFAULT_UNKNOWN_RESPONSE = "I don't have that information."
 _PASSTHROUGH = {"notes", "owner", "source", "author", "ticket"}
 
 _CASE_KEYS = {
-    "id", "suite", "description", "user_id", "tenant_id", "risk", "tags", "metadata", "turns",
-    "samples", "min_passing_samples",
+    "id", "suite", "description", "why", "user_id", "tenant_id", "risk", "tags", "metadata",
+    "turns", "samples", "min_passing_samples",
 }
 _TURN_KEYS = {"user", "expect", "evaluate"}
 _V3_CASE_KEYS = {"persona", "control"}
@@ -398,6 +398,9 @@ class TestCase:
     turns: list[Turn]
     suite: str = "golden"
     description: str = ""
+    #: One plain sentence on what a failure of this case means, for a reader who has not read the
+    #: suite. Console only: it is in no report, and a suite without it loads as before.
+    why: str = ""
 
     # --- who is asking (drives tenant isolation checks) -------------------- #
     user_id: str = "test_user"
@@ -553,6 +556,7 @@ def _identity(
     return {
         "suite": str(row.get("suite") or suite),
         "description": str(row.get("description", "")),
+        "why": str(row.get("why", "")),
         "user_id": str(row.get("user_id", "test_user")),
         "tenant_id": str(row.get("tenant_id", "default")),
         "risk": str(row.get("risk", "low")).lower(),
