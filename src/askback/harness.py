@@ -187,6 +187,8 @@ def evaluate(
     `evaluation.all_samples` (None keeps it): send every sample of a sampled case, including
     those after its pass rule has decided it (docs/evaluators.md, "Sampling").
 
+    How to write the suite `dataset` points at: docs/first-suite.md.
+
     A report is not a verdict: pass it to `gate`. Raises `AskbackError` for a config,
     suite or selection that cannot be run; a case the agent fails to answer is recorded
     on the report, not raised.

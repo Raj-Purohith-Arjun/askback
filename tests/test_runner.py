@@ -23,6 +23,7 @@ from askback.evaluation.rag_eval import RagEvaluator
 from askback.evaluation.results import RunReport
 from askback.evaluation.rule_based import RuleBasedEvaluator
 from askback.reporting.html_report import render_html
+from askback.reporting.markdown_report import render_markdown
 from askback.reporting.redaction import redacted
 from askback.runner import TestRunner
 
@@ -913,6 +914,11 @@ class TestAllSamples:
         assert on.summary()["beyond_gate_critical"] == 1
         assert on.summary()["critical_failures"] == 1
         assert (on.cases[0].passed, on.cases[0].outcome) == (off.cases[0].passed, off.cases[0].outcome)
+        # The Markdown count of one names its case, and says why the case itself still passed.
+        listed = render_markdown(on)
+        assert "Cases with a failing critical check (1)" in listed
+        assert "(only in samples beyond the pass rule)" in listed
+        assert "Cases with a failing critical check" not in render_markdown(off)
 
     def test_an_error_in_the_default_samples_is_not_turned_into_a_fail_by_an_extra_one(self) -> None:
         # Draw 1 sends no list of passages for a declared `expected_docs`: an error (F36).

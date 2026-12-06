@@ -86,10 +86,15 @@ def render_markdown(report: RunReport, *, gates: Sequence[GateVerdict] | None = 
         for suite, row in report.by_suite().items()
     ]
 
+    # Beyond-gate failures gate the run and are in "Critical failures" above, so the cases behind
+    # them are listed too, or the count would name nothing.
     critical = [
-        f"- `{case.suite}/{case.case_id}`: {', '.join(dict.fromkeys(c.name for c in case.critical_checks))}"
+        f"- `{case.suite}/{case.case_id}`: "
+        f"{', '.join(dict.fromkeys(c.name for c in (*case.critical_checks, *beyond)))}"
+        f"{'' if case.critical_checks else ' (only in samples beyond the pass rule)'}"
         for case in report.cases
-        if case.critical_checks
+        for beyond in [case.beyond_gate_critical_checks]
+        if case.critical_checks or beyond
     ]
     if critical:
         lines += ["", f"### Cases with a failing critical check ({len(critical)})", ""]
