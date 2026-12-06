@@ -7,6 +7,7 @@ evidence that it still did.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -760,3 +761,37 @@ class TestOneOutcomePrecedence:
         case = self._run(adapter, TestCase(id="c", turns=[Turn(user="q", expect=expect)]))
 
         assert case.outcome == "error"
+
+
+#: A run with every sampling shape in it (stopped early, passed on every draw, flaky, run
+#: once), written from `main` before all-samples mode existed. A default run must keep
+#: serialising to exactly these bytes.
+DEFAULT_RUN_FIXTURE = REPO / "tests" / "fixtures" / "sampled-run-default.json"
+
+
+def _sampled_run_json(**runner: Any) -> str:
+    """The scripted run behind `DEFAULT_RUN_FIXTURE`, as the JSON writer formats it."""
+    draws: dict[str, int] = {}
+
+    def respond(message: str, prior: list[str]) -> ChatResponse:
+        draws[message] = draws.get(message, 0) + 1
+        right = {"stops?": False, "passes?": True, "flaky?": draws[message] != 2, "once?": True}
+        text = "Leave is 24 days." if right[message] else "No idea."
+        # A fixed trace id: the default is random, and these bytes are compared whole.
+        return ChatResponse(reply=text, conversation_id="scripted", trace_id="trace_fixture")
+
+    cases = [
+        TestCase(id=name, turns=[_expects(f"{name}?", "24 days")], samples=n, min_passing_samples=k)
+        for name, n, k in (("stops", 4, 3), ("passes", 3, 3), ("flaky", 3, 2), ("once", 1, None))
+    ]
+    adapter = ScriptedAdapter(responder=respond)
+    grader = EvaluationEngine([RuleBasedEvaluator()])
+    report = TestRunner(adapter, grader, workers=1, **runner).run(cases, run_id="run_fixture")
+    report.started_at = report.finished_at = "2026-12-06T00:00:00+00:00"
+    report.duration_s = 0.0
+    return json.dumps(redacted(report, "full").to_dict(), indent=2)
+
+
+class TestDefaultRunBytes:
+    def test_a_default_run_serialises_exactly_as_before_all_samples_mode(self) -> None:
+        assert _sampled_run_json() == DEFAULT_RUN_FIXTURE.read_text(encoding="utf-8")

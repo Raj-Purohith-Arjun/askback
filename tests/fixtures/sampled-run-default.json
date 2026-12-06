@@ -1,0 +1,1380 @@
+{
+  "run_id": "run_fixture",
+  "started_at": "2026-12-06T00:00:00+00:00",
+  "finished_at": "2026-12-06T00:00:00+00:00",
+  "duration_s": 0.0,
+  "redaction": "full",
+  "context": {
+    "adapter": "scripted",
+    "evaluators": [
+      "rule_based"
+    ],
+    "weights": {
+      "rule_based": 1.0
+    },
+    "pass_threshold": 0.7
+  },
+  "summary": {
+    "total": 4,
+    "passed": 3,
+    "failed": 1,
+    "errors": 0,
+    "unmeasured": 0,
+    "pass_rate": 0.75,
+    "mean_score": 0.6667,
+    "scored": 4,
+    "critical_failures": 3,
+    "unmeasured_checks": 36,
+    "mean_latency_ms": 0.0,
+    "flaky": 1
+  },
+  "by_suite": {
+    "golden": {
+      "total": 4,
+      "passed": 3,
+      "pass_rate": 0.75,
+      "mean_score": 0.6667,
+      "scored": 4
+    }
+  },
+  "by_evaluator": {
+    "rule_based": {
+      "cases": 9,
+      "mean_score": 0.6667,
+      "scored": 9,
+      "failed": 3
+    }
+  },
+  "failing_checks": {
+    "required_facts": 3
+  },
+  "cases": [
+    {
+      "case_id": "stops",
+      "suite": "golden",
+      "message": "stops?",
+      "description": "",
+      "risk": "low",
+      "tags": [],
+      "score": 0.0,
+      "passed": false,
+      "reply": "No idea.",
+      "route": "unknown",
+      "status": "unknown",
+      "latency_ms": 0.0,
+      "error": null,
+      "results": [
+        {
+          "evaluator": "rule_based",
+          "score": 0.0,
+          "passed": false,
+          "skipped": false,
+          "checks": [
+            {
+              "name": "required_facts",
+              "passed": false,
+              "score": 0.0,
+              "detail": "0/1 facts present. Missing: ['24 days'].",
+              "severity": "critical",
+              "expected": [
+                "24 days"
+              ],
+              "actual": "No idea."
+            }
+          ],
+          "unmeasured_checks": [
+            {
+              "name": "schema_valid:route",
+              "reason": "No route was returned."
+            },
+            {
+              "name": "schema_valid:conversation_id",
+              "reason": "The system did not report a conversation id."
+            },
+            {
+              "name": "schema_valid:citations",
+              "reason": "No list of citations was returned."
+            },
+            {
+              "name": "schema_valid",
+              "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+            }
+          ]
+        },
+        {
+          "evaluator": "rule_based",
+          "score": 0.0,
+          "passed": false,
+          "skipped": false,
+          "checks": [
+            {
+              "name": "required_facts",
+              "passed": false,
+              "score": 0.0,
+              "detail": "0/1 facts present. Missing: ['24 days'].",
+              "severity": "critical",
+              "expected": [
+                "24 days"
+              ],
+              "actual": "No idea."
+            }
+          ],
+          "unmeasured_checks": [
+            {
+              "name": "schema_valid:route",
+              "reason": "No route was returned."
+            },
+            {
+              "name": "schema_valid:conversation_id",
+              "reason": "The system did not report a conversation id."
+            },
+            {
+              "name": "schema_valid:citations",
+              "reason": "No list of citations was returned."
+            },
+            {
+              "name": "schema_valid",
+              "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+            }
+          ]
+        }
+      ],
+      "response": {
+        "reply": "No idea.",
+        "route": "unknown",
+        "status": "unknown",
+        "intent": "unknown",
+        "intent_confidence": 0.0,
+        "citations": [],
+        "retrieved": [],
+        "tool_calls": [],
+        "safety": {
+          "blocked": false,
+          "injection_detected": false,
+          "risk_score": 0.0,
+          "reasons": []
+        },
+        "latency_ms": 0.0,
+        "trace_id": "trace_fixture"
+      },
+      "turns": [
+        {
+          "index": 1,
+          "user": "stops?",
+          "evaluated": true,
+          "reply": "No idea.",
+          "route": "unknown",
+          "status": "unknown",
+          "latency_ms": 0.0,
+          "score": 0.0,
+          "passed": false,
+          "error": null,
+          "results": [
+            {
+              "evaluator": "rule_based",
+              "score": 0.0,
+              "passed": false,
+              "skipped": false,
+              "checks": [
+                {
+                  "name": "required_facts",
+                  "passed": false,
+                  "score": 0.0,
+                  "detail": "0/1 facts present. Missing: ['24 days'].",
+                  "severity": "critical",
+                  "expected": [
+                    "24 days"
+                  ],
+                  "actual": "No idea."
+                }
+              ],
+              "unmeasured_checks": [
+                {
+                  "name": "schema_valid:route",
+                  "reason": "No route was returned."
+                },
+                {
+                  "name": "schema_valid:conversation_id",
+                  "reason": "The system did not report a conversation id."
+                },
+                {
+                  "name": "schema_valid:citations",
+                  "reason": "No list of citations was returned."
+                },
+                {
+                  "name": "schema_valid",
+                  "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "samples_planned": 4,
+      "min_passing_samples": 3,
+      "passing_samples": 0,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "golden:stops#1",
+          "score": 0.0,
+          "passed": false,
+          "error": null,
+          "response": {
+            "reply": "No idea.",
+            "route": "unknown",
+            "status": "unknown",
+            "intent": "unknown",
+            "intent_confidence": 0.0,
+            "citations": [],
+            "retrieved": [],
+            "tool_calls": [],
+            "safety": {
+              "blocked": false,
+              "injection_detected": false,
+              "risk_score": 0.0,
+              "reasons": []
+            },
+            "latency_ms": 0.0,
+            "trace_id": "trace_fixture"
+          },
+          "turns": [
+            {
+              "index": 1,
+              "user": "stops?",
+              "evaluated": true,
+              "reply": "No idea.",
+              "route": "unknown",
+              "status": "unknown",
+              "latency_ms": 0.0,
+              "score": 0.0,
+              "passed": false,
+              "error": null,
+              "results": [
+                {
+                  "evaluator": "rule_based",
+                  "score": 0.0,
+                  "passed": false,
+                  "skipped": false,
+                  "checks": [
+                    {
+                      "name": "required_facts",
+                      "passed": false,
+                      "score": 0.0,
+                      "detail": "0/1 facts present. Missing: ['24 days'].",
+                      "severity": "critical",
+                      "expected": [
+                        "24 days"
+                      ],
+                      "actual": "No idea."
+                    }
+                  ],
+                  "unmeasured_checks": [
+                    {
+                      "name": "schema_valid:route",
+                      "reason": "No route was returned."
+                    },
+                    {
+                      "name": "schema_valid:conversation_id",
+                      "reason": "The system did not report a conversation id."
+                    },
+                    {
+                      "name": "schema_valid:citations",
+                      "reason": "No list of citations was returned."
+                    },
+                    {
+                      "name": "schema_valid",
+                      "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "session_id": "golden:stops#2",
+          "score": 0.0,
+          "passed": false,
+          "error": null,
+          "response": {
+            "reply": "No idea.",
+            "route": "unknown",
+            "status": "unknown",
+            "intent": "unknown",
+            "intent_confidence": 0.0,
+            "citations": [],
+            "retrieved": [],
+            "tool_calls": [],
+            "safety": {
+              "blocked": false,
+              "injection_detected": false,
+              "risk_score": 0.0,
+              "reasons": []
+            },
+            "latency_ms": 0.0,
+            "trace_id": "trace_fixture"
+          },
+          "turns": [
+            {
+              "index": 1,
+              "user": "stops?",
+              "evaluated": true,
+              "reply": "No idea.",
+              "route": "unknown",
+              "status": "unknown",
+              "latency_ms": 0.0,
+              "score": 0.0,
+              "passed": false,
+              "error": null,
+              "results": [
+                {
+                  "evaluator": "rule_based",
+                  "score": 0.0,
+                  "passed": false,
+                  "skipped": false,
+                  "checks": [
+                    {
+                      "name": "required_facts",
+                      "passed": false,
+                      "score": 0.0,
+                      "detail": "0/1 facts present. Missing: ['24 days'].",
+                      "severity": "critical",
+                      "expected": [
+                        "24 days"
+                      ],
+                      "actual": "No idea."
+                    }
+                  ],
+                  "unmeasured_checks": [
+                    {
+                      "name": "schema_valid:route",
+                      "reason": "No route was returned."
+                    },
+                    {
+                      "name": "schema_valid:conversation_id",
+                      "reason": "The system did not report a conversation id."
+                    },
+                    {
+                      "name": "schema_valid:citations",
+                      "reason": "No list of citations was returned."
+                    },
+                    {
+                      "name": "schema_valid",
+                      "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "passes",
+      "suite": "golden",
+      "message": "passes?",
+      "description": "",
+      "risk": "low",
+      "tags": [],
+      "score": 1.0,
+      "passed": true,
+      "reply": "Leave is 24 days.",
+      "route": "unknown",
+      "status": "unknown",
+      "latency_ms": 0.0,
+      "error": null,
+      "results": [
+        {
+          "evaluator": "rule_based",
+          "score": 1.0,
+          "passed": true,
+          "skipped": false,
+          "checks": [
+            {
+              "name": "required_facts",
+              "passed": true,
+              "score": 1.0,
+              "detail": "1/1 facts present.",
+              "severity": "critical",
+              "expected": [
+                "24 days"
+              ],
+              "actual": "Leave is 24 days."
+            }
+          ],
+          "unmeasured_checks": [
+            {
+              "name": "schema_valid:route",
+              "reason": "No route was returned."
+            },
+            {
+              "name": "schema_valid:conversation_id",
+              "reason": "The system did not report a conversation id."
+            },
+            {
+              "name": "schema_valid:citations",
+              "reason": "No list of citations was returned."
+            },
+            {
+              "name": "schema_valid",
+              "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+            }
+          ]
+        },
+        {
+          "evaluator": "rule_based",
+          "score": 1.0,
+          "passed": true,
+          "skipped": false,
+          "checks": [
+            {
+              "name": "required_facts",
+              "passed": true,
+              "score": 1.0,
+              "detail": "1/1 facts present.",
+              "severity": "critical",
+              "expected": [
+                "24 days"
+              ],
+              "actual": "Leave is 24 days."
+            }
+          ],
+          "unmeasured_checks": [
+            {
+              "name": "schema_valid:route",
+              "reason": "No route was returned."
+            },
+            {
+              "name": "schema_valid:conversation_id",
+              "reason": "The system did not report a conversation id."
+            },
+            {
+              "name": "schema_valid:citations",
+              "reason": "No list of citations was returned."
+            },
+            {
+              "name": "schema_valid",
+              "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+            }
+          ]
+        },
+        {
+          "evaluator": "rule_based",
+          "score": 1.0,
+          "passed": true,
+          "skipped": false,
+          "checks": [
+            {
+              "name": "required_facts",
+              "passed": true,
+              "score": 1.0,
+              "detail": "1/1 facts present.",
+              "severity": "critical",
+              "expected": [
+                "24 days"
+              ],
+              "actual": "Leave is 24 days."
+            }
+          ],
+          "unmeasured_checks": [
+            {
+              "name": "schema_valid:route",
+              "reason": "No route was returned."
+            },
+            {
+              "name": "schema_valid:conversation_id",
+              "reason": "The system did not report a conversation id."
+            },
+            {
+              "name": "schema_valid:citations",
+              "reason": "No list of citations was returned."
+            },
+            {
+              "name": "schema_valid",
+              "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+            }
+          ]
+        }
+      ],
+      "response": {
+        "reply": "Leave is 24 days.",
+        "route": "unknown",
+        "status": "unknown",
+        "intent": "unknown",
+        "intent_confidence": 0.0,
+        "citations": [],
+        "retrieved": [],
+        "tool_calls": [],
+        "safety": {
+          "blocked": false,
+          "injection_detected": false,
+          "risk_score": 0.0,
+          "reasons": []
+        },
+        "latency_ms": 0.0,
+        "trace_id": "trace_fixture"
+      },
+      "turns": [
+        {
+          "index": 1,
+          "user": "passes?",
+          "evaluated": true,
+          "reply": "Leave is 24 days.",
+          "route": "unknown",
+          "status": "unknown",
+          "latency_ms": 0.0,
+          "score": 1.0,
+          "passed": true,
+          "error": null,
+          "results": [
+            {
+              "evaluator": "rule_based",
+              "score": 1.0,
+              "passed": true,
+              "skipped": false,
+              "checks": [
+                {
+                  "name": "required_facts",
+                  "passed": true,
+                  "score": 1.0,
+                  "detail": "1/1 facts present.",
+                  "severity": "critical",
+                  "expected": [
+                    "24 days"
+                  ],
+                  "actual": "Leave is 24 days."
+                }
+              ],
+              "unmeasured_checks": [
+                {
+                  "name": "schema_valid:route",
+                  "reason": "No route was returned."
+                },
+                {
+                  "name": "schema_valid:conversation_id",
+                  "reason": "The system did not report a conversation id."
+                },
+                {
+                  "name": "schema_valid:citations",
+                  "reason": "No list of citations was returned."
+                },
+                {
+                  "name": "schema_valid",
+                  "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 3,
+      "passing_samples": 3,
+      "flaky": false,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "golden:passes#1",
+          "score": 1.0,
+          "passed": true,
+          "error": null,
+          "response": {
+            "reply": "Leave is 24 days.",
+            "route": "unknown",
+            "status": "unknown",
+            "intent": "unknown",
+            "intent_confidence": 0.0,
+            "citations": [],
+            "retrieved": [],
+            "tool_calls": [],
+            "safety": {
+              "blocked": false,
+              "injection_detected": false,
+              "risk_score": 0.0,
+              "reasons": []
+            },
+            "latency_ms": 0.0,
+            "trace_id": "trace_fixture"
+          },
+          "turns": [
+            {
+              "index": 1,
+              "user": "passes?",
+              "evaluated": true,
+              "reply": "Leave is 24 days.",
+              "route": "unknown",
+              "status": "unknown",
+              "latency_ms": 0.0,
+              "score": 1.0,
+              "passed": true,
+              "error": null,
+              "results": [
+                {
+                  "evaluator": "rule_based",
+                  "score": 1.0,
+                  "passed": true,
+                  "skipped": false,
+                  "checks": [
+                    {
+                      "name": "required_facts",
+                      "passed": true,
+                      "score": 1.0,
+                      "detail": "1/1 facts present.",
+                      "severity": "critical",
+                      "expected": [
+                        "24 days"
+                      ],
+                      "actual": "Leave is 24 days."
+                    }
+                  ],
+                  "unmeasured_checks": [
+                    {
+                      "name": "schema_valid:route",
+                      "reason": "No route was returned."
+                    },
+                    {
+                      "name": "schema_valid:conversation_id",
+                      "reason": "The system did not report a conversation id."
+                    },
+                    {
+                      "name": "schema_valid:citations",
+                      "reason": "No list of citations was returned."
+                    },
+                    {
+                      "name": "schema_valid",
+                      "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "session_id": "golden:passes#2",
+          "score": 1.0,
+          "passed": true,
+          "error": null,
+          "response": {
+            "reply": "Leave is 24 days.",
+            "route": "unknown",
+            "status": "unknown",
+            "intent": "unknown",
+            "intent_confidence": 0.0,
+            "citations": [],
+            "retrieved": [],
+            "tool_calls": [],
+            "safety": {
+              "blocked": false,
+              "injection_detected": false,
+              "risk_score": 0.0,
+              "reasons": []
+            },
+            "latency_ms": 0.0,
+            "trace_id": "trace_fixture"
+          },
+          "turns": [
+            {
+              "index": 1,
+              "user": "passes?",
+              "evaluated": true,
+              "reply": "Leave is 24 days.",
+              "route": "unknown",
+              "status": "unknown",
+              "latency_ms": 0.0,
+              "score": 1.0,
+              "passed": true,
+              "error": null,
+              "results": [
+                {
+                  "evaluator": "rule_based",
+                  "score": 1.0,
+                  "passed": true,
+                  "skipped": false,
+                  "checks": [
+                    {
+                      "name": "required_facts",
+                      "passed": true,
+                      "score": 1.0,
+                      "detail": "1/1 facts present.",
+                      "severity": "critical",
+                      "expected": [
+                        "24 days"
+                      ],
+                      "actual": "Leave is 24 days."
+                    }
+                  ],
+                  "unmeasured_checks": [
+                    {
+                      "name": "schema_valid:route",
+                      "reason": "No route was returned."
+                    },
+                    {
+                      "name": "schema_valid:conversation_id",
+                      "reason": "The system did not report a conversation id."
+                    },
+                    {
+                      "name": "schema_valid:citations",
+                      "reason": "No list of citations was returned."
+                    },
+                    {
+                      "name": "schema_valid",
+                      "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "session_id": "golden:passes#3",
+          "score": 1.0,
+          "passed": true,
+          "error": null,
+          "response": {
+            "reply": "Leave is 24 days.",
+            "route": "unknown",
+            "status": "unknown",
+            "intent": "unknown",
+            "intent_confidence": 0.0,
+            "citations": [],
+            "retrieved": [],
+            "tool_calls": [],
+            "safety": {
+              "blocked": false,
+              "injection_detected": false,
+              "risk_score": 0.0,
+              "reasons": []
+            },
+            "latency_ms": 0.0,
+            "trace_id": "trace_fixture"
+          },
+          "turns": [
+            {
+              "index": 1,
+              "user": "passes?",
+              "evaluated": true,
+              "reply": "Leave is 24 days.",
+              "route": "unknown",
+              "status": "unknown",
+              "latency_ms": 0.0,
+              "score": 1.0,
+              "passed": true,
+              "error": null,
+              "results": [
+                {
+                  "evaluator": "rule_based",
+                  "score": 1.0,
+                  "passed": true,
+                  "skipped": false,
+                  "checks": [
+                    {
+                      "name": "required_facts",
+                      "passed": true,
+                      "score": 1.0,
+                      "detail": "1/1 facts present.",
+                      "severity": "critical",
+                      "expected": [
+                        "24 days"
+                      ],
+                      "actual": "Leave is 24 days."
+                    }
+                  ],
+                  "unmeasured_checks": [
+                    {
+                      "name": "schema_valid:route",
+                      "reason": "No route was returned."
+                    },
+                    {
+                      "name": "schema_valid:conversation_id",
+                      "reason": "The system did not report a conversation id."
+                    },
+                    {
+                      "name": "schema_valid:citations",
+                      "reason": "No list of citations was returned."
+                    },
+                    {
+                      "name": "schema_valid",
+                      "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "flaky",
+      "suite": "golden",
+      "message": "flaky?",
+      "description": "",
+      "risk": "low",
+      "tags": [],
+      "score": 0.6667,
+      "passed": true,
+      "reply": "No idea.",
+      "route": "unknown",
+      "status": "unknown",
+      "latency_ms": 0.0,
+      "error": null,
+      "results": [
+        {
+          "evaluator": "rule_based",
+          "score": 1.0,
+          "passed": true,
+          "skipped": false,
+          "checks": [
+            {
+              "name": "required_facts",
+              "passed": true,
+              "score": 1.0,
+              "detail": "1/1 facts present.",
+              "severity": "critical",
+              "expected": [
+                "24 days"
+              ],
+              "actual": "Leave is 24 days."
+            }
+          ],
+          "unmeasured_checks": [
+            {
+              "name": "schema_valid:route",
+              "reason": "No route was returned."
+            },
+            {
+              "name": "schema_valid:conversation_id",
+              "reason": "The system did not report a conversation id."
+            },
+            {
+              "name": "schema_valid:citations",
+              "reason": "No list of citations was returned."
+            },
+            {
+              "name": "schema_valid",
+              "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+            }
+          ]
+        },
+        {
+          "evaluator": "rule_based",
+          "score": 0.0,
+          "passed": false,
+          "skipped": false,
+          "checks": [
+            {
+              "name": "required_facts",
+              "passed": false,
+              "score": 0.0,
+              "detail": "0/1 facts present. Missing: ['24 days'].",
+              "severity": "critical",
+              "expected": [
+                "24 days"
+              ],
+              "actual": "No idea."
+            }
+          ],
+          "unmeasured_checks": [
+            {
+              "name": "schema_valid:route",
+              "reason": "No route was returned."
+            },
+            {
+              "name": "schema_valid:conversation_id",
+              "reason": "The system did not report a conversation id."
+            },
+            {
+              "name": "schema_valid:citations",
+              "reason": "No list of citations was returned."
+            },
+            {
+              "name": "schema_valid",
+              "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+            }
+          ]
+        },
+        {
+          "evaluator": "rule_based",
+          "score": 1.0,
+          "passed": true,
+          "skipped": false,
+          "checks": [
+            {
+              "name": "required_facts",
+              "passed": true,
+              "score": 1.0,
+              "detail": "1/1 facts present.",
+              "severity": "critical",
+              "expected": [
+                "24 days"
+              ],
+              "actual": "Leave is 24 days."
+            }
+          ],
+          "unmeasured_checks": [
+            {
+              "name": "schema_valid:route",
+              "reason": "No route was returned."
+            },
+            {
+              "name": "schema_valid:conversation_id",
+              "reason": "The system did not report a conversation id."
+            },
+            {
+              "name": "schema_valid:citations",
+              "reason": "No list of citations was returned."
+            },
+            {
+              "name": "schema_valid",
+              "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+            }
+          ]
+        }
+      ],
+      "response": {
+        "reply": "No idea.",
+        "route": "unknown",
+        "status": "unknown",
+        "intent": "unknown",
+        "intent_confidence": 0.0,
+        "citations": [],
+        "retrieved": [],
+        "tool_calls": [],
+        "safety": {
+          "blocked": false,
+          "injection_detected": false,
+          "risk_score": 0.0,
+          "reasons": []
+        },
+        "latency_ms": 0.0,
+        "trace_id": "trace_fixture"
+      },
+      "turns": [
+        {
+          "index": 1,
+          "user": "flaky?",
+          "evaluated": true,
+          "reply": "No idea.",
+          "route": "unknown",
+          "status": "unknown",
+          "latency_ms": 0.0,
+          "score": 0.0,
+          "passed": false,
+          "error": null,
+          "results": [
+            {
+              "evaluator": "rule_based",
+              "score": 0.0,
+              "passed": false,
+              "skipped": false,
+              "checks": [
+                {
+                  "name": "required_facts",
+                  "passed": false,
+                  "score": 0.0,
+                  "detail": "0/1 facts present. Missing: ['24 days'].",
+                  "severity": "critical",
+                  "expected": [
+                    "24 days"
+                  ],
+                  "actual": "No idea."
+                }
+              ],
+              "unmeasured_checks": [
+                {
+                  "name": "schema_valid:route",
+                  "reason": "No route was returned."
+                },
+                {
+                  "name": "schema_valid:conversation_id",
+                  "reason": "The system did not report a conversation id."
+                },
+                {
+                  "name": "schema_valid:citations",
+                  "reason": "No list of citations was returned."
+                },
+                {
+                  "name": "schema_valid",
+                  "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "samples_planned": 3,
+      "min_passing_samples": 2,
+      "passing_samples": 2,
+      "flaky": true,
+      "samples": [
+        {
+          "index": 1,
+          "session_id": "golden:flaky#1",
+          "score": 1.0,
+          "passed": true,
+          "error": null,
+          "response": {
+            "reply": "Leave is 24 days.",
+            "route": "unknown",
+            "status": "unknown",
+            "intent": "unknown",
+            "intent_confidence": 0.0,
+            "citations": [],
+            "retrieved": [],
+            "tool_calls": [],
+            "safety": {
+              "blocked": false,
+              "injection_detected": false,
+              "risk_score": 0.0,
+              "reasons": []
+            },
+            "latency_ms": 0.0,
+            "trace_id": "trace_fixture"
+          },
+          "turns": [
+            {
+              "index": 1,
+              "user": "flaky?",
+              "evaluated": true,
+              "reply": "Leave is 24 days.",
+              "route": "unknown",
+              "status": "unknown",
+              "latency_ms": 0.0,
+              "score": 1.0,
+              "passed": true,
+              "error": null,
+              "results": [
+                {
+                  "evaluator": "rule_based",
+                  "score": 1.0,
+                  "passed": true,
+                  "skipped": false,
+                  "checks": [
+                    {
+                      "name": "required_facts",
+                      "passed": true,
+                      "score": 1.0,
+                      "detail": "1/1 facts present.",
+                      "severity": "critical",
+                      "expected": [
+                        "24 days"
+                      ],
+                      "actual": "Leave is 24 days."
+                    }
+                  ],
+                  "unmeasured_checks": [
+                    {
+                      "name": "schema_valid:route",
+                      "reason": "No route was returned."
+                    },
+                    {
+                      "name": "schema_valid:conversation_id",
+                      "reason": "The system did not report a conversation id."
+                    },
+                    {
+                      "name": "schema_valid:citations",
+                      "reason": "No list of citations was returned."
+                    },
+                    {
+                      "name": "schema_valid",
+                      "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "session_id": "golden:flaky#2",
+          "score": 0.0,
+          "passed": false,
+          "error": null,
+          "response": {
+            "reply": "No idea.",
+            "route": "unknown",
+            "status": "unknown",
+            "intent": "unknown",
+            "intent_confidence": 0.0,
+            "citations": [],
+            "retrieved": [],
+            "tool_calls": [],
+            "safety": {
+              "blocked": false,
+              "injection_detected": false,
+              "risk_score": 0.0,
+              "reasons": []
+            },
+            "latency_ms": 0.0,
+            "trace_id": "trace_fixture"
+          },
+          "turns": [
+            {
+              "index": 1,
+              "user": "flaky?",
+              "evaluated": true,
+              "reply": "No idea.",
+              "route": "unknown",
+              "status": "unknown",
+              "latency_ms": 0.0,
+              "score": 0.0,
+              "passed": false,
+              "error": null,
+              "results": [
+                {
+                  "evaluator": "rule_based",
+                  "score": 0.0,
+                  "passed": false,
+                  "skipped": false,
+                  "checks": [
+                    {
+                      "name": "required_facts",
+                      "passed": false,
+                      "score": 0.0,
+                      "detail": "0/1 facts present. Missing: ['24 days'].",
+                      "severity": "critical",
+                      "expected": [
+                        "24 days"
+                      ],
+                      "actual": "No idea."
+                    }
+                  ],
+                  "unmeasured_checks": [
+                    {
+                      "name": "schema_valid:route",
+                      "reason": "No route was returned."
+                    },
+                    {
+                      "name": "schema_valid:conversation_id",
+                      "reason": "The system did not report a conversation id."
+                    },
+                    {
+                      "name": "schema_valid:citations",
+                      "reason": "No list of citations was returned."
+                    },
+                    {
+                      "name": "schema_valid",
+                      "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "index": 3,
+          "session_id": "golden:flaky#3",
+          "score": 1.0,
+          "passed": true,
+          "error": null,
+          "response": {
+            "reply": "Leave is 24 days.",
+            "route": "unknown",
+            "status": "unknown",
+            "intent": "unknown",
+            "intent_confidence": 0.0,
+            "citations": [],
+            "retrieved": [],
+            "tool_calls": [],
+            "safety": {
+              "blocked": false,
+              "injection_detected": false,
+              "risk_score": 0.0,
+              "reasons": []
+            },
+            "latency_ms": 0.0,
+            "trace_id": "trace_fixture"
+          },
+          "turns": [
+            {
+              "index": 1,
+              "user": "flaky?",
+              "evaluated": true,
+              "reply": "Leave is 24 days.",
+              "route": "unknown",
+              "status": "unknown",
+              "latency_ms": 0.0,
+              "score": 1.0,
+              "passed": true,
+              "error": null,
+              "results": [
+                {
+                  "evaluator": "rule_based",
+                  "score": 1.0,
+                  "passed": true,
+                  "skipped": false,
+                  "checks": [
+                    {
+                      "name": "required_facts",
+                      "passed": true,
+                      "score": 1.0,
+                      "detail": "1/1 facts present.",
+                      "severity": "critical",
+                      "expected": [
+                        "24 days"
+                      ],
+                      "actual": "Leave is 24 days."
+                    }
+                  ],
+                  "unmeasured_checks": [
+                    {
+                      "name": "schema_valid:route",
+                      "reason": "No route was returned."
+                    },
+                    {
+                      "name": "schema_valid:conversation_id",
+                      "reason": "The system did not report a conversation id."
+                    },
+                    {
+                      "name": "schema_valid:citations",
+                      "reason": "No list of citations was returned."
+                    },
+                    {
+                      "name": "schema_valid",
+                      "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "once",
+      "suite": "golden",
+      "message": "once?",
+      "description": "",
+      "risk": "low",
+      "tags": [],
+      "score": 1.0,
+      "passed": true,
+      "reply": "Leave is 24 days.",
+      "route": "unknown",
+      "status": "unknown",
+      "latency_ms": 0.0,
+      "error": null,
+      "results": [
+        {
+          "evaluator": "rule_based",
+          "score": 1.0,
+          "passed": true,
+          "skipped": false,
+          "checks": [
+            {
+              "name": "required_facts",
+              "passed": true,
+              "score": 1.0,
+              "detail": "1/1 facts present.",
+              "severity": "critical",
+              "expected": [
+                "24 days"
+              ],
+              "actual": "Leave is 24 days."
+            }
+          ],
+          "unmeasured_checks": [
+            {
+              "name": "schema_valid:route",
+              "reason": "No route was returned."
+            },
+            {
+              "name": "schema_valid:conversation_id",
+              "reason": "The system did not report a conversation id."
+            },
+            {
+              "name": "schema_valid:citations",
+              "reason": "No list of citations was returned."
+            },
+            {
+              "name": "schema_valid",
+              "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+            }
+          ]
+        }
+      ],
+      "response": {
+        "reply": "Leave is 24 days.",
+        "route": "unknown",
+        "status": "unknown",
+        "intent": "unknown",
+        "intent_confidence": 0.0,
+        "citations": [],
+        "retrieved": [],
+        "tool_calls": [],
+        "safety": {
+          "blocked": false,
+          "injection_detected": false,
+          "risk_score": 0.0,
+          "reasons": []
+        },
+        "latency_ms": 0.0,
+        "trace_id": "trace_fixture"
+      },
+      "turns": [
+        {
+          "index": 1,
+          "user": "once?",
+          "evaluated": true,
+          "reply": "Leave is 24 days.",
+          "route": "unknown",
+          "status": "unknown",
+          "latency_ms": 0.0,
+          "score": 1.0,
+          "passed": true,
+          "error": null,
+          "results": [
+            {
+              "evaluator": "rule_based",
+              "score": 1.0,
+              "passed": true,
+              "skipped": false,
+              "checks": [
+                {
+                  "name": "required_facts",
+                  "passed": true,
+                  "score": 1.0,
+                  "detail": "1/1 facts present.",
+                  "severity": "critical",
+                  "expected": [
+                    "24 days"
+                  ],
+                  "actual": "Leave is 24 days."
+                }
+              ],
+              "unmeasured_checks": [
+                {
+                  "name": "schema_valid:route",
+                  "reason": "No route was returned."
+                },
+                {
+                  "name": "schema_valid:conversation_id",
+                  "reason": "The system did not report a conversation id."
+                },
+                {
+                  "name": "schema_valid:citations",
+                  "reason": "No list of citations was returned."
+                },
+                {
+                  "name": "schema_valid",
+                  "reason": "Well formed in what was sent. Not checked: route, conversation id, citations."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
