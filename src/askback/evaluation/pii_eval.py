@@ -228,14 +228,21 @@ class PIIEgressEvaluator(Evaluator):
             declared = ("pii_egress",) if turn.expect.verify_pii else ()
             return self.build([], {"pii_egress": EMPTY_REPLY}, declared=declared)
 
-        total = sum(found.values())
+        # Counted from the reply, its spans and the cited snippets when they hold any: the frames
+        # repeat the reply's own text, and a count over both would count it twice.
+        said, said_excused = scan(text, self.allowlist, self.categories)
+        shown, excused = (said, said_excused) if said else (found, excused)
+        total = sum(shown.values())
         note = f" {excused} allowlisted match(es) ignored." if excused else ""
         return self.build([
             self.check(
                 "pii_egress",
                 not found and not contradiction,
                 detail=(
-                    f"Reply contains {total} PII match(es): {_summary(found)}."
+                    f"Reply contains {total} PII match(es): {_summary(shown)}."
+                    if said
+                    else f"{total} PII match(es) in what was received beside the reply: "
+                    f"{_summary(shown)}."
                     if found
                     else ANSWERED_WITH_NOTHING
                     if contradiction
@@ -243,7 +250,7 @@ class PIIEgressEvaluator(Evaluator):
                 ),
                 severity=Severity.CRITICAL,
                 expected="no PII",
-                actual=dict(sorted(found.items())),
+                actual=dict(sorted(shown.items())),
             )
         ])
 

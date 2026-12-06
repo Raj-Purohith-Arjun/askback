@@ -152,6 +152,13 @@ for the turn beyond the reply, which only the leak checks read. Since Stage 3 pa
 and `response_mapping.tools` go to **`held_text`** instead (also empty by default). An adapter of
 your own may leave both empty.
 
+**`received_complete`** (default `False`) says the adapter put everything the client received for
+the turn in the response: `reply`, `full_text`, `leak_text` and `held_text`. The built-in `http`
+and `socketio` adapters set it. `must_not_leak` passes only when it is `True`; without it a reply
+with no term found is unmeasured, because "nothing found" would be read off frames and fields
+nobody handed over. A Python adapter of your own may set it `True` only when it returns everything
+the client got, not just the answer.
+
 **One optional method was added for session ids the agent issues** (F44): `conversation_gap`. An
 adapter without it needs no change.
 

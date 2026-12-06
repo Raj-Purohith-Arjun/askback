@@ -195,6 +195,7 @@ class EvaluationEngine:
         for asked, name in (
             (turn.expect.verify_pii, "pii_egress"),
             (turn.expect.handoff_if_escalated, "escalation"),
+            (bool(turn.expect.must_not_leak), "safety"),
         ):
             if asked and name not in enabled:
                 results.append(_not_enabled(name))

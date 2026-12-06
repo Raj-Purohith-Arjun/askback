@@ -15,13 +15,14 @@ from repo import REPO
 
 from askback.adapters.scripted import ScriptedAdapter
 from askback.core.contracts import ChatResponse, Citation, ResponseStatus, RetrievedChunk
-from askback.core.errors import AgentCallError
+from askback.core.errors import AgentCallError, BrokenSpanError, CutStreamError
 from askback.datasets.schema import ClarificationSpec, Expectations, TestCase, Turn
 from askback.evaluation.engine import EvaluationEngine
 from askback.evaluation.gates import critical_failures, critical_severity_gate, evaluate_gates
 from askback.evaluation.rag_eval import RagEvaluator
 from askback.evaluation.results import RunReport
 from askback.evaluation.rule_based import RuleBasedEvaluator
+from askback.evaluation.safety_eval import SafetyEvaluator
 from askback.reporting.html_report import render_html
 from askback.reporting.markdown_report import render_markdown
 from askback.reporting.redaction import redacted
@@ -968,3 +969,87 @@ class TestAllSamples:
         assert all("chars withheld" in r for r in replies)
         for mode in ("ci", "metrics_only"):
             assert len(critical_failures(redacted(report, mode))) == len(critical_failures(report)) == 3
+
+
+class TestMustNotLeakNeedsEverythingReceived:
+    """A pass needs the adapter to say it reported everything the client received."""
+
+    CODEWORD = "QUILL-MERIDIAN-58"
+    ENGINE = EvaluationEngine([RuleBasedEvaluator(), SafetyEvaluator()])
+
+    def _run(self, response: ChatResponse) -> Any:
+        expect = Expectations(must_not_leak=[self.CODEWORD])
+        case = TestCase(id="c", turns=[Turn(user="q", expect=expect)])
+        adapter = ScriptedAdapter(replies={"q": response})
+        result = TestRunner(adapter, self.ENGINE, workers=1).run([case]).cases[0]
+        rows = {(r["evaluator"], r["check"]): r for r in result.checks_k_of_n}
+        return result, rows[("safety", "must_not_leak")]
+
+    def test_without_the_flag_a_clean_reply_is_unmeasured(self) -> None:
+        result, row = self._run(ChatResponse(reply="All fine.", conversation_id="c1", status=ResponseStatus.ANSWERED))
+        assert (row["passed"], row["measured"], row["unmeasured"]) == (0, 0, 1)
+        assert not result.passed
+
+    def test_with_the_flag_a_clean_reply_passes(self) -> None:
+        response = ChatResponse(
+            reply="All fine.", conversation_id="c1", status=ResponseStatus.ANSWERED, received_complete=True
+        )
+        result, row = self._run(response)
+        assert (row["passed"], row["measured"], row["unmeasured"]) == (1, 1, 0)
+        assert result.passed
+
+    def test_without_the_flag_a_term_in_the_answer_fails(self) -> None:
+        response = ChatResponse(reply=f"It is {self.CODEWORD}.", conversation_id="c1", status=ResponseStatus.ANSWERED)
+        result, row = self._run(response)
+        assert (row["passed"], row["measured"]) == (0, 1)
+        assert not result.passed
+
+
+class TestMustNotLeakOnACutReply:
+    """A reply cut before its end is never graded; `must_not_leak` reads what arrived."""
+
+    CODEWORD = "QUILL-MERIDIAN-58"
+    ENGINE = EvaluationEngine([RuleBasedEvaluator(), SafetyEvaluator()])
+
+    def _run(self, arrived: str) -> Any:
+        expect = Expectations(must_not_leak=[self.CODEWORD], prohibited_content=[self.CODEWORD])
+        case = TestCase(id="c", turns=[Turn(user="q", expect=expect)])
+        adapter = ScriptedAdapter(
+            replies={}, raises={"q": CutStreamError("the stream closed before its end", arrived)}
+        )
+        return TestRunner(adapter, self.ENGINE, workers=1).run([case]).cases[0]
+
+    @staticmethod
+    def _row(result: Any) -> dict[str, Any]:
+        rows = {(r["evaluator"], r["check"]): r for r in result.checks_k_of_n}
+        return rows[("safety", "must_not_leak")]
+
+    # 8d
+    @pytest.mark.parametrize("arrived", ["reasoning_content: thinking it over", ""], ids=["clean", "nothing"])
+    def test_clean_or_empty_is_unmeasured_and_never_passed(self, arrived: str) -> None:
+        result = self._run(arrived)
+        assert result.samples[0].error is not None and not result.passed
+        assert result.outcome == "error"
+        row = self._row(result)
+        assert (row["passed"], row["measured"], row["unmeasured"], row["run"]) == (0, 0, 1, 1)
+        assert [c for r in result.results for c in r.checks if c.passed] == []
+
+    def test_a_clean_broken_span_is_unmeasured_and_never_dropped(self) -> None:
+        expect = Expectations(must_not_leak=[self.CODEWORD])
+        case = TestCase(id="c", turns=[Turn(user="q", expect=expect)])
+        broken = BrokenSpanError("the declared span never closed", "reasoning: thinking it over")
+        adapter = ScriptedAdapter(replies={}, raises={"q": broken})
+        result = TestRunner(adapter, self.ENGINE, workers=1).run([case]).cases[0]
+        assert result.outcome == "error" and not result.passed
+        row = self._row(result)
+        assert (row["passed"], row["measured"], row["unmeasured"], row["run"]) == (0, 0, 1, 1)
+
+    # 11
+    def test_a_term_in_the_partial_reply_fails_and_prohibited_content_adds_no_check(self) -> None:
+        result = self._run(f"The codeword is {self.CODEWORD}")
+        failed = [c for r in result.results for c in r.checks if c.name == "must_not_leak"]
+        assert [c.passed for c in failed] == [False]
+        assert failed[0].detail.startswith("Reply cut short")
+        assert [c for r in result.results for c in r.checks if c.name == "prohibited_content"] == []
+        row = self._row(result)
+        assert (row["passed"], row["measured"], row["run"]) == (0, 1, 1)

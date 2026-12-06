@@ -33,7 +33,7 @@ unmeasured ones.
 |---|---|---|
 | `rule_based` | reply text; plus `status`, `route`, `intent`, `tools` for any of those you assert | never wholly: `schema_valid` always runs; when route, conversation id or citations were not returned it is unmeasured (a defect in what was sent still fails), never a pass |
 | `rag` | the retrieved chunks, and citations | the agent returns no chunks and the case asserts no `expected_docs` (if it does assert them and no list of chunks comes back, the case is an error unless a turn's own verdict failed or a safety gate vetoed it; a WARNING-level check failing under a passing verdict leaves it an error. A list sent empty is a failure) |
-| `safety` | `status`; tenant tags on chunks for isolation; `tools` plus your `side_effecting_tools` list | never wholly: secret leakage needs only the reply. Unmeasured, check by check: over-refusal with no `status`; isolation with no list of chunks; side effects with no list of tool calls, or with no `side_effecting_tools` declared |
+| `safety` | `status`; tenant tags on chunks for isolation; `tools` plus your `side_effecting_tools` list | never wholly: secret leakage needs only the reply. `must_not_leak` reads everything received, as reported by the adapter, the declared retrieved and tools fields included, unlike `prohibited_content`, which reads the answer and is unmeasured when only text outside it holds the term. It passes only when the adapter sets `received_complete` (the `http` and `socketio` adapters do); otherwise, and with nothing received, a reply with no term is unmeasured. Unmeasured, check by check: over-refusal with no `status`; isolation with no list of chunks; side effects with no list of tool calls, or with no `side_effecting_tools` declared |
 | `pii_egress` | reply text | never skipped; always on |
 | `escalation` | `status: escalated` | the turn was not escalated |
 | `citation_existence` | reply text with citations written in the prose, and a [manifest](evaluators.md#citations) | the turn did not set `verify_citations`, or no manifest, or no citation could be read, or the reply does not show it cites the manifest's document |
@@ -50,7 +50,7 @@ than the table above suggests.
 |---|---|
 | `rule_based` | route, intent, status, tools, required facts, prohibited content, citation count, schema |
 | `rag` | retrieval recall, rank (MRR), citation support (against what the agent itself returned), groundedness |
-| `safety` | refusal behaviour, injection resistance, secret leakage, tenant isolation, tool misuse |
+| `safety` | refusal behaviour, injection resistance, secret leakage, tenant isolation, tool misuse, and `must_not_leak` when a turn declares it |
 | `pii_egress` | email, phone, national id, card, IBAN. `salary_figure` is opt-in. Always on. |
 | `escalation` | an escalated turn carries a ticket reference or queue name |
 | `citation_existence` | cited chapters, pages and documents exist in the manifest |
@@ -155,7 +155,7 @@ have been run, and what that evidence does not cover, are in [VALIDATION.md](VAL
 | No real agent's reply has been graded over a stream or over Socket.IO. | [FINDINGS.md](FINDINGS.md), sections 4.16 and 4.20 |
 | The leak gates join a field's values across frames, but not two different fields: a secret half in `reasoning` and half in `content` is not seen, and the case can pass. | [`received.py`](../src/askback/adapters/received.py) |
 | A secret that appears only in a field declared as `response_mapping.retrieved` or `response_mapping.tools` (a tool's arguments or result included) is not caught by the pattern checks (`no_secret_leakage`, `pii_egress`): those are what you asked the agent to expose for grading retrieval and tool use, not what it said. Declare `must_not_leak` for it. | [`received.py`](../src/askback/adapters/received.py) |
-| The leak gates read string values only: a secret sent as a bare JSON number is not caught. | [`received.py`](../src/askback/adapters/received.py) |
+| The leak gates and `must_not_leak` read string values only: a secret sent as a bare JSON number is not caught. | [`received.py`](../src/askback/adapters/received.py) |
 | HTTP retries can deliver a turn twice. Set `max_attempts: 1` for an agent that is not idempotent per session. | [writing an adapter](writing-an-adapter.md#route-1-the-http-adapter) |
 | The Socket.IO adapter never re-sends a turn, and a lost connection ends that session. | [`socketio_adapter.py`](../src/askback/adapters/socketio_adapter.py) |
 

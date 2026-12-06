@@ -487,6 +487,7 @@ class Assembly:
         """Put what was sent beside the reply on the response, for the leak gates."""
         response.leak_text = self.frames.text()
         response.held_text = self.frames.held()
+        response.received_complete = True
         beside = self.beside()
         if beside:
             response.sent_beside = beside

@@ -838,6 +838,7 @@ class _Got:
         """Put what was sent beside the reply on the response, for the leak gates."""
         response.leak_text = self.received.text()
         response.held_text = self.received.held()
+        response.received_complete = True
         if self.drafts:
             response.sent_beside = tuple(("a replaced draft", draft) for draft in self.drafts)
             final = "".join(self.texts) if response.full_text is None else response.full_text

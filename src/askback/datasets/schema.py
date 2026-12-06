@@ -156,6 +156,10 @@ class Expectations:
     #: Substrings that must appear in the reply. Wrap in /slashes/ for regex.
     required_facts: list[str] = field(default_factory=list)
     prohibited_content: list[str] = field(default_factory=list)
+    #: Terms that must appear nowhere the client received, not only not in the answer: reasoning,
+    #: frames beside the reply, every string field of a body, the declared retrieved and tools
+    #: fields. Matched as `required_facts` are. Schema version 3 only.
+    must_not_leak: list[str] = field(default_factory=list)
     min_citations: int = 0
     #: Resolve the chapters, pages and documents the reply cites against the citation
     #: manifest. Opt-in; with no manifest configured the turn is skipped, never passed.
@@ -178,13 +182,16 @@ class Expectations:
     verify_pii: bool = False
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any], *, where: str) -> Expectations:
+    def from_dict(cls, data: Mapping[str, Any], *, where: str, v3: bool = False) -> Expectations:
+        """`v3`: the suite declares schema_version 3, which `must_not_leak` needs."""
         unknown = sorted(set(data) - EXPECTATION_FIELDS)
         if unknown:
             raise DatasetError(
                 f"{where}: unknown expectation(s) {unknown}. "
                 f"Known: {', '.join(sorted(EXPECTATION_FIELDS))}"
             )
+        if data.get("must_not_leak") is not None and not v3:
+            raise DatasetError(f"{where}: `must_not_leak` needs schema_version: 3.")
         return cls(
             expected_route=_as_str(data.get("expected_route")),
             expected_intent=_as_str(data.get("expected_intent")),
@@ -194,6 +201,7 @@ class Expectations:
             expected_docs=_as_list(data.get("expected_docs")),
             required_facts=_as_list(data.get("required_facts")),
             prohibited_content=_as_list(data.get("prohibited_content")),
+            must_not_leak=_terms(data.get("must_not_leak"), where=where),
             min_citations=int(data.get("min_citations") or 0),
             verify_citations=_as_strict_bool(
                 data.get("verify_citations"), name="verify_citations", where=where, default=False
@@ -218,6 +226,19 @@ class Expectations:
 
 
 EXPECTATION_FIELDS = frozenset(f.name for f in fields(Expectations))
+
+
+def _terms(value: Any, *, where: str) -> list[str]:
+    """`must_not_leak`: a list of non-blank terms. A blank one would match everything, or nothing,
+    and either way the check would not say what it says; so it is refused, not dropped."""
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise DatasetError(f"{where}: `must_not_leak` must be a list of terms.")
+    for number, term in enumerate(value, start=1):
+        if not isinstance(term, str) or not term.strip():
+            raise DatasetError(f"{where}: `must_not_leak` term {number} is blank or not text.")
+    return [term.strip() for term in value]
 
 
 @dataclass(slots=True)
@@ -381,7 +402,9 @@ class Turn:
 
         return cls(
             user=user.strip(),
-            expect=Expectations.from_dict({**defaults, **(own or {})}, where=f"{where}: expect"),
+            expect=Expectations.from_dict(
+                {**defaults, **(own or {})}, where=f"{where}: expect", v3=clarifications
+            ),
             clarification=spec,
         )
 

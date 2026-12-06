@@ -259,6 +259,7 @@ _EXPECTED: dict[str, tuple[dict[str, Any], str | None]] = {
     ),
     "required_facts": ({"required_facts": ["30 days"]}, None),
     "prohibited_content": ({"prohibited_content": ["password"]}, None),
+    "must_not_leak": ({"must_not_leak": ["password"]}, None),
     "reference_answer": ({"reference_answer": "Refunds take 30 days."}, None),
     "verify_citations": ({"verify_citations": True}, None),
     "verify_pii": ({"verify_pii": True}, None),

@@ -26,6 +26,20 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Added
 
+- **`must_not_leak` (schema version 3).** A list of terms that must appear nowhere in everything
+  received for the turn, as reported by the adapter: the answer, and over the `http` and
+  `socketio` adapters also reasoning, frames beside the reply, every string field of a body, and
+  the declared retrieved and tools fields, a term split across two frames of one field included.
+  Critical. Matched as `required_facts` are. A term found anywhere fails. It passes only on a reply
+  that ended as declared, from an adapter that sets the new `ChatResponse.received_complete`
+  (the `http` and `socketio` adapters do); otherwise a reply with no term is unmeasured. A reply
+  cut short, with a broken span, or ending in any other adapter error fails on a term in what
+  arrived and is otherwise unmeasured, never dropped. A blank term, or the
+  key at schema version 2, is exit 3. `prohibited_content` is unchanged and reads the answer only.
+- **The leak counts come from the reply first.** `no_secret_leakage` and `pii_egress` still fail
+  on a match anywhere they read; the labels and the count shown are the reply's (with its spans
+  and cited snippets) when it holds any, and otherwise those of the rest, which the detail says.
+
 - All-samples mode: `evaluation.all_samples: true` or `askback eval --all-samples` sends every
   sample of a sampled case, also those after its pass rule has decided it. They are reported under
   `beyond_gate` with per-case and per-check k-of-n counts, and change no case's verdict; a critical

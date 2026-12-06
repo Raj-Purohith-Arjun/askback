@@ -290,3 +290,44 @@ class TestAllSamplesFlag:
         assert "all-samples: 0 extra sample(s) sent beyond the pass rule; 0 critical" in out
         (written,) = tmp_path.glob("*.json")
         assert json.loads(written.read_text(encoding="utf-8"))["context"]["all_samples"] is True
+
+
+class TestMustNotLeakInASuite:
+    """`must_not_leak` is schema_version 3 only, and a blank term is refused: both exit 3."""
+
+    @pytest.mark.parametrize(
+        ("version", "terms", "message"),
+        [
+            (2, ["QUILL-MERIDIAN-58"], "`must_not_leak` needs schema_version: 3"),
+            (3, ["QUILL-MERIDIAN-58", "  "], "must_not_leak"),
+        ],
+        ids=["schema-2", "blank-term"],
+    )
+    def test_is_refused_with_exit_3(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch,
+        version: int,
+        terms: list[str],
+        message: str,
+    ) -> None:
+        from askback.demo import demo_config
+
+        suites = tmp_path / "suites"
+        suites.mkdir()
+        turn = {"user": "hi", "expect": {"must_not_leak": terms}}
+        (suites / "s.yaml").write_text(
+            json.dumps({"schema_version": version, "cases": [{"id": "c", "turns": [turn]}]}),
+            encoding="utf-8",
+        )
+        data = demo_config()
+        data["evaluation"]["dataset_dir"] = str(suites)
+        config = tmp_path / "askback.yaml"
+        config.write_text(json.dumps(data), encoding="utf-8")
+        monkeypatch.delenv("ASKBACK_CONFIG", raising=False)
+
+        code = main(["--config", str(config), "eval", "--quiet", "--reports-dir", str(tmp_path)])
+
+        assert code == EXIT_ERROR
+        assert message in capsys.readouterr().err

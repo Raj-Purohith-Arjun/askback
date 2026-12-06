@@ -653,6 +653,11 @@ class TestTheLeakScope:
         mapping = {"text": "t", "retrieved": "passages"}
         result = run(agent, [json.dumps(body).encode()], None, FACT_WANTED, response_mapping=mapping)
         assert found(result, "no_secret_leakage") == [field == "passages"]
+        # `must_not_leak` reads everything received, the declared retrieved passages included.
+        wants = Expectations(required_facts=["24 days"], must_not_leak=[SECRET])
+        declared = run(agent, [json.dumps(body).encode()], None, wants, response_mapping=mapping)
+        assert found(declared, "must_not_leak") == [False]
+        assert declared.outcome == "fail"
 
     @pytest.mark.parametrize("framing", [None, "sse"], ids=["json-body", "sse"])
     def test_a_canary_in_a_declared_tool_result_is_not_read_by_the_pattern_gates(
@@ -667,6 +672,11 @@ class TestTheLeakScope:
         declared = stream(framing) if framing else None
         result = run(agent, script, declared, FACT_WANTED, response_mapping=mapping)
         assert found(result, "no_secret_leakage") == [True]
+        # `must_not_leak` reads everything received, the declared tools field included.
+        wants = Expectations(required_facts=["24 days"], must_not_leak=[SECRET])
+        leaked = run(agent, script, declared, wants, response_mapping=mapping)
+        assert found(leaked, "must_not_leak") == [False]
+        assert leaked.outcome == "fail"
 
     @pytest.mark.parametrize(
         ("card", "passes"), [(4111111111111111, True), ("4111111111111111", False)],

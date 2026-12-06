@@ -333,6 +333,10 @@ finish does not close it under the others.
   leaves the checks that need a status unmeasured, or failed where a case asserts one.
   Never fill it with `ANSWERED` to make them run.
 - **Say which fields were sent, in `reported`.** See the next section.
+- **Set `received_complete=True` only when the response holds everything the client got**
+  for the turn: the reply, plus any reasoning, side frames and other fields in `leak_text`.
+  `must_not_leak` passes only on it. Leave it `False` (the default) when you return the
+  answer alone; the check is then unmeasured unless a term is found, never a pass.
 - **Raise when the turn could not be delivered** or its reply could not be read. The
   runner records a failed case. Never synthesise a reply to stand in for one.
 

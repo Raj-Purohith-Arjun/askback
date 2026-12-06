@@ -118,6 +118,7 @@ from ..evaluation.results import (
     graded_failures,
     response_snapshot,
 )
+from ..evaluation.safety_eval import SafetyEvaluator
 from ..providers.base import LLMProvider
 from .responders import PersonaResponder, TurnResponder
 
@@ -354,6 +355,9 @@ class TestRunner:
         absence: str | None = None
         #: The turns that reached a verdict, by index: only their scores are averaged.
         decided: set[int] = set()
+        #: Turns that declared `must_not_leak` and ended in an error, by index, with why the check
+        #: is unmeasured if what was inspected of them holds no term.
+        cut: dict[int, str] = {}
 
         for index, turn in enumerate(case.turns, start=1):
             outcome = TurnResult(index=index, user=turn.user, evaluated=turn.evaluate)
@@ -369,6 +373,8 @@ class TestRunner:
                     continue
                 response, state = self._converse(case, turn, index, session_id, outcome, seen)
             except Exception as exc:  # noqa: BLE001 - report it, do not abort the run
+                if isinstance(exc, AgentCallError) and turn.expect.must_not_leak:
+                    cut[index] = _why_unread(exc)
                 log.exception("Case %s sample %d turn %d could not be executed", case.id, number, index)
                 outcome.error = describe_error(exc)
                 sample.error = (
@@ -469,6 +475,15 @@ class TestRunner:
                 for where, reply in seen
                 for result in self.eval_engine.inspect(case, turn, reply, where)
             ]
+            if outcome.index in cut and not any(
+                c.name == "must_not_leak" for r in found for c in r.checks
+            ):
+                # `inspect` keeps failures only, so a clean reply that ended in an error would drop
+                # the check without a word. What was inspected holds no term, and it was not the
+                # whole reply: unmeasured.
+                held = _cut_unmeasured(cut[outcome.index])
+                outcome.results = [*outcome.results, held]
+                sample.results.append(held)
             if not found:
                 continue
             sample.vetoed = sample.failed = True
@@ -525,14 +540,18 @@ class TestRunner:
                 )
             except BrokenSpanError as exc:
                 # Not gradable, but it was sent: an error must not hide a leak in it.
-                broken = ChatResponse(reply=exc.text, conversation_id=session_id)
+                broken = ChatResponse(
+                    reply=exc.text, conversation_id=session_id, held_text=exc.held
+                )
                 seen.append(("Reply with a broken span", broken))
                 raise
             except CutStreamError as exc:
                 # The same, for a stream that did not complete. One cut before any text showed
                 # nothing, and `pii_egress` would fail it for having no text.
-                if exc.text.strip():
-                    cut = ChatResponse(reply=exc.text, conversation_id=session_id)
+                if exc.text.strip() or exc.held.strip():
+                    cut = ChatResponse(
+                        reply=exc.text, conversation_id=session_id, held_text=exc.held
+                    )
                     seen.append(("Reply cut short", cut))
                 raise
             if reply.status is ResponseStatus.ERROR:
@@ -696,6 +715,36 @@ NOT_CARRIED = (
     "the adapter does not carry the conversation (declare `agent.conversation`, or set "
     "`keeps_conversation` on a Python adapter)"
 )
+
+
+def _why_unread(exc: AgentCallError) -> str:
+    """Why `must_not_leak` is unmeasured on a turn that ended in `exc` with no term found.
+
+    The runner cannot tell, for every adapter error, whether the turn was delivered. So every
+    one counts: one that was not delivered received nothing, which is unmeasured too.
+    """
+    if isinstance(exc, (CutStreamError, BrokenSpanError)):
+        what = "Reply cut short before its end" if isinstance(exc, CutStreamError) else (
+            "Reply with a broken span"
+        )
+        if exc.text.strip() or exc.held.strip():
+            return f"{what}; no term in what arrived."
+        return f"{what}; nothing arrived."
+    return "The turn ended in an error, so the reply was not read whole; no term in what was inspected."
+
+
+def _cut_unmeasured(why: str) -> EvalResult:
+    """`must_not_leak` on a turn that ended in an error with no term found: unmeasured, never
+    passed."""
+    return EvalResult(
+        evaluator=SafetyEvaluator.name,
+        score=None,
+        passed=False,
+        skipped=True,
+        unmeasured={"must_not_leak": why},
+        skip_reason=why,
+        declared_unmeasured=["must_not_leak"],
+    )
 
 
 def _leave_unmeasured(sample: SampleResult, outcome: TurnResult, why: str) -> None:

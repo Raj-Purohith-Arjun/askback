@@ -201,6 +201,11 @@ class ChatResponse:
     #: Passages and tool calls the agent was asked to expose, not text it said: `must_not_leak`
     #: reads it, the pattern gates do not.
     held_text: str = ""
+    #: True only when the adapter put everything the client received for the turn in this object
+    #: (`reply`, `full_text`, `leak_text`, `held_text`). The built-in `http` and `socketio`
+    #: adapters do. `must_not_leak` passes only on it: without it, "no term found" would be read
+    #: off frames and fields nobody handed over (invariant 8).
+    received_complete: bool = False
 
     # Convenience views used repeatedly by evaluators and reports. ------------ #
 

@@ -339,6 +339,7 @@ class HTTPAdapter(AdapterLifecycle):
             body = Received(held=(self._mapping.get("retrieved"), self._mapping.get("tools")))
             body.add(payload)
             reply.leak_text, reply.held_text = body.text(), body.held()
+            reply.received_complete = True
         else:
             streamed, latency_ms = self._receive(response, session_id, latency_ms)
             reply = self._map_stream(streamed, session_id, latency_ms)
