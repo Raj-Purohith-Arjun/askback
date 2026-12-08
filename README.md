@@ -302,3 +302,6 @@ ruff check src tests tools examples && mypy src && pytest --strict-env
 
 Apache License 2.0. See [LICENSE](https://github.com/Raj-Purohith-Arjun/askback/blob/main/LICENSE) and [NOTICE](https://github.com/Raj-Purohith-Arjun/askback/blob/main/NOTICE). The HR example's corpus,
 cases and calibration records are invented.
+
+## Contact
+Raj Purohith Arjun | https://www.linkedin.com/in/raj-purohith-arjun/
