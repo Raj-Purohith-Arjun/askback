@@ -60,6 +60,15 @@ def render_markdown(report: RunReport, *, gates: Sequence[GateVerdict] | None = 
         title = "Not judged: unconfirmed" if not_judged(gates) else "Unconfirmed"
         lines += [f"**{title} config values.** This run rests on guesses: {names}.", ""]
 
+    # A passing case can hold checks that never ran, so the case counts below can read 0 while
+    # a green run rests on them (invariant 1). Nothing is said when there are none.
+    if report.unmeasured_checks:
+        lines += [
+            f"{report.unmeasured_checks} check(s) could not be measured: neither passed nor "
+            "failed.",
+            "",
+        ]
+
     guessed = shown_unconfirmed(report.unconfirmed, gates)
     note = f", {guessed}" if guessed else ""
     rate = f"**{summary['pass_rate']:.0%}** ({summary['passed']} of {summary['total']})"

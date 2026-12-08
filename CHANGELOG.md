@@ -7,6 +7,14 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Added
+
+- **The Markdown summary says how many checks could not be measured.** When
+  `unmeasured_checks` is above 0, one line above the pass-rate table reads "N check(s) could not
+  be measured: neither passed nor failed.", as the console does. A passing case can hold such
+  checks, so the case counts could read 0 while a green run rested on them. A run with none
+  prints no line. Moves no verdict. (#8)
+
 ## [0.5.1] - 2026-12-08
 
 ### Changed

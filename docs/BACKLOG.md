@@ -88,7 +88,9 @@ against, and building them on the simulator's replies would fit them to the simu
   count.** The JSON carries both (`rounds`, `detection`, `unmeasured`, and the summary's
   `unmeasured` and `persona_*`), so nothing is lost, only not shown. Deferred because what
   a reader needs to see is not clear until there are real exchanges to read. The Markdown
-  report's missing check-level unmeasured count is issue #8.
+  report now prints the check-level unmeasured count when it is above 0 (issue #8). The Excel
+  workbook shows it as the `unmeasured_checks` row of its Summary sheet; the HTML report does
+  not show it.
 
 - **The greeting miss: done.** The real greeting is now a fixture, and it is decided from
   the user's own message (a greeting asks for nothing, so there is nothing to clarify), not

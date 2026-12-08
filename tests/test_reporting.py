@@ -25,6 +25,7 @@ from askback.evaluation.gates import evaluate_gates
 from askback.evaluation.pii_eval import ALL_CATEGORIES
 from askback.evaluation.regression import load_baseline, save_baseline
 from askback.evaluation.results import CaseResult, RunReport
+from askback.evaluation.rule_based import RuleBasedEvaluator
 from askback.reporting import redacted, render_markdown, resolve_mode, write_reports
 from askback.reporting.redaction import REPLY_LIMIT
 from askback.runner import TestRunner
@@ -270,6 +271,37 @@ class TestMarkdownSummary:
 
         report.incomplete = {"reason": "judge_budget_exceeded", "cases_run": 1, "cases_planned": 9}
         assert "**Incomplete: no verdict.** 1 of 9 cases ran" in render_markdown(report)
+
+    @staticmethod
+    def _run(reported: frozenset[str]) -> RunReport:
+        """A passing case, from an agent that reports exactly `reported`."""
+        reply = ChatResponse(
+            reply="Refunds take 30 days.", conversation_id="c", route="support",
+            status=ResponseStatus.ANSWERED, reported=reported,
+        )
+        case = TestCase(
+            id="refund", turns=[Turn(user="q", expect=Expectations(required_facts=["30 days"]))]
+        )
+        engine = EvaluationEngine([RuleBasedEvaluator()])
+        return TestRunner(ScriptedAdapter(replies={"q": reply}), engine, workers=1).run([case])
+
+    def test_a_passing_run_says_how_many_checks_it_could_not_measure(self) -> None:
+        # The agent sends no list of citations: the checks that read one never ran.
+        report = self._run(frozenset({"conversation_id"}))
+        assert report.cases[0].passed and report.unmeasured_checks > 0
+
+        for mode in ("full", "ci", "metrics_only"):
+            text = render_markdown(redacted(report, mode))
+            line = f"{report.unmeasured_checks} check(s) could not be measured"
+            assert line in text, mode
+            assert text.index(line) < text.index("| Pass rate |"), mode
+
+    def test_a_fully_measured_run_has_no_such_line(self) -> None:
+        report = self._run(
+            frozenset({"route", "conversation_id", "retrieved", "citations", "tool_calls"})
+        )
+        assert report.cases[0].passed and report.unmeasured_checks == 0
+        assert "could not be measured" not in render_markdown(report)
 
 
 def test_the_gates_decide_the_same_at_every_mode_and_print_no_leaked_value(
