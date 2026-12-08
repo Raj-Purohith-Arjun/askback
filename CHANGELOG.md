@@ -15,6 +15,16 @@ config key, an endpoint or a report field, and when it does the entry says so.
   checks, so the case counts could read 0 while a green run rested on them. A run with none
   prints no line. Moves no verdict. (#8)
 
+### Fixed
+
+- **The Excel summary and the pytest terminal summary no longer call a failed run "not judged".**
+  With `agent.unconfirmed` set, a run that failed another gate exits 1, and "not judged" is for
+  exit 3 alone. The workbook labelled the guesses "NOT JUDGED" at every exit code, and the pytest
+  plugin printed "askback: not judged" for a file that failed a gate. At exit 1 or 2 the workbook row
+  now reads "Unconfirmed config values: a wrong guess may be why", and the pytest line names the
+  file as failed and says a wrong guess may be why. A workbook written without gate verdicts
+  says neither. Exit codes and verdicts are unchanged.
+
 ## [0.5.1] - 2026-12-08
 
 ### Changed

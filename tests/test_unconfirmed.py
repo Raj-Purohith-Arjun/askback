@@ -226,6 +226,24 @@ class TestEveryReport:
         assert headline in _html_suite_row(html)
         assert ("not judged" in html.lower()) is (code == 3), "the notice above agrees"
 
+    @pytest.mark.parametrize("reply, code", [("alpha", 3), ("wrong", 1), ("alpha", None)])
+    def test_the_workbook_says_not_judged_only_at_exit_3(
+        self, reply: str, code: int | None, tmp_path: Path
+    ) -> None:
+        from openpyxl import load_workbook
+
+        config = _config(tmp_path)
+        report = _run(config, reply)
+        decision = gate(report, config)
+        # None: written without verdicts, so there is no exit code to say anything about.
+        verdicts = None if code is None else decision.verdicts
+        assert code is None or decision.exit_code == code
+        path = write_reports(report, tmp_path / "out", formats=["xlsx"], gates=verdicts)["xlsx"]
+        rows = dict(r[:2] for r in load_workbook(path)["Summary"].iter_rows(values_only=True))
+        [label] = [k for k, v in rows.items() if v == ", ".join(GUESSES)]
+        assert ("not judged" in label.lower()) is (code == 3), label
+        assert ("may be why" in label) is (code == 1), label
+
     @pytest.mark.parametrize("fmt", ["md", "html"])
     def test_a_report_written_without_verdicts_claims_neither(
         self, fmt: str, tmp_path: Path
@@ -389,3 +407,18 @@ def test_a_pytest_run_is_not_green_even_with_the_gates_deselected(
     )  # fmt: skip
     assert result.ret != 0
     result.stdout.fnmatch_lines(["*not judged*unconfirmed config values*"])
+
+
+def test_a_pytest_run_that_failed_a_gate_is_not_called_not_judged(
+    toy_config: Path, pytester: pytest.Pytester
+) -> None:
+    """Exit 1, as `askback eval` gives it: the run failed, and a guess may be why."""
+    _require(toy_config, "99 days")
+    assert main(["--config", str(toy_config), "eval", "--quiet"]) == 1
+    result = pytester.runpytest(
+        "--askback-config", str(toy_config), "-p", "no:cacheprovider",
+        str(toy_config.parent / "suites"),
+    )  # fmt: skip
+    assert result.ret == pytest.ExitCode.TESTS_FAILED
+    assert "not judged" not in result.stdout.str()
+    result.stdout.fnmatch_lines(["*mine.yaml*unconfirmed config values*a wrong guess may be why*"])

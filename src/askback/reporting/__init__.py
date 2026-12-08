@@ -38,7 +38,7 @@ def write_reports(
 
     `gates` is `askback.gate(...).verdicts`; `junit` and `sarif` read it, and without it
     those files say they have no verdict. `html` and `md` read it for what to say beside a
-    pass rate that rests on guessed config values. `locations` is `locate_cases(dataset)`, which
+    pass rate that rests on guessed config values, and `xlsx` for how it labels them. `locations` is `locate_cases(dataset)`, which
     `sarif` needs to point at a case's suite file.
 
     A format that is unavailable (openpyxl missing, say) is logged and skipped
@@ -79,7 +79,9 @@ def write_reports(
             elif fmt == "xlsx":
                 from .excel_report import write_excel
 
-                written["xlsx"] = write_excel(view, base / f"{name}.xlsx", redaction=redaction)
+                written["xlsx"] = write_excel(
+                    view, base / f"{name}.xlsx", redaction=redaction, gates=gates
+                )
             else:
                 log.warning("Unknown report format %r; expected one of %s", fmt, FORMATS)
         except Exception as exc:  # noqa: BLE001 - one bad writer must not lose the run

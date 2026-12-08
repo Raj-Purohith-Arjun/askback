@@ -443,11 +443,20 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
             f"{len(report.degraded_results)} degraded results, {len(report.flaky_cases)} "
             f"flaky; {scope}"
         )
-    guessed = [f.path.name for f in ran if _failed_a_gate(f, {UNCONFIRMED})]
-    if guessed:
+    # "Not judged" is exit 3 alone. The unconfirmed gate also fails a file that failed another
+    # gate, with exit 1: that file was judged, and a guess may be why it failed.
+    guessed = [f for f in ran if _failed_a_gate(f, {UNCONFIRMED})]
+    unjudged = [f.path.name for f in guessed if f.decision is not None and f.decision.exit_code == 3]
+    judged = [f.path.name for f in guessed if f.path.name not in unjudged]
+    check = "Check each one listed in agent.unconfirmed, then delete it."
+    if unjudged:
         terminalreporter.write_line(
-            f"askback: not judged, {', '.join(guessed)} ran on unconfirmed config values. "
-            "Check each one listed in agent.unconfirmed, then delete it."
+            f"askback: not judged, {', '.join(unjudged)} ran on unconfirmed config values. {check}"
+        )
+    if judged:
+        terminalreporter.write_line(
+            f"askback: {', '.join(judged)} failed and ran on unconfirmed config values: a wrong "
+            f"guess may be why. {check}"
         )
     if state is not None and state.fail_on_unmeasured:
         failing = [f.path.name for f in ran if _failed_a_gate(f, {UNMEASURED})]

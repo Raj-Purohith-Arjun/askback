@@ -8,11 +8,13 @@ Three sheets, because that is how these reports actually get used:
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 from ..core.errors import AskbackError
 from ..core.logging import get_logger
+from ..evaluation.gates import EXIT_FAILED, EXIT_REGRESSION, GateVerdict, RunVerdict, not_judged
 from ..evaluation.results import (
     FAIL,
     NOT_MEASURED,
@@ -36,8 +38,18 @@ _CHECK_HEADERS = [
 ]
 
 
-def write_excel(report: RunReport, path: str | Path, *, redaction: str = DEFAULT_MODE) -> Path:
-    """Write a three-sheet workbook, redacted to `redaction`."""
+def write_excel(
+    report: RunReport,
+    path: str | Path,
+    *,
+    redaction: str = DEFAULT_MODE,
+    gates: Sequence[GateVerdict] | None = None,
+) -> Path:
+    """Write a three-sheet workbook, redacted to `redaction`.
+
+    `gates` is read only to label the unconfirmed config values: "not judged" belongs to exit 3
+    alone, and a run that failed a gate is a run that was judged.
+    """
     try:
         from openpyxl import Workbook
         from openpyxl.styles import Alignment, Font, PatternFill
@@ -91,7 +103,14 @@ def write_excel(report: RunReport, path: str | Path, *, redaction: str = DEFAULT
     summary_sheet.append(["Run context", ""])
     summary_sheet.append(["redaction", report.redaction])
     if report.unconfirmed:
-        summary_sheet.append(["NOT JUDGED: unconfirmed config values", ", ".join(report.unconfirmed)])
+        label = (
+            "NOT JUDGED: unconfirmed config values"
+            if not_judged(gates)
+            else "Unconfirmed config values: a wrong guess may be why"
+            if RunVerdict(gates=tuple(gates or ())).exit_code in (EXIT_FAILED, EXIT_REGRESSION)
+            else "Unconfirmed config values"
+        )
+        summary_sheet.append([label, ", ".join(report.unconfirmed)])
     for key, value in report.context.items():
         summary_sheet.append([key, str(value)])
 
