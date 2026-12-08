@@ -7,6 +7,8 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-08
+
 ### Changed
 
 - **Leak checks read integers again.** **Can move a verdict and the exit code toward fail.** This
