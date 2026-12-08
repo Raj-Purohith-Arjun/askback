@@ -293,13 +293,19 @@ Named so they can be declined quickly rather than argued each time.
 | **0.2.0** | checks no longer pass on input never sent; the Phase 3 additions built so far (Python API, pytest, JUnit, SARIF) | step 1.3 and its fixes; steps 3.1 to 3.4 |
 | **0.3.0** | has met real agents; the limitations are measured, not assumed | Phase 1 |
 | **0.4.0** | speaks streaming transports; a finding without writing a suite | Phase 2 |
-| **0.5.0** | runs where CI and pytest already run | the rest of Phase 3 |
+| **0.5.0** | released 2026-12-07: all-samples mode, the `must_not_leak` key (suite schema 3), leak checks that read everything received, and reasons in `askback scan`; what changed is in [CHANGELOG.md](../CHANGELOG.md) | none: released, not reached by a phase |
 | **0.9.0** | citation support, calibrated detector, intervals, generated adversarial suites | Phase 4 |
 | **1.0.0** | the config format and the Protocols are stable and documented as such; deprecation policy published | after 0.9 has survived outside contact |
 
 *Amended 2026-11-29:* 0.2.0 was "has met real agents". The correctness fixes could not wait for
 Phase 1 and break things, which takes a minor version, so that meaning moved to 0.3.0 and the
 two rows after it moved down one.
+
+*Amended 2026-12-08:* 0.5.0 was "runs where CI and pytest already run", gated on the rest of
+Phase 3. What shipped as 0.5.0 is the row above, not that. Most of Phase 3 had shipped before it
+(the Python API, pytest, JUnit and SARIF in 0.2.0; the Action in its own repository). What
+remains of Phase 3 has no version: the PR comment (the Action has a `pr-comment` input, not yet
+shown on a real pull request) and evaluator plugin discovery.
 
 1.0 is a promise about compatibility, nothing else. It is not a quality claim and should not be
 reached for to signal one.
