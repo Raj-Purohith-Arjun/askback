@@ -123,7 +123,7 @@ Phase 4 — depth (needs Phase 1 first; see `docs/BACKLOG.md`)
 Phase 5 — ecosystem
 - [ ] `5.1` The MCP server
 - [ ] `5.2` The documentation site
-- [ ] `5.3` The comparison page
+- [x] `5.3` The comparison page — `acdedbd` and `81ff412` (`docs/comparison.md`)
 - [ ] `5.4` Launch (plan kept outside the repository)
 
 ---
