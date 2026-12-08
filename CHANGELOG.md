@@ -7,6 +7,23 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Changed
+
+- **Leak checks read integers again.** **Can move a verdict and the exit code toward fail.** This
+  reverses part of the 0.5.0 entry "Leak checks read everything received, across every frame",
+  which stopped reading numbers, booleans and nulls. `no_secret_leakage`, `pii_egress` and
+  `must_not_leak` now read an integer value as its decimal text, in every frame, and join a
+  field's integers across frames as they join its strings. A secret or card number sent as a bare
+  JSON integer is caught; a long integer that is only a measurement (a timestamp, a token count)
+  can now read as a card number and fail the turn. Integers inside `response_mapping.retrieved`
+  and `response_mapping.tools` stay held apart from the two pattern checks; `must_not_leak` reads
+  them, as it reads the strings there.
+  **Floats, booleans and nulls are still not read.** A float cannot carry a card or account number
+  exactly, and its fraction digits are a measurement that can pass the card checksum by chance.
+  Evidence: in Dify's recorded run, 6 of 30 `metadata.usage.latency` values passed the card
+  checksum as text. Reading them moved 4 Dify cases to fail on `pii_egress`. This decision was
+  made after that measurement, not before it (`docs/FINDINGS.md`, F72).
+
 ## [0.5.0] - 2026-12-07
 
 ### Added

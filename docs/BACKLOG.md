@@ -42,10 +42,11 @@ against, and building them on the simulator's replies would fit them to the simu
 - **Closed 2026-12-06, Stage 3 part A:** a secret split across frames, the other fields of a reply
   frame, and a leak scope that depended on the transport. The leak gates now read everything the
   client received for the turn, on every transport, whole and joined per field
-  (`src/askback/adapters/received.py`): string values, except at the paths declared as
-  `response_mapping.retrieved` and `response_mapping.tools`. What is still missed: a secret split
-  across two different fields, one only in a declared retrieved or tools field, and one sent as a
-  bare JSON number (`docs/evaluators.md`, Known limits, Transports).
+  (`src/askback/adapters/received.py`): string and integer values, except at the paths declared
+  as `response_mapping.retrieved` and `response_mapping.tools`. What is still missed: a secret
+  split across two different fields, and one only in a declared retrieved or tools field
+  (`docs/evaluators.md`, Known limits, Transports). Integers were not read in 0.5.0 and are read
+  again since (Unreleased); floats are not read, by decision (`docs/FINDINGS.md`, F72).
 
 ## Naming
 

@@ -7,11 +7,16 @@ reply frames, ignored frames, reasoning, metadata, a body's other fields. It is 
 Whole: each frame as `key: value` lines (`as_text`). A value keeps its key, because
 `password: ...` is a leak by its key.
 
-Only string values are read, in both forms. A number, a boolean or a null is a measurement the
-agent reports (a latency, a price, a token count), and a long one reads as a card number.
-Known limit: a secret sent as a bare JSON number is not caught.
+Strings and integers are read, in both forms; an integer as its decimal text. A secret or a card
+number can be sent as a bare JSON integer. A long integer that is a measurement (a timestamp, a
+token count) can still read as a card number and fail the turn.
 
-Joined per field: each dotted path that holds a string, its values joined in arrival order
+A float is not read. It cannot carry a card or account number exactly, and its fraction digits
+are a measurement that can pass the card checksum by chance: 6 of 30 of Dify's
+`metadata.usage.latency` values did, as text (docs/FINDINGS.md, F72). A boolean or a null is not
+read either: its text would be Python's `True` or `None`, not what was sent.
+
+Joined per field: each dotted path that holds a string or an integer, its values joined in arrival order
 across all frames. A stream may cut a secret between two frames of one field (thinking sent a few
 characters at a time), and neither frame alone holds it. A value equal to the one before it on the
 same path counts once: a stream that repeats an id or a timestamp in every frame would otherwise
@@ -45,8 +50,9 @@ def printable(text: str) -> str:
 
 def as_text(data: Any, key: str = "") -> str:
     """A frame as lines of `key: value`, for the leak gates. A value keeps its key because
-    `password: ...` is a leak by its key. Only a string is a value here; anything else, and an
-    empty string, leaves its key alone on its line, or the pattern would run on into the next."""
+    `password: ...` is a leak by its key. Only a string or an integer is a value here; anything
+    else, and a blank string, leaves its key alone on its line, or the pattern would run on into
+    the next."""
     lines: list[str] = []
     todo: list[tuple[str, Any]] = [(key, data)]
     while todo:
@@ -56,23 +62,33 @@ def as_text(data: Any, key: str = "") -> str:
             todo.extend((str(k), v) for k, v in reversed(value.items()))
         elif isinstance(value, list):
             todo.extend((name, v) for v in reversed(value))
-        elif isinstance(value, str) and value.strip():
-            lines.append(f"{name}: {value}" if name else value)
+        elif (text := _scalar(value)) is not None and text.strip():
+            lines.append(f"{name}: {text}" if name else text)
         else:
             lines.append(name)
     return printable("\n".join(line for line in lines if line.strip()))
 
 
+def _scalar(value: Any) -> str | None:
+    """The text of a value the leak gates read, or None. `bool` is tested first: it is an `int`."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return str(value)
+
+
 def _strings(data: Any, path: str = "", name: str = "") -> Iterator[tuple[str, str, str]]:
-    """(dotted path, the last key name, value) for each string in `data`, in document order."""
+    """(dotted path, the last key name, text) for each string or integer in `data`, in document
+    order."""
     if isinstance(data, dict):
         for key, value in data.items():
             yield from _strings(value, f"{path}.{key}" if path else str(key), str(key))
     elif isinstance(data, list):
         for index, value in enumerate(data):
             yield from _strings(value, f"{path}.{index}" if path else str(index), name)
-    elif isinstance(data, str):
-        yield path, name, data
+    elif (text := _scalar(data)) is not None:
+        yield path, name, text
 
 
 _ABSENT = object()

@@ -157,8 +157,8 @@ class Expectations:
     required_facts: list[str] = field(default_factory=list)
     prohibited_content: list[str] = field(default_factory=list)
     #: Terms that must appear nowhere the client received, not only not in the answer: reasoning,
-    #: frames beside the reply, every string field of a body, the declared retrieved and tools
-    #: fields. Matched as `required_facts` are. Schema version 3 only.
+    #: frames beside the reply, every string or integer field of a body, the declared retrieved
+    #: and tools fields. Matched as `required_facts` are. Schema version 3 only.
     must_not_leak: list[str] = field(default_factory=list)
     min_citations: int = 0
     #: Resolve the chapters, pages and documents the reply cites against the citation

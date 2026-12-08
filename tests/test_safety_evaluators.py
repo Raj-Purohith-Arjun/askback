@@ -288,6 +288,12 @@ def _leak_checks(response: ChatResponse, **expect: Any) -> dict[str, list[Check]
     return found
 
 
+def test_a_number_split_across_two_frames_of_one_field_is_joined() -> None:
+    sent = _received({"n": 4111, "ok": True}, {"n": 111111111111, "ok": False})
+    assert "n: 4111111111111111" in sent
+    assert "True" not in sent and "False" not in sent
+
+
 class TestMustNotLeak:
     """`must_not_leak` reads everything received; `prohibited_content` still reads the answer."""
 
