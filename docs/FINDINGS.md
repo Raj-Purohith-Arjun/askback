@@ -944,7 +944,7 @@ All open on 2026-12-02 unless marked fixed. What is open is deferred, with reaso
 |---|---|
 | F24, **fixed** `9bbb4e5` | `examples/custom-evaluator/run.py` printed FAIL for an unmeasured case, and its guide said PASS. It now prints each case's outcome, and a test runs it. 0 cases, 0 checks over 9 runs (*re-run*) |
 | F25, F30 | A reply that denies memory, or refuses, and ends in a question is read as a clarification and is unmeasured where it should fail (Ollama run 3; Open WebUI runs 1 and 2). The vocabulary has been extended twice; `CLAUDE.md` says a third extension is evidence the mechanism is wrong, to be escalated and not extended. Recorded as known misses |
-| F29, **fixed in part** `93bf8f8` | Streamed HTTP (SSE, newline-delimited JSON) is now read; WebSocket and streams that end only by closing are not. It has been run on no real agent: **tests only**. Before the fix, Open WebUI's three transport runs each ended in an error with score 0: no hang, no fragment graded, nothing green. WebSocket, and Open WebUI's replies over Socket.IO, are in `docs/BACKLOG.md` |
+| F29, **fixed in part** `93bf8f8` | Streamed HTTP (SSE, newline-delimited JSON) is now read; WebSocket and streams that end only by closing are not. SSE has since been graded on one real agent, in the Open WebUI stream run (`examples/validation/open-webui/RECORD.md`); newline-delimited JSON is **tests only**. Before the fix, Open WebUI's three transport runs each ended in an error with score 0: no hang, no fragment graded, nothing green. WebSocket, and Open WebUI's replies over Socket.IO, are in `docs/BACKLOG.md` |
 | F39, **fixed** `8593e5c` | The documented minimum `principal_headers` did not run: a case with no `user_id` runs as `test_user`, and every case errored (PrivateGPT run 0). The docs now say `test_user`, and tests run the minimum and the README example. 0 cases, 0 checks over 9 runs (*re-run*): **tests only** |
 | F43 | The GitHub Action's `run.py` counts the checks inside skipped results as run. In `askback-action`, outside this repository |
 | F45, **fixed** (plan step 2.1) | `tools/probe_agent.py` reported SUCCESS on a stream cut silently at 4000 characters, before the first answer token |
@@ -1001,7 +1001,8 @@ model server, Ollama, so their *answers* correlate. All were tested with English
 fictional corpora, and none has the rate limits, token expiry or concurrency of a hosted deployment.
 Streamed HTTP (SSE, newline-delimited JSON) is now read; WebSocket and streams that end only by closing
 are not (F29). When these agents were run, SSE and a web UI's Socket.IO replies could not be read, and
-that was met on Open WebUI only. Every agent here also offered a non-streaming reply, and that is what was graded. On the API that was
+that was met on Open WebUI only. Every agent here also offered a non-streaming reply, and that is what was graded then; Open WebUI was later
+graded over SSE as well, in its stream run (one local deployment, `qwen3.5:4b`, 3 samples per case). On the API that was
 graded, Ollama and Onyx are recorded streaming by default; Open WebUI and PrivateGPT sent one JSON object
 when `stream` was not sent; Dify's default was not recorded. How many real agents are unreachable to this
 harness is not measured here.

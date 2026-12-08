@@ -262,9 +262,10 @@ reason is that it needs traffic from a real system to be built against.
 
 ### Blocked on a deployed agent
 The adapters' tests pass against the demo agent, the simulator and our own example servers. The
-real agents in `docs/VALIDATION.md` gave their graded replies to the `http` adapter as plain JSON. Streaming was tried
-on Open WebUI only: SSE, its web UI's Socket.IO replies and the `socketio` adapter each ended in an
-error (F29), so no real agent's reply has been graded over Socket.IO. None of them is a
+real agents in `docs/VALIDATION.md` gave their graded replies to the `http` adapter, as plain JSON and, on Open WebUI
+only, also over SSE in a later stream run (2026-12-07; one local deployment, `qwen3.5:4b`, 3 samples per case).
+Before the adapter read streams, Open WebUI's SSE, its web UI's Socket.IO replies and the `socketio` adapter each
+ended in an error (F29). No real agent's reply has been graded over Socket.IO. None of them is a
 production deployment. Dify, Open WebUI, PrivateGPT and Onyx were run again after the step 1.8
 fixes, in the pre-registered launch run (2026-12-05/06), each recorded in its RECORD.md "Launch run".
 Still open from those runs: `docs/FINDINGS.md` section 4.

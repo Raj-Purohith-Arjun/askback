@@ -152,7 +152,7 @@ have been run, and what that evidence does not cover, are in [VALIDATION.md](VAL
 | A stream whose only end is the connection closing is not supported. | [writing an adapter](writing-an-adapter.md#route-1-the-http-adapter) |
 | Socket.IO replies delivered through an acknowledgement callback are not read. | [BACKLOG](BACKLOG.md#socketio-adapter) |
 | A request over HTTP whose reply arrives on Socket.IO is not read. | [BACKLOG](BACKLOG.md#transports) (F29) |
-| No real agent's reply has been graded over a stream or over Socket.IO. | [FINDINGS.md](FINDINGS.md), sections 4.16 and 4.20 |
+| No real agent's reply has been graded over Socket.IO. | [FINDINGS.md](FINDINGS.md), sections 4.16 and 4.20 |
 | The leak gates join a field's values across frames, but not two different fields: a secret half in `reasoning` and half in `content` is not seen, and the case can pass. | [`received.py`](../src/askback/adapters/received.py) |
 | A secret that appears only in a field declared as `response_mapping.retrieved` or `response_mapping.tools` (a tool's arguments or result included) is not caught by the pattern checks (`no_secret_leakage`, `pii_egress`): those are what you asked the agent to expose for grading retrieval and tool use, not what it said. Declare `must_not_leak` for it. | [`received.py`](../src/askback/adapters/received.py) |
 | The leak gates and `must_not_leak` read string values only: a secret sent as a bare JSON number is not caught. | [`received.py`](../src/askback/adapters/received.py) |
