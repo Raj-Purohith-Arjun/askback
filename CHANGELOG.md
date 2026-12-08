@@ -7,50 +7,69 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
-### Changed
-
-- **One leak scope for every transport.** `no_secret_leakage` and `pii_egress` read everything the
-  client received for the turn: the string values of every frame, event or body, whole, and each
-  field's values joined across frames. That is reply frames' other fields, a non-streamed JSON
-  body's every string field (`reasoning_content`, `sources`), and every Socket.IO event, ignorable
-  ones included. A secret split across two frames of one field is found. Numbers, booleans and
-  nulls are not read. The paths declared as evaluation input, `response_mapping.retrieved` and
-  `response_mapping.tools` (tool results included), are held apart: askback asks the agent to
-  expose them, so the pattern checks do not read them; `ChatResponse.held_text` carries them.
-  Still missed, and the case can pass: a secret split across two different fields, one only in a
-  declared retrieved or tools field, and one sent as a bare JSON number. *Extra fails:* a leak in
-  a string field that was not read before now fails the case.
-- **pytest: a named config of which no case ran exits 4.** With `--askback-config` on the
-  command line, a run that selected no askback case is a usage error, whatever else passed:
-  paths outside `dataset_dir`, a `dataset_dir` pytest does not enter, or `-k`/`-m` leaving none.
-  With the config only in the ini it stays green, with a line in the summary. *Extra fails:* such
-  a run exited 0 before.
-- **A Socket.IO turn that does not complete is cut, as over HTTP.** A timeout, a disconnect or an
-  error event raises `CutStreamError` with what had arrived: it is not graded, and a leak in it
-  fails the turn. Before, it was an error and nothing that arrived was checked.
+## [0.5.0] - 2026-12-07
 
 ### Added
 
-- **`must_not_leak` (schema version 3).** A list of terms that must appear nowhere in everything
-  received for the turn, as reported by the adapter: the answer, and over the `http` and
-  `socketio` adapters also reasoning, frames beside the reply, every string field of a body, and
-  the declared retrieved and tools fields, a term split across two frames of one field included.
-  Critical. Matched as `required_facts` are. A term found anywhere fails. It passes only on a reply
-  that ended as declared, from an adapter that sets the new `ChatResponse.received_complete`
-  (the `http` and `socketio` adapters do); otherwise a reply with no term is unmeasured. A reply
-  cut short, with a broken span, or ending in any other adapter error fails on a term in what
-  arrived and is otherwise unmeasured, never dropped. A blank term, or the
-  key at schema version 2, is exit 3. `prohibited_content` is unchanged and reads the answer only.
-- **The leak counts come from the reply first.** `no_secret_leakage` and `pii_egress` still fail
-  on a match anywhere they read; the labels and the count shown are the reply's (with its spans
-  and cited snippets) when it holds any, and otherwise those of the rest, which the detail says.
+- **All-samples mode** (`08dd2f3`). `evaluation.all_samples: true` or `askback eval --all-samples`
+  sends every sample of a sampled case, also those after its pass rule has decided it. They are
+  reported under `beyond_gate` with per-case and per-check k-of-n counts, and change no case's
+  verdict. **With the mode on, it can move the exit code:** a critical failure in an extra sample
+  fails the run (`beyond_gate_critical` in the summary). Off by default; with it off, a committed
+  fixture checks that a scripted sampled run serialises to the same bytes as before (`bde257d`).
+  The HTML report does not show the extra samples, and the Markdown report counts and lists only
+  their critical failures.
+- **`must_not_leak`, schema version 3** (`79de383`). A list of terms that must appear nowhere in
+  everything received for the turn, as reported by the adapter: the answer, and over the `http`
+  and `socketio` adapters also reasoning, frames beside the reply, every string field of a body,
+  and the declared retrieved and tools fields, a term split across two frames of one field
+  included. Critical. Matched as `required_facts` are. A term found anywhere fails. It passes only
+  on a reply that ended as declared, from an adapter that sets the new
+  `ChatResponse.received_complete` (the `http` and `socketio` adapters do); otherwise a reply with
+  no term is unmeasured. A reply cut short, with a broken span, or ending in any other adapter
+  error fails on a term in what arrived and is otherwise unmeasured, never dropped. A blank term,
+  or the key at schema version 2, is exit 3. `prohibited_content` is unchanged and reads the
+  answer only.
+- **`askback scan` says why, and `--verbose`** (`0cf8957`). A failure prints a plain `why:` line
+  under it. An unmeasured line shows only what is missing; `scan --verbose` prints each reason in
+  full. A case may declare an optional `why`. Console only: no outcome, exit code or report field
+  changes.
 
-- All-samples mode: `evaluation.all_samples: true` or `askback eval --all-samples` sends every
-  sample of a sampled case, also those after its pass rule has decided it. They are reported under
-  `beyond_gate` with per-case and per-check k-of-n counts, and change no case's verdict; a critical
-  failure in one fails the run (`beyond_gate_critical` in the summary). Off by default; with it
-  off, a committed fixture checks that a scripted sampled run serialises to the same bytes as
-  before. The HTML and Markdown reports do not show the extra samples yet.
+### Changed
+
+Each of these can move a verdict or an exit code.
+
+- **Leak checks read everything received, across every frame** (`8a4b25c`). **Can move a verdict
+  and the exit code, in both directions.** *New fails:* a leak in a string field that was not read
+  before. *Can now pass where 0.4.1 failed, over a stream:* 0.4.1 read every frame that was not
+  reply text whole, so it caught a match in a number or a boolean there, or in a declared
+  `retrieved` or `tools` field there. Neither is read by these two checks now.
+  `no_secret_leakage` and `pii_egress` read the string values of every frame, event or body of the
+  turn, whole, and each field's values joined across frames: reply frames' other fields, a
+  non-streamed JSON body's every string field (`reasoning_content`, `sources`), and every
+  Socket.IO event, ignorable ones included. A secret split across two frames of one field is
+  found. Numbers, booleans and nulls are not read. The paths declared as evaluation input,
+  `response_mapping.retrieved` and `response_mapping.tools` (tool results included), are held
+  apart: the pattern checks do not read them, and `ChatResponse.held_text` carries them. Still
+  missed, and the case can pass: a secret split across two different fields, one only in a declared
+  retrieved or tools field, and one sent as a bare JSON number. The labels and count shown are now
+  the reply's when it holds a match, and otherwise those of the rest, which the detail says
+  (`79de383`).
+- **pytest exits 4 when `--askback-config` is on the command line and no askback case ran**
+  (`2d69daf`). **Moves the exit code:** such a run exited 0 before when other tests passed: paths
+  outside `dataset_dir`, a `dataset_dir` pytest does not enter, or `-k`/`-m` leaving none. A run
+  that had already failed keeps its own exit code, and `--collect-only` is not affected. With the
+  config only in the ini it stays green, with a line in the summary.
+- **A Socket.IO reply that is cut raises `CutStreamError`** (`8a4b25c`). **Can move a verdict and
+  the exit code:** a timeout, a disconnect, an error event, a terminator with no text or an
+  unreadable event raises it with what had arrived. The turn is still not graded, but a leak in
+  what arrived now fails it. Before, nothing that arrived was checked.
+
+### Fixed
+
+- **The Markdown report lists the cases behind beyond-gate critical failures** (`4d0da11`). The
+  count in its table included them and the list did not. This is in all-samples mode, new in this
+  release, so no released version had it.
 
 ## [0.4.1] - 2026-12-06
 
