@@ -9,7 +9,7 @@
 # unpinned (this is a library; pinning them here would pin your environment).
 # Bump deliberately: change a line, run the gates, and fix or accept what moves.
 build==1.6.1
-coverage==7.17.5
+coverage==7.18.0
 elementpath==5.1.4
 attrs==26.1.0
 jsonschema==4.26.0
