@@ -32,6 +32,19 @@ Every file there with a dataset suffix is loaded as `askback eval` loads it, inc
 linked folders, and a folder that cannot be read is refused the same way. So keep other YAML,
 JSON, CSV and Excel files out of `dataset_dir`.
 
+A run in which no askback case was selected is also a usage error (pytest exit 4) when the
+config was named with `--askback-config`, however green the rest of the run is: you named an
+agent and nothing called it. That happens when pytest is given only paths outside
+`dataset_dir` (`pytest tests/ --askback-config askback.yaml`), when `dataset_dir` is in a folder
+pytest does not enter (a dot-folder, `node_modules`, `build/`, anything in `norecursedirs`), and
+when `-k` or `-m` leaves no case, such as a file with no case run with `-k "not gates"`. The
+summary says which config and folder, and why. It is exit 4 and not 5 because CI scripts often
+let 5 through. `--collect-only` is not affected.
+
+With the config in the ini only, the same run stays green and the summary carries the line:
+the ini reaches every pytest run in the project, the plain unit-test run included. To have it
+fail, pass `--askback-config` on the command line in the job that runs the suites.
+
 Try it on the quickstart's agent, which has deliberate flaws (one of its two failing cases is shown):
 
 ```bash

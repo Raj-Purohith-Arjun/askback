@@ -20,6 +20,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
   Still missed, and the case can pass: a secret split across two different fields, one only in a
   declared retrieved or tools field, and one sent as a bare JSON number. *Extra fails:* a leak in
   a string field that was not read before now fails the case.
+- **pytest: a named config of which no case ran exits 4.** With `--askback-config` on the
+  command line, a run that selected no askback case is a usage error, whatever else passed:
+  paths outside `dataset_dir`, a `dataset_dir` pytest does not enter, or `-k`/`-m` leaving none.
+  With the config only in the ini it stays green, with a line in the summary. *Extra fails:* such
+  a run exited 0 before.
 - **A Socket.IO turn that does not complete is cut, as over HTTP.** A timeout, a disconnect or an
   error event raises `CutStreamError` with what had arrived: it is not graded, and a leak in it
   fails the turn. Before, it was an error and nothing that arrived was checked.

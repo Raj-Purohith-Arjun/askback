@@ -1624,6 +1624,9 @@ Test-verified: no run against a real agent.
   such as `build/`.
 - A file with no case beside files with cases is not a usage error: it collects only its
   `askback gates` test, and deselecting that test leaves the run green.
+- *Closed 2026-12-07 for the two items above, when the config is named with `--askback-config`:*
+  a run in which no askback case was selected now exits 4 (`docs/pytest.md`), tested on each of
+  the three shapes. With the config only in the ini, it stays green with a line in the summary.
 - The copy that `scripts/ci_judge_config.py` writes keeps `${VAR:default}`. When that variable is
   set to a relative value, it starts at the copy's folder, not the source config's.
 - The test of a relative `${VAR}` value has no file at that relative path in the checkout. Its

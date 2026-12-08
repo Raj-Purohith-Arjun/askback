@@ -604,3 +604,135 @@ def test_deselecting_the_gates_test_does_not_escape_the_flag(
     result.assert_outcomes(passed=1)
     assert result.ret == pytest.ExitCode.TESTS_FAILED
     result.stdout.fnmatch_lines(["--askback-fail-on-unmeasured: the run fails, unmeasured in leave.yaml"])
+
+
+# ------------------------------------------------- a named config, and no case of it ran #
+# The config passed the usage checks (its dataset_dir holds cases), but this run reached none
+# of them, and another test passed. Named on the command line, that run is not green.
+
+
+def _unrelated(pytester: pytest.Pytester, folder: str = "tests") -> None:
+    pytester.mkdir(folder)
+    (pytester.path / folder / "test_unrelated.py").write_text(
+        "def test_unrelated() -> None:\n    pass\n", encoding="utf-8"
+    )
+
+
+NOTHING_RAN = "askback: no askback case ran*"
+
+
+def test_a_run_given_only_paths_outside_dataset_dir_exits_4(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, seen = alternating
+    _suite(pytester, [_sampled(1, 1)])
+    _unrelated(pytester)
+
+    result = pytester.runpytest("tests", "--askback-config", str(_config(pytester, server)))
+
+    result.assert_outcomes(passed=1)
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stdout.fnmatch_lines([f"{NOTHING_RAN}{(pytester.path / 'suites').resolve()}*exit 4*"])
+    assert seen == []
+
+
+@pytest.mark.parametrize("folder", [".suites", "node_modules/suites", "build/suites"])
+def test_a_dataset_dir_pytest_does_not_enter_exits_4(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]], folder: str
+) -> None:
+    server, seen = alternating
+    _suite(pytester, [_sampled(1, 1)])
+    target = pytester.path / folder
+    target.parent.mkdir(parents=True, exist_ok=True)
+    (pytester.path / "suites").rename(target)
+    config = _point_at(_config(pytester, server), str(target))
+    _unrelated(pytester)
+
+    result = pytester.runpytest("--askback-config", str(config))
+
+    result.assert_outcomes(passed=1)
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stdout.fnmatch_lines([NOTHING_RAN])
+    assert seen == []
+
+
+def test_a_no_case_file_with_its_gates_deselected_exits_4(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, seen = alternating
+    _suite(pytester, [_sampled(1, 1)])
+    (pytester.path / "suites" / "empty.yaml").write_text(
+        "schema_version: 2\ncases: []\n", encoding="utf-8"
+    )
+    _unrelated(pytester)
+
+    result = pytester.runpytest(
+        "tests/test_unrelated.py",
+        "suites/empty.yaml",
+        "-k",
+        "not gates",
+        "--askback-config",
+        str(_config(pytester, server)),
+    )
+
+    result.assert_outcomes(passed=1, deselected=1)
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stdout.fnmatch_lines([NOTHING_RAN])
+    assert seen == []
+
+
+def test_an_ini_config_with_no_case_run_says_so_and_stays_green(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, seen = alternating
+    _suite(pytester, [_sampled(1, 1)])
+    _unrelated(pytester)
+    # The ini reaches every pytest run in the project, the plain unit-test run included.
+    pytester.makeini(f"[pytest]\naskback_config = {_config(pytester, server).name}\n")
+
+    result = pytester.runpytest("tests")
+
+    assert result.ret == pytest.ExitCode.OK
+    result.stdout.fnmatch_lines([NOTHING_RAN])
+    assert seen == []
+
+
+def test_collect_only_with_no_case_is_not_a_usage_error(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, _ = alternating
+    _suite(pytester, [_sampled(1, 1)])
+    _unrelated(pytester)
+    result = pytester.runpytest(
+        "tests", "--askback-config", str(_config(pytester, server)), "--collect-only"
+    )
+    assert result.ret == pytest.ExitCode.OK
+
+
+def test_a_run_with_a_case_in_it_does_not_say_nothing_ran(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, _ = alternating
+    _suite(pytester, [_sampled(1, 1)])
+    _unrelated(pytester)
+    result = pytester.runpytest(
+        ".", "--askback-config", str(_config(pytester, server)), "-k", "not gates"
+    )
+    result.assert_outcomes(passed=2, deselected=1)
+    assert result.ret == pytest.ExitCode.OK
+    result.stdout.no_fnmatch_line(NOTHING_RAN)
+
+
+def test_a_run_that_already_failed_keeps_its_exit_and_the_line_does_not_claim_4(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    server, _ = alternating
+    _suite(pytester, [_sampled(1, 1)])
+    pytester.mkdir("tests")
+    (pytester.path / "tests" / "test_broken.py").write_text(
+        "def test_broken() -> None:\n    assert False\n", encoding="utf-8"
+    )
+    result = pytester.runpytest("tests", "--askback-config", str(_config(pytester, server)))
+    assert result.ret == pytest.ExitCode.TESTS_FAILED
+    result.stdout.fnmatch_lines([NOTHING_RAN])
+    result.stdout.no_fnmatch_line("*exit 4*")

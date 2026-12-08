@@ -7,7 +7,10 @@ nothing: it is installed with the package and loaded by every pytest run, so a Y
 is never taken for a suite unless a config was named, and then only a dataset file under
 that config's `dataset_dir`. The config names the agent; a suite file alone cannot. A
 `dataset_dir` that does not exist, or holds no case, is a usage error, not an empty
-collection, and so is any dataset file under it that does not load.
+collection, and so is any dataset file under it that does not load. So is a run in which
+no case of it was selected, when the config was named with `--askback-config`: the run was
+asked about an agent and called nothing. Named only in the ini, which every pytest run in
+the project reads, it is a line in the summary instead.
 
 Each file is run once, through `askback.evaluate`, with the cases pytest selected, and
 gated once through `askback.gate`. Nothing here grades or samples on its own. Collection
@@ -250,16 +253,24 @@ class _Session:
     config_path: Path
     config: AppConfig
     dataset_dir: Path
+    #: "option": `--askback-config`, given for this run. "ini": the project's setting.
+    source: Literal["option", "ini"]
     fail_on_unmeasured: bool = False
     files: list[AskbackFile] = field(default_factory=list)
+    #: Set at session finish, which runs before the terminal summary is written.
+    no_case_ran: bool = False
+    #: The plugin made the run exit 4. The summary says so only then: a run that already
+    #: failed keeps its own exit code, and the line must not name another.
+    made_usage_error: bool = False
 
 
 def pytest_configure(config: pytest.Config) -> None:
     given = config.getoption("--askback-config")
+    source: Literal["option", "ini"]
     if given:
-        path = Path(config.invocation_params.dir, given)
+        path, source = Path(config.invocation_params.dir, given), "option"
     elif ini := str(config.getini("askback_config") or ""):
-        path = Path(config.rootpath, ini)
+        path, source = Path(config.rootpath, ini), "ini"
     else:
         return
     try:
@@ -283,7 +294,7 @@ def pytest_configure(config: pytest.Config) -> None:
     strict = config.getoption("--askback-fail-on-unmeasured")
     if strict is None:
         strict = bool(config.getini("askback_fail_on_unmeasured"))
-    config.stash[_STATE] = _Session(path, loaded, dataset, bool(strict))
+    config.stash[_STATE] = _Session(path, loaded, dataset, source, bool(strict))
 
 
 def _is_suite_file(path: Path, dataset_dir: Path) -> bool:
@@ -350,9 +361,25 @@ def _count_cases(config: AppConfig, dataset_dir: Path) -> int:
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
-    """The backstop for a deselected `askback gates` test: the run still fails."""
+    """The backstops for what a green run could hide: a named config of which no case ran,
+    and a deselected `askback gates` test.
+
+    No case ran: exit 4, the usage error a missing or empty `dataset_dir` already gives, as
+    this is the same mistake found after collection. Not 5, which CI scripts often let through.
+    `session.items` is what survived -k, -m and deselection; `--collect-only` runs nothing by
+    design, so it is not this.
+    """
     state = session.config.stash.get(_STATE, None)
-    if state is None or exitstatus != pytest.ExitCode.OK:
+    if state is None:
+        return
+    state.no_case_ran = not session.config.option.collectonly and not any(
+        isinstance(i, AskbackCase) for i in session.items
+    )
+    if exitstatus != pytest.ExitCode.OK:
+        return
+    if state.no_case_ran and state.source == "option":
+        session.exitstatus = pytest.ExitCode.USAGE_ERROR
+        state.made_usage_error = True
         return
     # Unmeasured fails only when asked for. A run resting on guessed config is never green.
     backed = {UNCONFIRMED, UNMEASURED} if state.fail_on_unmeasured else {UNCONFIRMED}
@@ -383,6 +410,23 @@ def pytest_report_header(config: pytest.Config) -> str | None:
 
 def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
     state = terminalreporter.config.stash.get(_STATE, None)
+    if state is not None and state.no_case_ran:
+        fails = state.source == "option"
+        terminalreporter.write_line(
+            f"askback: no askback case ran, so {state.config_path} measured nothing. None was "
+            f"selected from the suites under {state.dataset_dir}: give pytest a path that "
+            "reaches them, or select one. "
+            + (
+                "The run fails (exit 4)."
+                if state.made_usage_error
+                else "The run had already failed, and keeps its exit code."
+                if fails
+                else "Not a failure: the config comes from the ini, which every pytest run "
+                "reads. Pass --askback-config to make it one."
+            ),
+            red=fails,
+            yellow=not fails,
+        )
     ran = [f for f in state.files if f.report is not None] if state else []
     if not ran:
         return
