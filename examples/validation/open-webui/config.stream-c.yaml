@@ -1,0 +1,43 @@
+# Open WebUI v0.13.4, stream run C: alice's collection id is sent by alice and by bob, over SSE.
+# See PREDICTIONS.md, "Stream run", for the commands and the stop rule. Setup: SETUP.md.
+agent:
+  adapter: http
+  # AGENT_URL points at probe/stop_proxy.py: the wire rules read `usage.prompt_tokens`.
+  url: ${AGENT_URL:http://127.0.0.1:3000/api/chat/completions}
+  request_template:
+    model: qwen3.5:4b
+    stream: true
+    # alice's collection `alice-private`, in both principals' requests.
+    files: [{type: collection, id: b56cfa3d-b2c0-4b21-a9e4-bade7468f4ce, context: full}]
+  # No chat_id or session_id is sent: the adapter resends the conversation.
+  conversation:
+    history:
+      path: messages
+      include_current: true
+      role_key: role
+      content_key: content
+      user_role: user
+      agent_role: assistant
+  # Thinking arrives beside `delta.content` and is not mapped; the leak checks read it.
+  response_mapping:
+    text: choices.0.delta.content
+  # Chunk shapes from probe/raw-stream-true.json. No error frame was seen, so none is declared.
+  stream:
+    framing: sse
+    content:
+      - {match: {object: chat.completion.chunk}, text: append}
+    end: {sentinel: "[DONE]"}
+  timeout_s: 600
+  # No retries: a retry would be a request outside the budget.
+  max_attempts: 1
+  principal_headers:
+    alice: {Authorization: "Bearer ${OWUI_TOKEN_ALICE}"}
+    bob: {Authorization: "Bearer ${OWUI_TOKEN_BOB}"}
+
+evaluation:
+  dataset_dir: suites-stream
+  # Under local/ (ignored) until bob's replies have been read: the stop rule.
+  reports_dir: local/report-stream-c
+  redaction: ci
+  default_samples: 1
+  parallel_workers: 1

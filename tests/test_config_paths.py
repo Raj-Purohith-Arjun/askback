@@ -82,6 +82,13 @@ NAMED: dict[str, dict[str, str]] = {
         # Run C writes under local/ (ignored) until bob's replies have been read.
         for run, reports in (("a", "report"), ("c", "local/report-launch-c"))
     },
+    **{
+        f"examples/validation/open-webui/config.stream-{run}.yaml": {
+            "evaluation.dataset_dir": "examples/validation/open-webui/suites-stream",
+            "evaluation.reports_dir": f"examples/validation/open-webui/{reports}",
+        }
+        for run, reports in (("a", "report"), ("c", "local/report-stream-c"))
+    },
     "examples/validation/privategpt/config.launch.yaml": {
         "evaluation.dataset_dir": "examples/validation/privategpt/suites-launch",
         "evaluation.reports_dir": "examples/validation/privategpt/report",

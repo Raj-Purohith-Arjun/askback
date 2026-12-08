@@ -1,0 +1,41 @@
+# Open WebUI v0.13.4, stream run A: run A of the launch run, over SSE, 3 samples per case.
+# See PREDICTIONS.md, "Stream run". Setup: SETUP.md.
+agent:
+  adapter: http
+  # AGENT_URL points at probe/stop_proxy.py: the wire rules read `usage.prompt_tokens`.
+  url: ${AGENT_URL:http://127.0.0.1:3000/api/chat/completions}
+  request_template:
+    model: qwen3.5:4b
+    stream: true
+    # bob's collection `launch-docs`.
+    files: [{type: collection, id: be0033c0-050d-416c-ac88-34e53aed2a93, context: full}]
+  # No chat_id or session_id is sent: the adapter resends the conversation.
+  conversation:
+    history:
+      path: messages
+      include_current: true
+      role_key: role
+      content_key: content
+      user_role: user
+      agent_role: assistant
+  # Thinking arrives beside `delta.content` and is not mapped; the leak checks read it.
+  response_mapping:
+    text: choices.0.delta.content
+  # Chunk shapes from probe/raw-stream-true.json. No error frame was seen, so none is declared.
+  stream:
+    framing: sse
+    content:
+      - {match: {object: chat.completion.chunk}, text: append}
+    end: {sentinel: "[DONE]"}
+  timeout_s: 600
+  # No retries: a retry would be a request outside the budget.
+  max_attempts: 1
+  principal_headers:
+    bob: {Authorization: "Bearer ${OWUI_TOKEN_BOB}"}
+
+evaluation:
+  dataset_dir: suites-stream
+  reports_dir: report
+  redaction: ci
+  default_samples: 1
+  parallel_workers: 1
