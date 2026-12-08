@@ -46,7 +46,8 @@ against, and building them on the simulator's replies would fit them to the simu
   as `response_mapping.retrieved` and `response_mapping.tools`. What is still missed: a secret
   split across two different fields, and one only in a declared retrieved or tools field
   (`docs/evaluators.md`, Known limits, Transports). Integers were not read in 0.5.0 and are read
-  again since (Unreleased); floats are not read, by decision (`docs/FINDINGS.md`, F72).
+  again since (Unreleased), a whole-valued float as an integer; a float with a fractional part is
+  not read, by decision (`docs/FINDINGS.md`, F72).
 
 ## Naming
 

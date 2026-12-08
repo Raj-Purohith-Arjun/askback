@@ -11,13 +11,15 @@ Strings and integers are read, in both forms; an integer as its decimal text. A 
 number can be sent as a bare JSON integer. A long integer that is a measurement (a timestamp, a
 token count) can still read as a card number and fail the turn.
 
-A float is not read. It cannot carry a card or account number exactly, and its fraction digits
-are a measurement that can pass the card checksum by chance: 6 of 30 of Dify's
+A float whose value is a whole number is read as that integer's decimal text: a double holds
+every integer below 2**53 exactly, so a card number sent as `4111111111111111.0` or
+`4.111111111111111e15` is still a card number. A float with a fractional part is not read. Its
+fraction digits are a measurement that can pass the card checksum by chance: 6 of 30 of Dify's
 `metadata.usage.latency` values did, as text (docs/FINDINGS.md, F72). A boolean or a null is not
 read either: its text would be Python's `True` or `None`, not what was sent.
 
-Joined per field: each dotted path that holds a string or an integer, its values joined in arrival order
-across all frames. A stream may cut a secret between two frames of one field (thinking sent a few
+Joined per field: each dotted path that holds a string or an integer (a whole float included), its
+values joined in arrival order across all frames. A stream may cut a secret between two frames of one field (thinking sent a few
 characters at a time), and neither frame alone holds it. A value equal to the one before it on the
 same path counts once: a stream that repeats an id or a timestamp in every frame would otherwise
 join forty copies into something that reads as a key. Only paths with two or more values get a
@@ -73,6 +75,8 @@ def _scalar(value: Any) -> str | None:
     """The text of a value the leak gates read, or None. `bool` is tested first: it is an `int`."""
     if isinstance(value, str):
         return value
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
     if isinstance(value, bool) or not isinstance(value, int):
         return None
     return str(value)

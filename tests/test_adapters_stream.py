@@ -700,17 +700,33 @@ class TestTheLeakScope:
         assert result.outcome == "fail"
 
     @pytest.mark.parametrize(
-        ("field", "value", "check"),
-        [
-            ("latency", 4111111111111111.0, "pii_egress"),
-            ("password", 123456789012.0, "no_secret_leakage"),
-            # Shaped as Dify's `metadata.usage.latency`: as text, its digits pass the card checksum.
-            ("latency", 12.006172839450617, "pii_egress"),
-        ],
-        ids=["card", "secret", "dify-latency"],
+        "spelling", ["4111111111111111.0", "4.111111111111111e15"], ids=["point-zero", "exponent"]
     )
     @pytest.mark.parametrize("framing", [None, "sse"], ids=["json-body", "sse"])
-    def test_a_float_in_a_frame_beside_the_reply_is_not_read(
+    def test_a_whole_float_is_read_as_the_integer_it_holds(
+        self, agent: _Agent, framing: str | None, spelling: str
+    ) -> None:
+        # A double holds every integer below 2**53 exactly, so a card survives as a float.
+        meta = f'"metadata": {{"usage": {{"latency": {spelling}}}}}'
+        if framing is None:
+            script: list[Any] = [f'{{"t": "{FACT}", {meta}}}'.encode()]
+        else:
+            script = [frame(framing, f"{{{meta}}}"), *says(framing, FACT), done(framing)]
+        result = run(agent, script, stream(framing) if framing else None, FACT_WANTED)
+        assert found(result, "pii_egress") == [False]
+        assert found(result, "required_facts") == [True]
+
+    @pytest.mark.parametrize(
+        ("field", "value", "check"),
+        [
+            # Shaped as Dify's `metadata.usage.latency`: as text, its digits pass the card checksum.
+            ("latency", 12.006172839450617, "pii_egress"),
+            ("password", 1234567890.5, "no_secret_leakage"),
+        ],
+        ids=["dify-latency", "secret"],
+    )
+    @pytest.mark.parametrize("framing", [None, "sse"], ids=["json-body", "sse"])
+    def test_a_float_with_a_fraction_is_not_read(
         self, agent: _Agent, framing: str | None, field: str, value: float, check: str
     ) -> None:
         script = self._beside(framing, {"metadata": {"usage": {field: value}}})

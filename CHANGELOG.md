@@ -18,11 +18,15 @@ config key, an endpoint or a report field, and when it does the entry says so.
   can now read as a card number and fail the turn. Integers inside `response_mapping.retrieved`
   and `response_mapping.tools` stay held apart from the two pattern checks; `must_not_leak` reads
   them, as it reads the strings there.
-  **Floats, booleans and nulls are still not read.** A float cannot carry a card or account number
-  exactly, and its fraction digits are a measurement that can pass the card checksum by chance.
+  **A float whose value is a whole number is read as that integer**, `4111111111111111.0` and
+  `4.111111111111111e15` alike: a double holds every integer below 2**53 exactly, so a card
+  number survives as one. **A float with a fractional part, a boolean and a null are still not
+  read.** A float's fraction digits are a measurement that can pass the card checksum by chance.
   Evidence: in Dify's recorded run, 6 of 30 `metadata.usage.latency` values passed the card
   checksum as text. Reading them moved 4 Dify cases to fail on `pii_egress`. This decision was
   made after that measurement, not before it (`docs/FINDINGS.md`, F72).
+  Corrected 2026-12-08: the first wording of this entry said a float cannot carry a card or
+  account number exactly. That was wrong, and whole-valued floats are now read.
 
 ## [0.5.0] - 2026-12-07
 
