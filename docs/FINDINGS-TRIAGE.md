@@ -449,6 +449,17 @@ as the record of what was weighed. **1.8 does not re-open these.**
   check row: a WARNING-level failure under a passing verdict does not make the case read fail.
   Only a case in which nothing failed is an error or unmeasured. `1074941` had the error
   outrank a failure on another check; that was reversed.
+- **Exception, 2026-12-08, by the owner: the bundled smoke suite only.** In the smoke suite that
+  ships in the package, a declared check whose input sits behind a `response_mapping` key the
+  config does not map is **unmeasured**, not an error. That suite is run by people who have not
+  mapped every field yet (the stranger test of 2026-12-08, against an agent that sends text and
+  no status), and an error there read as a broken run. The exception is told apart by the
+  file's path: the harness passes the runner the cases it loaded from the bundled file, and the
+  runner and engine name no suite. Everything else keeps the rule above: a key the config maps
+  that the agent did not send, a suite of the user's (including one called `smoke`), and an
+  adapter with no mapping. Still **neither passes**: the case is held by F49's rule, and each
+  of the four smoke cases that read a status also checks the reply's words, so an agent that
+  sends only text can fail them and cannot pass them.
 
 **Why.** Invariant 1 already says "No route field → `error`". Section 1B found that the code does
 three different things for one situation, and the invariant is the one statement of the rule

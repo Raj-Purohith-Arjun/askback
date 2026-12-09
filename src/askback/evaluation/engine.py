@@ -353,6 +353,31 @@ class EvaluationEngine:
                 )
         return None
 
+    @staticmethod
+    def unmapped_absence(
+        results: Sequence[EvalResult], unmapped: Collection[str]
+    ) -> str | None:
+        """Why a turn is unmeasured rather than an error, for a case the runner was told to treat
+        so: every declared check whose input never arrived reads a `response_mapping` key the
+        config left out. None when any of them reads a key the config did map, or has no key:
+        the agent was then expected to send it, and the turn stays an error (Decision 1).
+
+        Whose cases get this is the caller's decision. The engine only says whether a turn
+        qualifies, so it holds no knowledge of any suite.
+        """
+        found = [
+            (result.evaluator, name, ABSENT_INPUT_KEY.get(name))
+            for result in results
+            for name in result.declared_absent
+        ]
+        if not found or any(key is None or key not in unmapped for _, _, key in found):
+            return None
+        evaluator, name, key = found[0]
+        return (
+            f"{evaluator}.{name} reads response_mapping.{key}, which this config does not map, "
+            "so it was not measured"
+        )
+
     def weighted_score(self, results: Sequence[EvalResult]) -> float | None:
         """Weighted mean over evaluators that actually asserted something.
 

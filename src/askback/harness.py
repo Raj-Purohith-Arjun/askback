@@ -216,6 +216,9 @@ def evaluate(
         )
         cases: list[TestCase] = []
         files: list[Path] = []
+        #: The cases loaded from the bundled smoke file, by path: a user's suite called smoke
+        #: is not this file, so it keeps triage Decision 1.
+        shipped: set[tuple[str, str]] = set()
         for file in _suite_files(path, selection.get("suites", ()), explicit=dataset is not None):
             chosen = filter_cases(
                 load_cases(
@@ -230,6 +233,8 @@ def evaluate(
             if chosen:
                 cases.extend(chosen)
                 files.append(file)
+                if file == SUITE_FILE:
+                    shipped.update((case.suite, case.id) for case in chosen)
         bundled = SUITE_FILE in files
         if not cases:
             raise AskbackError(f"No cases matched in {path}.")
@@ -272,6 +277,9 @@ def evaluate(
                     clarification.price_per_1k_completion,
                 ),
                 all_samples=every_sample,
+                # Run by people who have not mapped every field yet: a check whose field the
+                # config does not map is unmeasured there, with what would unlock it.
+                unmapped_unmeasured=frozenset(shipped),
             ).run(cases, run_id=run_id)
 
     report.selection = selection

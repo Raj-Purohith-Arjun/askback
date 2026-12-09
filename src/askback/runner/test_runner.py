@@ -87,7 +87,7 @@ from __future__ import annotations
 import threading
 import time
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC
@@ -145,8 +145,14 @@ class TestRunner:
         persona_llm: LLMProvider | None = None,
         persona_prices: tuple[float, float] = (0.0, 0.0),
         all_samples: bool = False,
+        unmapped_unmeasured: Collection[tuple[str, str]] = frozenset(),
     ) -> None:
         self.adapter = adapter
+        #: Cases, by (suite, id), in which a declared check whose `response_mapping` key the config
+        #: left out is unmeasured, not an error. Empty unless the caller names some: everywhere
+        #: else triage Decision 1 holds. The caller decides which cases; the runner does not know
+        #: one suite from another.
+        self.unmapped_unmeasured = frozenset(unmapped_unmeasured)
         #: Send every sample of a sampled case, those after the gate closed included.
         self.all_samples = all_samples
         self.eval_engine = eval_engine
@@ -445,11 +451,21 @@ class TestRunner:
                 if failed:
                     sample.failed = True
                     decided.add(index)
-                absent = self.eval_engine.declared_absence(
-                    outcome.results, unmapped_keys(self.adapter)
-                )
+                unmapped = unmapped_keys(self.adapter)
+                absent = self.eval_engine.declared_absence(outcome.results, unmapped)
+                unmapped_gap = None
+                if absent is not None and (case.suite, case.id) in self.unmapped_unmeasured:
+                    unmapped_gap = self.eval_engine.unmapped_absence(outcome.results, unmapped)
+                    if unmapped_gap is not None:
+                        absent = None
                 gap = self.eval_engine.declared_gap(outcome.results)
-                if absent is not None:
+                if unmapped_gap is not None:
+                    # Unmeasured, never passed (F49's rule). A measured failure in this turn
+                    # already set `failed`, and it stands.
+                    outcome.passed = False
+                    if not failed:
+                        outcome.unmeasured = unmapped_gap
+                elif absent is not None:
                     # The turn was delivered and graded, so it keeps its reply and results.
                     # Whether the sample is the error (F36) waits until every turn is in: a
                     # measured failure in any of them outranks it. Later turns still run.

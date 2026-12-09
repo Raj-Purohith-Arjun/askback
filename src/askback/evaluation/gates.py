@@ -120,6 +120,18 @@ def pass_rate_gate(report: RunReport, settings: Mapping[str, Any]) -> GateVerdic
     required = float(settings.get("suite_pass_rate", 0.8))
     summary = report.summary()
     actual = float(summary["pass_rate"])
+    unmeasured = summary.get("unmeasured", 0)
+    if actual < required and summary["total"] and unmeasured == summary["total"]:
+        # No case reached a verdict: a rate of 0% would read as a finding about the agent.
+        return GateVerdict(
+            gate=PASS_RATE,
+            passed=False,
+            exit_code=EXIT_ERROR,
+            reason=(
+                f"not judged: no case reached a verdict ({unmeasured} unmeasured), so there is "
+                f"no pass rate to hold to {required:.0%}."
+            ),
+        )
     if actual < required and summary["failed"] == 0:
         return GateVerdict(
             gate=PASS_RATE,

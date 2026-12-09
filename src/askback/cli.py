@@ -29,6 +29,7 @@ import json
 import os
 import shlex
 import sys
+from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
@@ -740,13 +741,23 @@ def _print_summary(
             f"est. ${summary['judge_cost_usd']:.4f}{degraded}"
         )
     guessed = shown_unconfirmed(report.unconfirmed, verdicts)
+    no_verdict = _no_verdict(report.cases)
+    if no_verdict:
+        print(
+            f"\nNo verdict: all {summary['total']} cases were unmeasured, so this run neither "
+            "passed nor failed the agent."
+        )
+    # A rate over cases none of which reached a verdict would read as a failure: left out.
+    rate = "" if no_verdict else f" ({summary['pass_rate'] * 100:.0f}%)"
     print(
-        f"\n{summary['passed']}/{summary['total']} passed "
-        f"({summary['pass_rate'] * 100:.0f}%){', ' + guessed if guessed else ''}  "
+        f"{'' if no_verdict else chr(10)}{summary['passed']}/{summary['total']} passed"
+        f"{rate}{', ' + guessed if guessed else ''}  "
         f"{shown_not_passed(summary)}  "
         f"mean score {shown_mean(summary['mean_score'], summary['scored'], summary['total'])}  "
         f"critical failures {summary['critical_failures']}{flaky}{judge}  in {report.duration_s:.1f}s"
     )
+    if no_verdict:
+        _print_missing(report.cases)
     if "beyond_gate_samples" in summary:
         print(
             f"all-samples: {summary['beyond_gate_samples']} extra sample(s) sent beyond the pass "
@@ -762,9 +773,10 @@ def _print_summary(
 
     print("\n  suite            cases  pass  rate   mean score")
     for suite, data in report.by_suite().items():
+        undecided = _no_verdict([c for c in report.cases if c.suite == suite])
         print(
             f"  {suite:<16} {data['total']:>5} {data['passed']:>5} "
-            f"{data['pass_rate'] * 100:>4.0f}%   "
+            f"{'-' if undecided else format(data['pass_rate'] * 100, '.0f') + '%':>5}   "
             f"{shown_mean(data['mean_score'], data['scored'], data['total'])}"
             f"{'   ' + guessed if guessed else ''}"
         )
@@ -775,6 +787,27 @@ def _print_summary(
         for name, count in list(failing.items())[:8]:
             print(f"    {count:>3}x {name}")
     print()
+
+
+def _no_verdict(cases: Sequence[Any]) -> bool:
+    """Every case unmeasured: none passed, failed or errored, so there is no rate to show."""
+    return bool(cases) and all(case.outcome == "unmeasured" for case in cases)
+
+
+#: How many distinct reasons the summary of a run with no verdict lists before it counts the rest.
+_MISSING_SHOWN = 5
+
+
+def _print_missing(cases: Sequence[Any]) -> None:
+    """What the unmeasured cases were missing, grouped by the same words, most cases first."""
+    reasons = Counter(_missing_clause(case.unmeasured or "no reason recorded") for case in cases)
+    ranked = sorted(reasons.items(), key=lambda item: (-item[1], item[0]))
+    print("What was missing, by number of cases:")
+    for text, count in ranked[:_MISSING_SHOWN]:
+        print(f"  {count:>3}  {text}")
+    if len(ranked) > _MISSING_SHOWN:
+        rest = len(ranked) - _MISSING_SHOWN
+        print(f"       and {rest} other reason{'' if rest == 1 else 's'}: the report lists each case.")
 
 
 def _print_calibration(report: CalibrationReport) -> None:

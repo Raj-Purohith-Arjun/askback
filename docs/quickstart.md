@@ -262,9 +262,11 @@ askback --config askback.yaml eval --suite smoke
 Relative paths in the file start at the file's folder, also when a `${VAR}` supplies one.
 
 The smoke suite ships in the package and needs no suite file of yours. Against the flawed toy
-agent, with the file as written, it exits `3`, not judged: 2 of 7 cases pass, none fails, 4 are
-errors (they read `status`, which is still commented out) and 1 is unmeasured. No case failed, so
-the low pass rate is not a finding about the agent.
+agent, with the file as written, it exits `3`, not judged: 2 of 7 cases pass, none fails, and 5 are
+unmeasured. Four of those read `status`, which is still commented out; in this bundled suite a
+field the config does not map is unmeasured, and each line says which key to declare. In a suite
+of your own the same case is an error. No case failed, so the low pass rate is not a finding
+about the agent.
 
 **While `agent.unconfirmed` names anything, a run cannot exit `0`.** If no gate failed it exits `3`,
 not judged; if another gate failed it exits `1` and says a wrong guess may be why. A pytest run is

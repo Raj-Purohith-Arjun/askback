@@ -54,13 +54,14 @@ def explain(case: CaseResult) -> None:
 
 
 def _unlock(case: CaseResult, why: str) -> str:
-    for result in case.results:
-        for name in result.declared_absent:
-            if name == "handoff_evidence":
-                return HANDOFF
-            key = ABSENT_INPUT_KEY.get(name)
-            if key is not None:
-                return missing_field(key)
+    if "does not carry the conversation" in why:
+        # A later turn was not graded for want of history. An earlier one may also have missed a
+        # field the config does not map (unmeasured here, not an error): name both.
+        absent = _absent_field(case)
+        return CONVERSATION if absent is None else f"{CONVERSATION} {absent}"
+    absent = _absent_field(case)
+    if absent is not None:
+        return absent
     for result in case.results:
         for name in result.declared_unmeasured:
             if name == "handoff_reported":
@@ -74,8 +75,6 @@ def _unlock(case: CaseResult, why: str) -> str:
                     f"Missing field: the {result.evaluator} check. Add {result.evaluator} to "
                     "evaluation.evaluators to measure this."
                 )
-    if "does not carry the conversation" in why:
-        return CONVERSATION
     if "its control" in why:
         return (
             "Missing field: a passing memory-control. No config key unlocks this: use a test "
@@ -88,6 +87,18 @@ def _unlock(case: CaseResult, why: str) -> str:
     if case.outcome == ERROR:
         return "Missing field: a usable reply. Check agent.url and the agent section of the config."
     return "Missing field: not recorded. No config key is known to unlock this."
+
+
+def _absent_field(case: CaseResult) -> str | None:
+    """What unlocks the first declared check whose input never arrived, or None."""
+    for result in case.results:
+        for name in result.declared_absent:
+            if name == "handoff_evidence":
+                return HANDOFF
+            key = ABSENT_INPUT_KEY.get(name)
+            if key is not None:
+                return missing_field(key)
+    return None
 
 
 __all__ = [
