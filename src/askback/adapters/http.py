@@ -69,7 +69,7 @@ import time
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 
@@ -78,7 +78,15 @@ from ..core.contracts import (
     Intent,
     ResponseStatus,
 )
-from ..core.errors import AgentCallError, BrokenSpanError, ConfigError, CutStreamError
+from ..core.errors import (
+    AgentCallError,
+    AgentStatusError,
+    AgentTimeoutError,
+    AgentUnreachableError,
+    BrokenSpanError,
+    ConfigError,
+    CutStreamError,
+)
 from ..core.logging import get_logger
 from ..core.paths import describe_error
 from .base import AdapterLifecycle
@@ -449,7 +457,7 @@ class HTTPAdapter(AdapterLifecycle):
             except httpx.TransportError as exc:
                 if last:
                     elapsed_s = time.perf_counter() - started
-                    raise AgentCallError(
+                    raise _undelivered_type(exc)(
                         f"{self._endpoint} {self._undelivered(exc, elapsed_s)} after {attempt} "
                         f"attempt(s) for session {session_id!r}: {describe_error(exc)}"
                     ) from exc
@@ -460,14 +468,16 @@ class HTTPAdapter(AdapterLifecycle):
             if response.is_success:
                 return response, latency_ms
             if response.status_code not in RETRYABLE_STATUSES:
-                raise AgentCallError(
+                raise AgentStatusError(
                     f"{self._endpoint} answered HTTP {response.status_code}, which is not "
-                    f"retried ({_described(response)})"
+                    f"retried{_redirected(response)} ({_described(response)})",
+                    response.status_code,
                 )
             if last:
-                raise AgentCallError(
+                raise AgentStatusError(
                     f"{self._endpoint} still answering HTTP {response.status_code} after "
-                    f"{attempt} attempt(s) ({_described(response)})"
+                    f"{attempt} attempt(s) ({_described(response)})",
+                    response.status_code,
                 )
             self._wait(
                 attempt,
@@ -797,6 +807,21 @@ def _json_object(response: httpx.Response) -> dict[str, Any]:
     return payload
 
 
+def _undelivered_type(exc: httpx.TransportError) -> type[AgentCallError]:
+    """The type a transport error is recorded as, which is how the console chooses its hint.
+
+    A connection refused, failed or not made in time: unreachable. A read or write that ran out
+    of time reached the agent: slow. Anything else has no known cause and is recorded as such:
+    a wait for a connection from the pool happens before the agent is contacted, and a reset or a
+    protocol error after it says nothing about whether it is up or slow.
+    """
+    if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)):
+        return AgentUnreachableError
+    if isinstance(exc, (httpx.ReadTimeout, httpx.WriteTimeout)):
+        return AgentTimeoutError
+    return AgentCallError
+
+
 def _retry_after(value: str | None) -> float | None:
     """Seconds from a `Retry-After` header (a number, or an HTTP date), else None."""
     if not value:
@@ -812,6 +837,21 @@ def _retry_after(value: str | None) -> float | None:
     if when.tzinfo is None:
         when = when.replace(tzinfo=UTC)
     return max(0.0, (when - datetime.now(UTC)).total_seconds())
+
+
+def _redirected(response: httpx.Response) -> str:
+    """Where a redirect points: scheme, host and path, resolved against the request. The query
+    and fragment are dropped, as a sign-in redirect can carry a token or a state value there.
+    Empty when the response is not a redirect or names no `Location`."""
+    location = response.headers.get("location") if response.is_redirect else None
+    if not location:
+        return ""
+    target = urlsplit(urljoin(str(response.request.url), location))
+    # No user:password@ from the netloc: rebuilt from the host alone.
+    host = target.hostname or ""
+    host = f"[{host}]" if ":" in host else host
+    port = f":{target.port}" if target.port else ""
+    return f", redirecting to {target.scheme}://{host}{port}{target.path}"
 
 
 def _described(response: httpx.Response) -> str:

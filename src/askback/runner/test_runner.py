@@ -97,7 +97,7 @@ from ..adapters import AgentAdapter
 from ..adapters.base import conversation_gap, keeps_conversation, unmapped_keys
 from ..core.contracts import ChatResponse, ResponseStatus
 from ..core.errors import AgentCallError, BrokenSpanError, CutStreamError
-from ..core.logging import get_logger
+from ..core.logging import TRACE_LOGGER, get_logger
 from ..core.paths import describe_error
 from ..datasets.schema import DEFAULT_MAX_ROUNDS, ClarificationSpec, TestCase, Turn
 from ..evaluation.base import EvalResult, Evaluator, has_no_text, mean_of, sent_text
@@ -123,6 +123,10 @@ from ..providers.base import LLMProvider
 from .responders import PersonaResponder, TurnResponder
 
 log = get_logger(__name__)
+#: Tracebacks of turns that ended in an error, at DEBUG. Off by default: the error is already
+#: recorded in one line, and a traceback under every failed turn buried it (stranger test,
+#: 2026-12-08). `--verbose` turns this logger on.
+trace = get_logger(TRACE_LOGGER)
 
 ProgressHook = Callable[[CaseResult], None]
 
@@ -381,8 +385,12 @@ class TestRunner:
             except Exception as exc:  # noqa: BLE001 - report it, do not abort the run
                 if isinstance(exc, AgentCallError) and turn.expect.must_not_leak:
                     cut[index] = _why_unread(exc)
-                log.exception("Case %s sample %d turn %d could not be executed", case.id, number, index)
                 outcome.error = describe_error(exc)
+                log.info(
+                    "Case %s sample %d turn %d could not be executed: %s",
+                    case.id, number, index, outcome.error,
+                )  # fmt: skip
+                trace.debug("Case %s sample %d turn %d", case.id, number, index, exc_info=exc)
                 sample.error = (
                     outcome.error
                     if len(case.turns) == 1

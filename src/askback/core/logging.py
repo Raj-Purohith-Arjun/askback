@@ -53,5 +53,14 @@ def setup_logging(level: str = "INFO", json_output: bool | None = None) -> None:
     logging.getLogger("httpx").setLevel("WARNING")
 
 
+#: The logger that carries tracebacks of failed turns, off unless `--verbose` turns it on.
+TRACE_LOGGER = "askback.trace"
+
+
+def show_tracebacks(on: bool) -> None:
+    """Let `TRACE_LOGGER` through whatever the root level, or put it back under it."""
+    logging.getLogger(TRACE_LOGGER).setLevel(logging.DEBUG if on else logging.NOTSET)
+
+
 def get_logger(name: str) -> logging.Logger:
     return logging.getLogger(name)

@@ -9,6 +9,40 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Changed
 
+- **An error is one line, with what to change; a traceback only with `--verbose`.** In the
+  stranger test of 2026-12-08, a full Python traceback went to the console under every turn that
+  ended in an error. In the smoke suite, every error also ended "Check agent.url and the agent
+  section of the config", including for an agent that had been reached and was only slow. Now
+  `eval` and `scan` print one line under each errored case: the recorded error, then a hint chosen
+  by its cause. A timeout gets: raise `agent.timeout_s` or lower `--workers` (in a scan,
+  `--timeout`). A connection that was not made gets: check that the agent is running at
+  `agent.url`. An HTTP status gets its row of this table, with `scan` putting its own flags where
+  `eval` names a config key:
+
+  | Status | Hint, as `eval` prints it |
+  |---|---|
+  | 3xx | The agent redirected (HTTP <code>[, to <Location>]): give agent.url the address it redirects to. |
+  | 401, 403 | The agent refused the request as unauthorised (HTTP <code>): check the credentials header and that its ${VAR} is set in this shell. |
+  | 404, 405 | Nothing at agent.url takes a message (HTTP <code>): give the chat endpoint's URL. |
+  | 429 | The agent is rate-limiting (HTTP 429): lower --workers, or raise agent.backoff_s. |
+  | 504 | A gateway in front of the agent gave up waiting (HTTP 504): the agent may be slower than its proxy allows. |
+  | other 5xx | The server failed while answering (HTTP <code>): the agent or a proxy in front of it; its log says why. |
+  | any other code | The agent answered HTTP <code>; the message says what it sent back. |
+
+  A redirect's error now records where it points: scheme, host and path, without the query,
+  the fragment or any user name. The cause is the error's type, which reports already record as
+  `Type: message`. The HTTP adapter now raises `AgentUnreachableError` (a connection refused,
+  failed or not made in time), `AgentTimeoutError` (a read or write that ran out of time) and
+  `AgentStatusError`, all subclasses of `AgentCallError`. Any other transport error, a pool
+  timeout included, stays a plain `AgentCallError`. Where the cause is not known, no hint names
+  one. A plain `AgentCallError` gets only "the message says what failed". A `ConfigError` points
+  at the config. Any other type, whatever its name ends in and whether or not it comes from a
+  user's own adapter, is only named ("The run raised ReadTimeout; --verbose shows where"). An error
+  with no readable type gets no hint. A mapping error gets no hint of its own yet.
+  `eval --verbose` (new) and `scan --verbose` print the traceback.
+  **For library callers:** `evaluate()` no longer logs a traceback at ERROR. It logs one line at
+  INFO, and the traceback at DEBUG on the `askback.trace` logger. The error is in the report as
+  before. No verdict moves: an error is still an error.
 - **In the bundled smoke suite, a check whose field the config does not map is unmeasured, not
   an error.** The stranger test of 2026-12-08 ran `askback scan` and `eval --suite smoke` against
   an AnythingLLM instance, which sends text and no status; its four status cases errored. Now,

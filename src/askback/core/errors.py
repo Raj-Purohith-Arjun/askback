@@ -31,6 +31,27 @@ class AgentCallError(AskbackError):
     """
 
 
+class AgentTimeoutError(AgentCallError):
+    """The agent was reached and did not answer within the limit.
+
+    Its own type, because the fix (more time, fewer parallel messages) is not the fix for an
+    agent that is down. Errors are recorded as `Type: message`, so the type is how the console
+    chooses what to say (`core/hints.py`).
+    """
+
+
+class AgentUnreachableError(AgentCallError):
+    """No connection was made: refused, failed, or not made in time."""
+
+
+class AgentStatusError(AgentCallError):
+    """The agent answered with an HTTP status that is not a success. `status` is that code."""
+
+    def __init__(self, message: str, status: int) -> None:
+        super().__init__(message)
+        self.status = status
+
+
 class BrokenSpanError(AgentCallError):
     """The reply opens a declared span it does not close, or closes one it did not open.
 

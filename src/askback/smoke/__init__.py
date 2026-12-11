@@ -85,7 +85,9 @@ def _unlock(case: CaseResult, why: str) -> str:
     if "unknown principal" in why:
         return "Missing field: the user test_user. Declare agent.principal_headers.test_user."
     if case.outcome == ERROR:
-        return "Missing field: a usable reply. Check agent.url and the agent section of the config."
+        # What to change depends on the cause, and the console says it beside the error
+        # (`core/hints.py`). "Check agent.url" here sent a reached, slow agent's user to the URL.
+        return "Missing field: a usable reply."
     return "Missing field: not recorded. No config key is known to unlock this."
 
 

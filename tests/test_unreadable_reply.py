@@ -169,7 +169,8 @@ def test_no_part_of_an_unreadable_body_reaches_the_console_or_a_report(
     for fmt in ("json", "html"):
         assert f"{PINNED_RUN_ID}.{fmt}" in captured.out, "the run id was not the pinned one"
     # Still says what went wrong, in terms that are not the agent's words.
-    assert "text/event-stream" in captured.err
+    # On stdout, in the one line under the case: the traceback that carried it to stderr is gone.
+    assert "text/event-stream" in captured.out
 
 
 @pytest.mark.parametrize("suite_pass_rate", [0.8, 0.0])

@@ -49,7 +49,8 @@ from .core.config import (
 )
 from .core.contracts import ChatRequest
 from .core.errors import AskbackError, DatasetError
-from .core.logging import get_logger, setup_logging
+from .core.hints import EVAL, SCAN, Settings, hint_for
+from .core.logging import get_logger, setup_logging, show_tracebacks
 from .evaluation.calibration import (
     CalibrationReport,
     calibrate,
@@ -215,6 +216,7 @@ def cmd_chat(args: argparse.Namespace) -> int:
 def cmd_eval(args: argparse.Namespace) -> int:
     config = AppConfig.load(args.config)
     settings = config.evaluation
+    show_tracebacks(args.verbose)
     if AppConfig.is_builtin(args.config):
         from .demo import NOTICE
 
@@ -244,7 +246,10 @@ def cmd_eval(args: argparse.Namespace) -> int:
         engine=engine,
         workers=args.workers,
         on_start=started,
-        on_case=_progress if not args.quiet else None,
+        # `started` has run by the first case, so the plan names the workers the hint quotes.
+        on_case=(lambda case: _progress(case, hints=EVAL(plans[0].workers)))
+        if not args.quiet
+        else None,
         # Only ever turns it on: without the flag the config decides, and its default is off.
         all_samples=True if args.all_samples else None,
     )
@@ -444,6 +449,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
     if args.timeout <= 0:
         raise AskbackError("--timeout must be more than 0")
     _require_library(socketio=False)
+    show_tracebacks(args.verbose)
     smoke_most = most_messages()
 
     print(f"{SCAN_NOTICE}\n")
@@ -483,7 +489,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
         suites=[SMOKE],
         workers=1,
         on_start=_print_plan,
-        on_case=partial(_progress, why=why, brief=not args.verbose),
+        on_case=partial(_progress, why=why, brief=not args.verbose, hints=SCAN),
     )
     decision = gate(report, config)
     _print_summary(report, decision.verdicts, written=False, verbose_hint=not args.verbose)
@@ -676,10 +682,15 @@ def _print_plan(plan: RunPlan) -> None:
 
 
 def _progress(
-    result: CaseResult, *, why: Mapping[str, str] | None = None, brief: bool = False
+    result: CaseResult,
+    *,
+    why: Mapping[str, str] | None = None,
+    brief: bool = False,
+    hints: Settings = SCAN,
 ) -> None:
     """`why` and `brief` are the scan's: a plain reason under a failure, and only the part of an
-    unmeasured line that says what is missing. `eval` passes neither and prints what it always did."""
+    unmeasured line that says what is missing. `hints` names the settings of the command that ran,
+    for the one line under an error that says what to change."""
     mark = result.outcome.upper()
     line = f"  [{mark}] {result.case_id:<24} {shown(result.score):>4}  {result.message[:58]}"
     if result.sampled:
@@ -701,11 +712,14 @@ def _progress(
                     f"         turn {row['turn']} {row['evaluator']}.{row['check']}: "
                     f"passed {row['passed']} of {row['measured']} measured, {row['run']} run"
                 )
+    # One line under every error, whatever the suite: the traceback is behind --verbose.
+    if result.outcome == "error":
+        error = result.error or "no error was recorded"
+        hint = hint_for(error, hints)
+        print(f"         error: {error}{' ' + hint if hint else ''}")
     # The bundled smoke suite is run by people who have not read its file yet.
-    if result.suite == SMOKE and (result.error or result.unmeasured):
-        text = result.error or result.unmeasured or ""
-        if brief and not result.error:
-            text = _missing_clause(text)
+    elif result.suite == SMOKE and result.unmeasured:
+        text = _missing_clause(result.unmeasured) if brief else result.unmeasured
         print(f"         {result.outcome}: {text}")
     if why and result.outcome == "fail" and why.get(result.case_id):
         print(f"         why: {why[result.case_id]}")
@@ -1028,7 +1042,8 @@ def build_parser() -> argparse.ArgumentParser:
     _add_request_options(scan, "Give a secret as '${VAR}'")
     scan.add_argument(
         "--verbose", action="store_true",
-        help="Print each unmeasured case's full reason, not only what is missing",
+        help="Print each unmeasured case's full reason, not only what is missing, and a "
+        "traceback under each turn that ended in an error",
     )
     scan.set_defaults(func=cmd_scan)
 
@@ -1049,6 +1064,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ev.add_argument("--workers", type=int, help="Parallel workers")
     ev.add_argument("--quiet", action="store_true", help="Do not print per-case lines")
+    ev.add_argument(
+        "--verbose", action="store_true", help="Print a traceback under each turn that ended in an error",
+    )  # fmt: skip
     ev.add_argument("--compare-baseline", action="store_true", help="Also run the regression gate")
     ev.add_argument("--baseline", help="Baseline report path")
     ev.add_argument(
