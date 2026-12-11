@@ -45,6 +45,12 @@ def render_markdown(report: RunReport, *, gates: Sequence[GateVerdict] | None = 
     summary = report.summary()
     lines = [f"## Evaluation run `{report.run_id}`", ""]
 
+    if report.unmeasured_checks:
+        lines += [
+            f"{report.unmeasured_checks} check(s) could not be measured: neither passed nor failed.",
+            "",
+        ]
+
     if report.incomplete is not None:
         stopped = report.incomplete
         lines += [

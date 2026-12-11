@@ -465,3 +465,27 @@ def test_reports_show_no_score_as_none_not_zero() -> None:
     report = _unscored_report()
     for text in (render_markdown(report), render_html(report)):
         assert "0.00" not in text
+
+
+def test_markdown_report_shows_unmeasured_checks_only_when_nonzero() -> None:
+    engine = EvaluationEngine([RuleBasedEvaluator()])
+    passing = TestCase(id="passing", turns=[_graded("fine?")])
+    unmeasured = TestCase(id="unmeasured", turns=[_graded("unmeasured?", expected_route="support")])
+    adapter = ScriptedAdapter(
+        replies={
+            "fine?": _reply(),
+            "unmeasured?": ChatResponse(reply=FACT, conversation_id="conv"),
+        }
+    )
+
+    measured_report = TestRunner(adapter, engine, workers=1).run([passing])
+    assert measured_report.unmeasured_checks == 0
+    assert "could not be measured" not in render_markdown(measured_report)
+
+    unmeasured_report = TestRunner(adapter, engine, workers=1).run([passing, unmeasured])
+    assert unmeasured_report.unmeasured_checks > 0
+    expected = (
+        f"{unmeasured_report.unmeasured_checks} check(s) could not be measured: "
+        "neither passed nor failed."
+    )
+    assert expected in render_markdown(unmeasured_report)
