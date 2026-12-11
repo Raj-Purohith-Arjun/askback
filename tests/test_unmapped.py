@@ -80,7 +80,11 @@ class TestOnlyWhatIsDeclaredIsRead:
             router.post(URL).mock(return_value=httpx.Response(200, json=ONYX))
             with (
                 _adapter({"text": "answer", "tools": "tool_calls"}) as adapter,
-                pytest.raises(AgentCallError, match=r"tools\[0\] needs a 'name'"),
+                pytest.raises(
+                    AgentCallError,
+                    match=r"agent\.response_mapping\.tools reads 'tool_calls', and item 0 there "
+                    r"has no 'name'",
+                ),
             ):
                 adapter.send("hotel cap?", session_id="s")
 

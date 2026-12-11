@@ -52,6 +52,13 @@ class AgentStatusError(AgentCallError):
         self.status = status
 
 
+class ReplyMappingError(AgentCallError):
+    """The reply arrived, and an item at a declared `agent.response_mapping` path does not have
+    the shape the mapping reads, or is not an object. The message names the key (stranger test,
+    2026-12-08: AnythingLLM's sources, mapped as citations with no `items`, gave "citations[0]
+    needs a 'doc_id'" and "Check agent.url", recorded in that test's report run_b581e6343d.json)."""
+
+
 class BrokenSpanError(AgentCallError):
     """The reply opens a declared span it does not close, or closes one it did not open.
 

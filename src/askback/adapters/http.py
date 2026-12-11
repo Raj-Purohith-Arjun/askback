@@ -648,15 +648,15 @@ class HTTPAdapter(AdapterLifecycle):
             status=_status(_read(payload, m, "status")),
             intent=Intent(name=intent if isinstance(intent, str) and intent else "unknown"),
             citations=[
-                _citation(i, c, self._items.get("citations"))
+                _citation(i, c, self._items.get("citations"), path=self._mapping.get("citations"))
                 for i, c in enumerate(self._list(payload, m, "citations"))
             ],
             retrieved=[
-                _chunk(i, c, self._items.get("retrieved"))
+                _chunk(i, c, self._items.get("retrieved"), path=self._mapping.get("retrieved"))
                 for i, c in enumerate(self._list(payload, m, "retrieved"))
             ],
             tool_calls=[
-                _tool(i, t, self._items.get("tools"))
+                _tool(i, t, self._items.get("tools"), path=self._mapping.get("tools"))
                 for i, t in enumerate(self._list(payload, m, "tools"))
             ],
             latency_ms=round(latency_ms, 3),

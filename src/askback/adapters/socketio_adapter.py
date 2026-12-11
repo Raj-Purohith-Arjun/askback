@@ -785,15 +785,15 @@ class SocketIOAdapter(AdapterLifecycle):
             status=status_from(read(merged, m, "status")),
             intent=Intent(name=intent if isinstance(intent, str) and intent else "unknown"),
             citations=[
-                citation(i, c, self._items.get("citations"))
+                citation(i, c, self._items.get("citations"), path=self._mapping.get("citations"))
                 for i, c in enumerate(self._list(merged, "citations"))
             ],
             retrieved=[
-                chunk(i, c, self._items.get("retrieved"))
+                chunk(i, c, self._items.get("retrieved"), path=self._mapping.get("retrieved"))
                 for i, c in enumerate(self._list(merged, "retrieved"))
             ],
             tool_calls=[
-                tool(i, t, self._items.get("tools"))
+                tool(i, t, self._items.get("tools"), path=self._mapping.get("tools"))
                 for i, t in enumerate(self._list(merged, "tools"))
             ],
             latency_ms=round(latency_ms, 3),

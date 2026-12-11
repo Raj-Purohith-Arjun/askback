@@ -9,6 +9,34 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Changed
 
+- **A reply the mapping cannot read names the config key to fix.** In the stranger test of
+  2026-12-08, AnythingLLM's `sources`, mapped as citations with no `items`, errored every case
+  with `citations[0] needs a 'doc_id'; got keys ['_distance', 'chunkSource', ...]` and then "Check
+  agent.url and the agent section of the config" (recorded in that test's report
+  `run_b581e6343d.json`, which is not in this repository). It named no mapping key. A
+  `retrieved`, `citations` or `tools` item that lacks a field the mapping reads, or that is not
+  an object, now raises `ReplyMappingError`, a subclass of `AgentCallError`. When the key is a
+  plain path (no `items`), the message names `agent.response_mapping.<key>` and the path read. A
+  missing field, or a text of another type,
+  also lists the keys the item does have; an item or a metadata of the wrong type states only that
+  type. When the field is absent (or null) and no `items` is declared, the message adds the
+  declaration that would read it, on a condition, since the agent may have sent the item without
+  the field:
+  `agent.response_mapping.citations reads 'sources', and item 0 there has no 'doc_id' (its keys:
+  ['_distance', 'chunkSource', ..., 'wordCount']). If one of those keys holds it, say which:
+  citations: {path: sources, items: {doc_id: <one of those keys>}}`. A passage whose `text` is
+  there, not null, and not text is named as that, not as "has no 'text'", and with no `items`
+  suggestion. When `items` is declared, the message names the declared key
+  (`agent.response_mapping.retrieved.items.text is 'body', and item 0 holds an int there, not
+  text`) and lists the agent's own keys, not the renamed ones. A `metadata` that is not an object
+  is named by its declared key and path when `items` declares it, and by the list path
+  otherwise; that message lists no keys. The three errors `items` already raised (an item that is
+  not an object, a declared key that finds nothing, an id that is not a string or a number) keep
+  their wording, which names `response_mapping.<key>` or its `items` key but not the list path,
+  and change type. The hint printed with it, in `eval`: "The item does not have the shape
+  agent.response_mapping reads: either the key the message names is mapped wrongly, or the agent
+  sent this item in another shape." In `scan`, whose mapping was guessed: write a config with
+  `askback init <url>` and fix that key. The case is still an error, so no verdict moves.
 - **An error is one line, with what to change; a traceback only with `--verbose`.** In the
   stranger test of 2026-12-08, a full Python traceback went to the console under every turn that
   ended in an error. In the smoke suite, every error also ended "Check agent.url and the agent
@@ -38,7 +66,7 @@ config key, an endpoint or a report field, and when it does the entry says so.
   one. A plain `AgentCallError` gets only "the message says what failed". A `ConfigError` points
   at the config. Any other type, whatever its name ends in and whether or not it comes from a
   user's own adapter, is only named ("The run raised ReadTimeout; --verbose shows where"). An error
-  with no readable type gets no hint. A mapping error gets no hint of its own yet.
+  with no readable type gets no hint.
   `eval --verbose` (new) and `scan --verbose` print the traceback.
   **For library callers:** `evaluate()` no longer logs a traceback at ERROR. It logs one line at
   INFO, and the traceback at DEBUG on the `askback.trace` logger. The error is in the report as

@@ -73,8 +73,7 @@ class TestTheCauseIsReadFromTheRecordedType:
             ("KeyError: 'reply'", "raised:KeyError"),
             ("ReadTimeout: timed out", "raised:ReadTimeout"),
             ("timeout: timed out", "raised:timeout"),
-            # Not raised by any adapter of ours yet: a user's class of that name is only named.
-            ("ReplyMappingError: x", "raised:ReplyMappingError"),
+            ("ReplyMappingError: x", "mapping"),
             ("ConfigError: unknown principal 'x'; agent.principal_headers knows: []", "config"),
         ],
     )

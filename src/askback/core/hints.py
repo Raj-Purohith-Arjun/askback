@@ -11,7 +11,8 @@ domain knowledge here, only config keys and flags.
 
 Where the cause is not known, no hint names one: a guessed hint would be the old problem again.
 An error with no readable type gets no hint. One of askback's own agent errors with no cause of
-its own says only that its message names what failed. A `ConfigError` points at the config,
+its own says only that its message names what failed. A `ReplyMappingError` points at the
+`agent.response_mapping` key its message names. A `ConfigError` points at the config,
 whose problem its message names. Any other type, whatever its name ends in, is only named ("The
 run raised ReadTimeout; --verbose shows where"): it may come from askback, from a user's own
 adapter, or from neither, and saying which would be a guess.
@@ -40,9 +41,10 @@ class Settings:
     credentials: str
     #: The parallel workers a run used, or None when the command has no setting for them.
     workers: int | None
-    #: What to do about a redirect, and about a rate limit.
+    #: What to do about a redirect, about a rate limit, and about a mapping that does not fit.
     redirect: str
     rate_limit: str
+    mapping: str
 
 
 def EVAL(workers: int) -> Settings:  # noqa: N802 - read as a constant, like SCAN
@@ -53,6 +55,10 @@ def EVAL(workers: int) -> Settings:  # noqa: N802 - read as a constant, like SCA
         workers=workers,
         redirect="give agent.url the address it redirects to",
         rate_limit="lower --workers, or raise agent.backoff_s",
+        # Both, because the error cannot tell them apart: a declared `items` key that is right
+        # still fails on an item the agent sent without that field.
+        mapping="The item does not have the shape agent.response_mapping reads: either the key "
+        "the message names is mapped wrongly, or the agent sent this item in another shape.",
     )
 
 
@@ -63,11 +69,14 @@ SCAN = Settings(
     workers=None,
     redirect="give scan the address it redirects to",
     rate_limit="wait, then scan again",
+    # Scan keeps no config, so the fix is to write one.
+    mapping="The guessed response_mapping does not fit this reply: write a config with "
+    "`askback init <url>` and fix the key the message names.",
 )
 
 
 def cause_of(error: str) -> str:
-    """`timeout`, `unreachable`, `http:<code>`, `config`, `unread` (one of our agent errors with
+    """`timeout`, `unreachable`, `http:<code>`, `mapping`, `config`, `unread` (one of our agent errors with
     no cause of its own), `raised:<Type>` (any other type, whatever its name: cause not known) or
     `unknown` (no type could be read)."""
     match = _TYPE.match(error)
@@ -78,6 +87,8 @@ def cause_of(error: str) -> str:
         return "timeout"
     if kind == "AgentUnreachableError":
         return "unreachable"
+    if kind == "ReplyMappingError":
+        return "mapping"
     if kind == "ConfigError":
         return "config"
     if kind == "AgentStatusError":
@@ -112,6 +123,8 @@ def hint_for(error: str, where: Settings) -> str:
         return _status_hint(int(cause[5:]), error, where)
     if cause == "unread":
         return "The message says what failed; --verbose adds the traceback."
+    if cause == "mapping":
+        return where.mapping
     if cause == "config":
         return "This is a config problem, and the message names it: check the config."
     if cause.startswith("raised:"):

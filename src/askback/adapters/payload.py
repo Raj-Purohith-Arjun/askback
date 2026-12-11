@@ -49,7 +49,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..core.contracts import Citation, ResponseStatus, RetrievedChunk, ToolCall
-from ..core.errors import AgentCallError, BrokenSpanError, ConfigError
+from ..core.errors import AgentCallError, BrokenSpanError, ConfigError, ReplyMappingError
 
 #: The `response_mapping` keys, each a dotted path into the reply. None has a default: a
 #: default names some agent's field, and every other agent that uses the name for something
@@ -456,7 +456,7 @@ class ItemKeys:
         item already in askback's shape.
         """
         if not isinstance(raw, dict):
-            raise AgentCallError(
+            raise ReplyMappingError(
                 f"{self.key}[{index}] is a {type(raw).__name__}, not an object, so "
                 f"response_mapping.{self.key}.items cannot be read from it"
             )
@@ -469,7 +469,7 @@ class ItemKeys:
                 continue
             if name in required:
                 stopped = where_missing(raw, path) or "it holds null"
-                raise AgentCallError(
+                raise ReplyMappingError(
                     f"{self.key}[{index}]: response_mapping.{self.key}.items.{name} is "
                     f"{path!r}, and the item carries nothing there: {stopped}"
                 )
@@ -477,7 +477,7 @@ class ItemKeys:
             value = out[name]
             if name != "text" and (isinstance(value, bool) or not isinstance(value, (str, int))):
                 # str() of an object would make an id up out of the agent's structure.
-                raise AgentCallError(
+                raise ReplyMappingError(
                     f"{self.key}[{index}]: response_mapping.{self.key}.items.{name} is "
                     f"{dict(self.fields)[name]!r}, which holds a {type(value).__name__}, not "
                     "a string or a number"
@@ -718,10 +718,13 @@ def status_from(raw: Any) -> ResponseStatus:
     return ResponseStatus.UNKNOWN
 
 
-def citation(index: int, raw: Any, keys: ItemKeys | None = None) -> Citation:
+def citation(
+    index: int, raw: Any, keys: ItemKeys | None = None, *, path: str | None = None
+) -> Citation:
+    """`path`: the declared `agent.response_mapping.citations` path, named in an error."""
     if keys is not None:
         raw = keys.rename(index, raw)
-    item = item_of(raw, "citations", index, required="doc_id")
+    item = item_of(raw, "citations", index, required="doc_id", path=path)
     return Citation(
         doc_id=str(item["doc_id"]),
         chunk_id=str(item.get("chunk_id", "")),
@@ -731,19 +734,34 @@ def citation(index: int, raw: Any, keys: ItemKeys | None = None) -> Citation:
     )
 
 
-def chunk(index: int, raw: Any, keys: ItemKeys | None = None) -> RetrievedChunk:
+def chunk(
+    index: int, raw: Any, keys: ItemKeys | None = None, *, path: str | None = None
+) -> RetrievedChunk:
+    """`path`: the declared `agent.response_mapping.retrieved` path, named in an error."""
+    own = raw
     if keys is not None:
         raw = keys.rename(index, raw)
-    item = item_of(raw, "retrieved", index, required="doc_id")
+    item = item_of(raw, "retrieved", index, required="doc_id", path=path)
     if not isinstance(item.get("text"), str):
-        raise AgentCallError(f"retrieved[{index}] has no text; its keys are {sorted(item)}")
+        raise _no_text(index, own, item, keys, path)
     score = item.get("score", 0.0)
     # Carried through, not dropped: evaluators read it (the tenant a chunk
     # belongs to), and a check whose data went missing here passes vacuously.
     metadata = item.get("metadata")
     if metadata is not None and not isinstance(metadata, dict):
-        raise AgentCallError(
-            f"retrieved[{index}].metadata is a {type(metadata).__name__}, not an object"
+        kind = type(metadata).__name__
+        if path is None:
+            raise ReplyMappingError(f"retrieved[{index}].metadata is a {kind}, not an object")
+        if keys is not None:
+            # Only a declared field survives `rename`, so `metadata` was declared.
+            raise ReplyMappingError(
+                f"agent.response_mapping.retrieved.items.metadata is "
+                f"{dict(keys.fields)['metadata']!r}, and item {index} holds {_a(kind)} there, "
+                "not an object"
+            )
+        raise ReplyMappingError(
+            f"agent.response_mapping.retrieved reads {path!r}, and item {index} there has a "
+            f"metadata that is {_a(kind)}, not an object"
         )
     return RetrievedChunk(
         doc_id=str(item["doc_id"]),
@@ -756,12 +774,13 @@ def chunk(index: int, raw: Any, keys: ItemKeys | None = None) -> RetrievedChunk:
     )
 
 
-def tool(index: int, raw: Any, keys: ItemKeys | None = None) -> ToolCall:
+def tool(index: int, raw: Any, keys: ItemKeys | None = None, *, path: str | None = None) -> ToolCall:
+    """`path`: the declared `agent.response_mapping.tools` path, named in an error."""
     if keys is not None:
         raw = keys.rename(index, raw)
     elif isinstance(raw, str):
         return ToolCall(name=raw)
-    item = item_of(raw, "tools", index, required="name")
+    item = item_of(raw, "tools", index, required="name", path=path)
     arguments = item.get("arguments", {})
     return ToolCall(
         name=str(item["name"]),
@@ -772,11 +791,66 @@ def tool(index: int, raw: Any, keys: ItemKeys | None = None) -> ToolCall:
     )
 
 
-def item_of(raw: Any, field: str, index: int, *, required: str) -> dict[str, Any]:
-    if not isinstance(raw, dict) or required not in raw:
+def item_of(
+    raw: Any, field: str, index: int, *, required: str, path: str | None = None
+) -> dict[str, Any]:
+    """The item, if it is an object holding `required`. Otherwise a `ReplyMappingError`. With
+    `path`, it names the config key and the path read and, when the item is an object lacking
+    `required`, the `items` declaration that would read it; with no `path`, the old wording,
+    which names neither (stranger test, 2026-12-08: AnythingLLM's sources gave "citations[0]
+    needs a 'doc_id'", which named no key, and "Check agent.url"; report run_b581e6343d.json)."""
+    if isinstance(raw, dict) and required in raw:
+        return raw
+    if path is None:
         got = f"keys {sorted(raw)}" if isinstance(raw, dict) else type(raw).__name__
-        raise AgentCallError(f"{field}[{index}] needs a {required!r}; got {got}")
-    return raw
+        raise ReplyMappingError(f"{field}[{index}] needs a {required!r}; got {got}")
+    if not isinstance(raw, dict):
+        raise ReplyMappingError(
+            f"agent.response_mapping.{field} reads {path!r}, and item {index} there is "
+            f"{_a(type(raw).__name__)}, not an object with a {required!r}"
+        )
+    raise _lacks(field, path, index, raw, required)
+
+
+def _no_text(
+    index: int, own: Any, item: Mapping[str, Any], keys: ItemKeys | None, path: str | None
+) -> ReplyMappingError:
+    """A passage with no usable text. "Has no 'text'", and the `items` that would read it, only
+    when there is none: a `text` of another type is named as that, and a declared `items` is
+    never suggested again. The keys listed are the agent's own, not the renamed ones."""
+    value = item.get("text")
+    kind = type(value).__name__
+    if keys is not None:
+        # `rename` requires text, so it is here, and of another type.
+        return ReplyMappingError(
+            f"agent.response_mapping.retrieved.items.text is {dict(keys.fields)['text']!r}, "
+            f"and item {index} holds {_a(kind)} there, not text (its keys: {sorted(own)})"
+        )
+    if path is None:
+        if "text" in item:
+            return ReplyMappingError(f"retrieved[{index}].text is {_a(kind)}, not text")
+        return ReplyMappingError(f"retrieved[{index}] has no text; its keys are {sorted(item)}")
+    if "text" in item and value is not None:
+        return ReplyMappingError(
+            f"agent.response_mapping.retrieved reads {path!r}, and item {index} there has a "
+            f"'text' that is {_a(kind)}, not text (its keys: {sorted(item)})"
+        )
+    return _lacks("retrieved", path, index, item, "text")
+
+
+def _lacks(field: str, path: str, index: int, item: Mapping[str, Any], missing: str) -> ReplyMappingError:
+    """Every required field goes in the suggested `items`: declaring it reads only what it names.
+    Offered on a condition, as the agent may have sent the item without the field at all."""
+    wanted = ", ".join(f"{name}: <one of those keys>" for name in ITEM_FIELDS[field][0])
+    return ReplyMappingError(
+        f"agent.response_mapping.{field} reads {path!r}, and item {index} there has no "
+        f"{missing!r} (its keys: {sorted(item)}). If one of those keys holds it, say which: "
+        f"{field}: {{path: {path}, items: {{{wanted}}}}}"
+    )
+
+
+def _a(kind: str) -> str:
+    return f"an {kind}" if kind[:1] in "aeiou" else f"a {kind}"
 
 
 __all__ = [
