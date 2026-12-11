@@ -51,13 +51,18 @@ class Settings:
     redirect: str
     rate_limit: str
     mapping: str
+    #: Whether the run sent any header of its own. None when that is not known: a 401 is then
+    #: only named, because "asked for credentials" and "refused the ones sent" differ by it.
+    credentials_sent: bool | None = None
 
 
-def EVAL(workers: int) -> Settings:  # noqa: N802 - read as a constant, like SCAN
+def EVAL(  # noqa: N802 - read as a constant, like SCAN
+    workers: int, credentials_sent: bool | None = None
+) -> Settings:
     return Settings(
         timeout="agent.timeout_s",
         url="agent.url",
-        credentials="the credentials header",
+        credentials="agent.principal_headers",
         workers=workers,
         redirect="give agent.url the address it redirects to",
         rate_limit="lower --workers, or raise agent.backoff_s",
@@ -65,6 +70,7 @@ def EVAL(workers: int) -> Settings:  # noqa: N802 - read as a constant, like SCA
         # still fails on an item the agent sent without that field.
         mapping="The item does not have the shape agent.response_mapping reads: either the key "
         "the message names is mapped wrongly, or the agent sent this item in another shape.",
+        credentials_sent=credentials_sent,
     )
 
 
@@ -160,6 +166,44 @@ def most_timed_out(errors: Sequence[str | None], where: Settings) -> str:
     )
 
 
+def remedy_for(code: int, where: Settings) -> str:
+    """The sentence for a status whose remedy is known well enough to say, else "".
+
+    Settled by the strategy chat, 2026-12-11, after a review found that "refused as unauthorised"
+    and "nothing here takes a message" named causes a 403 or a 404 does not carry: a 403 says only
+    forbidden, and a 404 may be the right URL with the wrong app or model in it. Each sentence says
+    what the status says, and a remedy only as a condition where the cause is open. A 401 needs to
+    know whether credentials were sent; when that is not known it gets no sentence here. The
+    probe's `Next:` line is this sentence, so the two cannot drift apart."""
+    if code == 401 and where.credentials_sent is False:
+        return (
+            "The agent asked for credentials (HTTP 401): send them with "
+            f"{where.credentials} 'Authorization: Bearer ${{AGENT_TOKEN}}', with AGENT_TOKEN set "
+            "in this shell."
+        )
+    if code == 401 and where.credentials_sent is True:
+        return (
+            "The agent refused the credentials sent (HTTP 401): check that the header's variable "
+            "is set in this shell and holds a current key."
+        )
+    if code == 403:
+        return (
+            "The agent refused the request (HTTP 403, forbidden). If it needs credentials, send "
+            f"them with {where.credentials}."
+        )
+    if code == 404:
+        return (
+            "The agent answered HTTP 404 (not found). If this URL is not the chat endpoint, give "
+            "the one that is."
+        )
+    if code == 405:
+        return (
+            "This URL does not accept POST (HTTP 405): give the URL of the endpoint that takes a "
+            "chat message."
+        )
+    return ""
+
+
 def _status_hint(code: int, error: str, where: Settings) -> str:
     """The settled table (stranger-test follow-up, 2026-12-11). A code it does not name is only
     named: 408, 409 or a 422 says nothing certain about which setting is wrong."""
@@ -167,13 +211,9 @@ def _status_hint(code: int, error: str, where: Settings) -> str:
         found = _LOCATION.search(error)
         to = f", to {found.group(1)}" if found else ""
         return f"The agent redirected (HTTP {code}{to}): {where.redirect}."
-    if code in (401, 403):
-        return (
-            f"The agent refused the request as unauthorised (HTTP {code}): check "
-            f"{where.credentials} and that its ${{VAR}} is set in this shell."
-        )
-    if code in (404, 405):
-        return f"Nothing at {where.url} takes a message (HTTP {code}): give the chat endpoint's URL."
+    remedy = remedy_for(code, where)
+    if remedy:
+        return remedy
     if code == 429:
         return f"The agent is rate-limiting (HTTP 429): {where.rate_limit}."
     if code == 504:
@@ -189,4 +229,4 @@ def _status_hint(code: int, error: str, where: Settings) -> str:
     return f"The agent answered HTTP {code}; the message says what it sent back."
 
 
-__all__ = ["EVAL", "SCAN", "Settings", "cause_of", "hint_for"]
+__all__ = ["EVAL", "SCAN", "Settings", "cause_of", "hint_for", "most_timed_out", "remedy_for"]

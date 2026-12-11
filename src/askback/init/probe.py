@@ -21,12 +21,13 @@ import urllib.error
 import urllib.request
 import uuid
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 from urllib.parse import urlsplit
 
 from ..adapters.payload import fill
 from ..core.errors import ConfigError
+from ..core.hints import SCAN, remedy_for
 from .infer import WHOLE, Reply, framing, issued_id
 
 #: Two different questions, so a value that merely repeats is easier to tell from one that varies.
@@ -63,6 +64,15 @@ _QUESTION_KEYS = {k for shape in REQUEST_SHAPES for k in shape if k != "session_
 #: Statuses that say the body is not what is wrong, so another body would be a wasted message.
 _STOP = frozenset({301, 302, 303, 307, 308, 401, 403, 404, 405, 429})
 MAX_BYTES = 1024 * 1024
+_BEARER = "--header 'Authorization: Bearer ${AGENT_TOKEN}'"
+_PAGE = (
+    "the URL answered with an HTML page, not a chat API: a web app's front page or sign-in page "
+    "looks like this"
+)
+_NEXT_PAGE = (
+    "Give the URL that takes a chat message (the agent's API documentation names it). "
+    f"If it needs a sign-in, add {_BEARER}."
+)
 _REFERENCE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
 
@@ -143,7 +153,11 @@ def check_url(url: str, *, socketio: bool) -> str:
 
 @dataclass(slots=True)
 class Probed:
-    """What was sent over HTTP and what came back."""
+    """What was sent over HTTP and what came back.
+
+    A problem with a known remedy carries it in `next_step`; any other problem carries none, since
+    a remedy chosen without knowing the cause is the stranger test's wrong turn (2026-12-08).
+    """
 
     sent: int = 0
     #: Config request template that was accepted, or None.
@@ -155,6 +169,8 @@ class Probed:
     problem: str = ""
     #: What a person should know that did not stop the probe.
     notes: list[str] = field(default_factory=list)
+    #: What to change, when the problem has a known remedy; "" when it does not (never a guess).
+    next_step: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,6 +179,7 @@ class _Answer:
     raw: bytes = b""
     ended: str = "complete"
     error: str = ""
+    content_type: str = ""
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -202,7 +219,7 @@ def _post(url: str, body: Mapping[str, Any], headers: Mapping[str, str], timeout
     try:
         with urllib.request.build_opener(_NoRedirect).open(request, timeout=timeout) as response:
             raw, ended = _read_body(response, deadline)
-            return _Answer(response.status, raw, ended)
+            return _Answer(response.status, raw, ended, content_type=response.headers.get("Content-Type", ""))
     except urllib.error.HTTPError as exc:
         exc.close()
         return _Answer(exc.code)
@@ -243,7 +260,9 @@ def probe_http(
             return out
         if 200 <= answer.status < 300:
             out.replies.append(reply)
-            out.problem = _unusable(reply)
+            out.problem, out.next_step = _unusable(reply), ""
+            if is_html_page(answer.content_type, answer.raw):
+                out.problem, out.next_step = _PAGE, _NEXT_PAGE
             out.template = {**shape, **fields}
             out.evidence = f"{name} was accepted ({answer.status})"
             if refused:
@@ -252,6 +271,7 @@ def probe_http(
         refused.append(f"{name} ({answer.status})")
         if answer.status in _STOP:
             out.problem = f"the agent answered {answer.status}, and another request body would not help"
+            out.next_step = _status_next(answer.status, bool(headers))
             if 300 <= answer.status < 400:
                 out.problem += ". It redirects: give the URL it redirects to"
             return out
@@ -267,6 +287,8 @@ def probe_http(
         return out
     out.replies.append(second)
     out.problem = _unusable(second)
+    if is_html_page(answer.content_type, answer.raw):
+        out.problem, out.next_step = _PAGE, _NEXT_PAGE
     if out.problem:
         return out
 
@@ -277,6 +299,26 @@ def probe_http(
         if answer.status is not None and 200 <= answer.status < 300:
             out.follow_up = follow
     return out
+
+
+def is_html_page(content_type: str, raw: bytes) -> bool:
+    """A web page, from its bytes: a body that opens as markup. The type only supports it, and a
+    page claimed from a header alone (an empty body, or JSON under `text/html`) would be a claim
+    from absent input."""
+    opening = raw.lstrip()[:64].lower()
+    if not opening.startswith(b"<"):
+        return False
+    kind = content_type.split(";")[0].strip().lower()
+    return kind in ("text/html", "application/xhtml+xml") or opening.startswith(
+        (b"<!doctype html", b"<html")
+    )
+
+
+def _status_next(status: int, headers_given: bool) -> str:
+    """The sentence `core.hints` settled for this status, in scan's own flags. A status with none
+    (a redirect, 429) gets none: the first has its own sentence and the second has no remedy
+    that scan can name."""
+    return remedy_for(status, replace(SCAN, credentials_sent=headers_given))
 
 
 def _unusable(reply: Reply) -> str:

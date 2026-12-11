@@ -202,6 +202,8 @@ only the reference is written:
 askback init https://HOST/api/chat --header 'Authorization: Bearer ${AGENT_TOKEN}'
 ```
 
+`AGENT_TOKEN` is any variable name you choose: set it in your shell (`export AGENT_TOKEN=…`) to the API key or token your agent issues. askback reads it from the environment, never from a file.
+
 `--field model=llama3` adds a field to every HTTP request body. It is written to the file, so give a
 secret as `'${VAR}'`. An existing `askback.yaml` is left alone unless you pass `--force`; `--output`
 names another file.

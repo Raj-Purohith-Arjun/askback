@@ -13,6 +13,7 @@ import re
 import socket
 import threading
 from collections.abc import Iterator
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -24,7 +25,7 @@ requires("httpx", extra="http", test_module="tests/test_error_hints.py")
 
 from askback.adapters.http import HTTPAdapter  # noqa: E402
 from askback.cli import main  # noqa: E402
-from askback.core.hints import EVAL, SCAN, cause_of, hint_for  # noqa: E402
+from askback.core.hints import EVAL, SCAN, cause_of, hint_for, remedy_for  # noqa: E402
 from askback.datasets.schema import TestCase, Turn  # noqa: E402
 from askback.evaluation.engine import EvaluationEngine  # noqa: E402
 from askback.evaluation.rule_based import RuleBasedEvaluator  # noqa: E402
@@ -118,15 +119,24 @@ class TestTheHintNamesTheSettingsOfTheCommandThatRan:
             ),
             (
                 "AgentStatusError: h answered HTTP 403, which is not retried",
-                "The agent refused the request as unauthorised (HTTP 403): check the credentials "
-                "header and that its ${VAR} is set in this shell.",
-                "The agent refused the request as unauthorised (HTTP 403): check --header and "
-                "that its ${VAR} is set in this shell.",
+                "The agent refused the request (HTTP 403, forbidden). If it needs credentials, "
+                "send them with agent.principal_headers.",
+                "The agent refused the request (HTTP 403, forbidden). If it needs credentials, "
+                "send them with --header.",
+            ),
+            (
+                "AgentStatusError: h answered HTTP 404, which is not retried",
+                "The agent answered HTTP 404 (not found). If this URL is not the chat endpoint, "
+                "give the one that is.",
+                "The agent answered HTTP 404 (not found). If this URL is not the chat endpoint, "
+                "give the one that is.",
             ),
             (
                 "AgentStatusError: h answered HTTP 405, which is not retried",
-                "Nothing at agent.url takes a message (HTTP 405): give the chat endpoint's URL.",
-                "Nothing at the URL takes a message (HTTP 405): give the chat endpoint's URL.",
+                "This URL does not accept POST (HTTP 405): give the URL of the endpoint that "
+                "takes a chat message.",
+                "This URL does not accept POST (HTTP 405): give the URL of the endpoint that "
+                "takes a chat message.",
             ),
             (
                 "AgentStatusError: h still answering HTTP 408 after 3 attempt(s)",
@@ -162,6 +172,40 @@ class TestTheHintNamesTheSettingsOfTheCommandThatRan:
     def test_each_status_gets_its_row(self, error: str, eval_hint: str, scan_hint: str) -> None:
         assert hint_for(error, EVAL(2)) == eval_hint
         assert hint_for(error, SCAN) == scan_hint
+
+    E401 = "AgentStatusError: h answered HTTP 401, which is not retried"
+
+    def test_a_401_with_no_credentials_sent_asks_for_them(self) -> None:
+        asked = (
+            "The agent asked for credentials (HTTP 401): send them with {flag} "
+            "'Authorization: Bearer ${{AGENT_TOKEN}}', with AGENT_TOKEN set in this shell."
+        )
+        assert hint_for(self.E401, EVAL(2, credentials_sent=False)) == asked.format(
+            flag="agent.principal_headers"
+        )
+        assert hint_for(self.E401, replace(SCAN, credentials_sent=False)) == asked.format(
+            flag="--header"
+        )
+
+    def test_a_401_with_credentials_sent_says_they_were_refused(self) -> None:
+        refused = (
+            "The agent refused the credentials sent (HTTP 401): check that the header's variable "
+            "is set in this shell and holds a current key."
+        )
+        assert hint_for(self.E401, EVAL(2, credentials_sent=True)) == refused
+        assert hint_for(self.E401, replace(SCAN, credentials_sent=True)) == refused
+
+    def test_a_401_when_it_is_not_known_whether_any_were_sent_is_only_named(self) -> None:
+        # Absent input: neither "asked" nor "refused" is said without the fact it rests on.
+        only = "The agent answered HTTP 401; the message says what it sent back."
+        assert hint_for(self.E401, EVAL(2)) == only
+        assert hint_for(self.E401, SCAN) == only
+
+    def test_no_row_claims_a_cause_a_status_does_not_carry(self) -> None:
+        for code in (401, 403, 404, 405):
+            for sent in (None, False, True):
+                said = remedy_for(code, replace(SCAN, credentials_sent=sent))
+                assert "unauthorised" not in said and "takes a message" not in said
 
     def test_another_type_is_named_and_nothing_is_guessed_about_it(self) -> None:
         # Not ours, so its cause is not known: it may be askback, a user's adapter, or neither.
@@ -369,7 +413,7 @@ def test_a_timeout_escaping_a_users_adapter_is_named_not_read_as_ours() -> None:
 # --------------------------------------------------------------------------- #
 
 
-def _config(tmp_path: Path, url: str) -> Path:
+def _config(tmp_path: Path, url: str, headers: str = "{}") -> Path:
     suites = tmp_path / "suites"
     suites.mkdir()
     (suites / "one.yaml").write_text(
@@ -380,7 +424,7 @@ def _config(tmp_path: Path, url: str) -> Path:
     config = tmp_path / "askback.yaml"
     config.write_text(
         f"agent:\n  adapter: http\n  url: {url}\n  timeout_s: {LIMIT_S}\n  max_attempts: 1\n"
-        "  response_mapping: {text: reply}\n  principal_headers: {default: {}, test_user: {}}\n"
+        f"  response_mapping: {{text: reply}}\n  principal_headers: {{default: {{}}, test_user: {headers}}}\n"
         "  side_effecting_tools: []\n"
         "evaluation:\n  dataset_dir: suites\n  parallel_workers: 2\n",
         encoding="utf-8",
@@ -388,9 +432,9 @@ def _config(tmp_path: Path, url: str) -> Path:
     return config
 
 
-def _eval(tmp_path: Path, url: str, *more: str) -> int:
+def _eval(tmp_path: Path, url: str, *more: str, headers: str = "{}") -> int:
     return main([
-        "--config", str(_config(tmp_path, url)), "eval", "--format", "json",
+        "--config", str(_config(tmp_path, url, headers)), "eval", "--format", "json",
         "--reports-dir", str(tmp_path / "reports"), *more,
     ])  # fmt: skip
 
@@ -407,6 +451,22 @@ def test_a_timeout_is_one_line_with_its_hint_and_no_traceback(
     assert len(lines) == 1
     assert re.search(r"AgentTimeoutError: .*raise agent\.timeout_s, or lower --workers "
                      r"\(this run used 2\)\.$", lines[0])  # fmt: skip
+
+
+@pytest.mark.parametrize("agent", [401], indirect=True)
+def test_a_401_in_eval_is_worded_by_whether_the_config_sends_a_header(
+    agent: str, tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AGENT_TOKEN", "t0ken")
+    for name in ("none", "some"):  # a config of its own each, as `_config` writes a suites dir
+        (tmp_path / name).mkdir()
+    _eval(tmp_path / "none", agent)
+    none = capsys.readouterr().out
+    assert "The agent asked for credentials (HTTP 401): send them with agent.principal_headers" in none
+    _eval(tmp_path / "some", agent, headers="{X-Key: '${AGENT_TOKEN}'}")
+    some = capsys.readouterr().out
+    assert "The agent refused the credentials sent (HTTP 401): check that the header's" in some
+    assert "t0ken" not in none + some
 
 
 @pytest.mark.parametrize("agent", [None], indirect=True)

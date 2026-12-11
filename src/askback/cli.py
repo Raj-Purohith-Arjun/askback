@@ -229,6 +229,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
     # gets it from here. An HTTP run loads no simulator at all.
     engine = _load_simulator(config) if adapter_name(config) == "in_process" else None
     plans: list[RunPlan] = []
+    sent = _credentials_sent(config)
 
     def started(plan: RunPlan) -> None:
         plans.append(plan)
@@ -247,7 +248,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
         workers=args.workers,
         on_start=started,
         # `started` has run by the first case, so the plan names the workers the hint quotes.
-        on_case=(lambda case: _progress(case, hints=EVAL(plans[0].workers)))
+        on_case=(lambda case: _progress(case, hints=EVAL(plans[0].workers, sent)))
         if not args.quiet
         else None,
         # Only ever turns it on: without the flag the config decides, and its default is off.
@@ -283,7 +284,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
             _print_summary(
                 report,
                 decision.verdicts if decision is not None else None,
-                hints=EVAL(plans[0].workers) if plans else None,
+                hints=EVAL(plans[0].workers, sent) if plans else None,
             )
         written = write_reports(
             report,
@@ -350,16 +351,17 @@ def cmd_init(args: argparse.Namespace) -> int:
             args.url, question=question, namespace=args.namespace, event=args.event,
             headers=headers, fields=fields, timeout=args.timeout, quiet_after=args.quiet_after,
         )  # fmt: skip
-        sent, problem, notes = result["sent"], result["problem"], []
+        sent, problem, notes, next_step = result["sent"], result["problem"], [], ""
         text = "" if problem else socketio_config(args.url, question, result, headers)
     else:
         draft = _draft_http(args, headers, fields)
         sent, problem, text = draft.sent, draft.problem, draft.text
         notes, replies, found = draft.notes, draft.replies, draft.found
+        next_step = draft.next_step
 
     print(f"Sent {sent}.")
     if problem:
-        print(f"Could not write a config: {one_line(problem)}.\nNothing was written.")
+        print(f"Could not write a config: {one_line(problem)}.\n{_next_line(next_step)}Nothing was written.")
         return EXIT_ERROR
     # "x" refuses a file that appeared while the agent was answering.
     with path.open("w" if args.force else "x", encoding="utf-8") as file:
@@ -393,6 +395,12 @@ class _Draft:
     replies: list[Reply]
     found: Inference
     text: str
+    #: What to change, when the problem has a known remedy; see `Probed.next_step`.
+    next_step: str = ""
+
+
+def _next_line(step: str) -> str:
+    return f"Next: {step}\n" if step else ""
 
 
 def _draft_http(
@@ -421,7 +429,9 @@ def _draft_http(
     if not problem:
         request = Request(args.url, probed.template or {}, probed.evidence, tuple(fields), headers)
         text = http_config(request, found)
-    return _Draft(probed.sent, problem, probed.notes, probed.replies, found, text)
+    return _Draft(
+        probed.sent, problem, probed.notes, probed.replies, found, text, probed.next_step
+    )
 
 
 #: Printed before anything is sent and again under the result, so neither is read without it.
@@ -469,7 +479,10 @@ def cmd_scan(args: argparse.Namespace) -> int:
     draft = _draft_http(args, headers, fields, turn_on=("response_mapping.status",))
     print(f"Sent {draft.sent} to learn its API.")
     if draft.problem:
-        print(f"Could not scan: {one_line(draft.problem)}.\nThe smoke suite was not sent.")
+        print(
+            f"Could not scan: {one_line(draft.problem)}.\n{_next_line(draft.next_step)}"
+            "The smoke suite was not sent."
+        )
         return EXIT_ERROR
     for note in draft.notes:
         print(f"  {note}")
@@ -486,6 +499,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
         return EXIT_ERROR
 
     why = reasons()
+    shown = replace(SCAN, credentials_sent=bool(headers))
     report = evaluate(
         config,
         # The bundled file by name: a suite of the user's own called smoke could send more.
@@ -493,11 +507,11 @@ def cmd_scan(args: argparse.Namespace) -> int:
         suites=[SMOKE],
         workers=1,
         on_start=_print_plan,
-        on_case=partial(_progress, why=why, brief=not args.verbose, hints=SCAN),
+        on_case=partial(_progress, why=why, brief=not args.verbose, hints=shown),
     )
     decision = gate(report, config)
     _print_summary(
-        report, decision.verdicts, written=False, verbose_hint=not args.verbose, hints=SCAN
+        report, decision.verdicts, written=False, verbose_hint=not args.verbose, hints=shown
     )
     _print_verdict(decision.gates, why)
     print(f"\n{_SCAN_NEXT}\n\n{SCAN_NOTICE}")
@@ -729,6 +743,17 @@ def _progress(
         print(f"         {result.outcome}: {text}")
     if why and result.outcome == "fail" and why.get(result.case_id):
         print(f"         why: {why[result.case_id]}")
+
+
+def _credentials_sent(config: AppConfig) -> bool | None:
+    """Whether the config sends a header of its own, for the 401 hint: "asked for credentials"
+    and "refused the ones sent" differ by it. None when it has no header setting to read."""
+    agent = config.section("agent")
+    principals, own = agent.get("principal_headers"), agent.get("headers")
+    if principals is None and own is None:
+        return None
+    given = isinstance(principals, Mapping) and any(bool(v) for v in principals.values())
+    return given or bool(own)
 
 
 def _missing_clause(text: str) -> str:

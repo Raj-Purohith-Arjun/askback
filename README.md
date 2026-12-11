@@ -86,6 +86,8 @@ guess marked. These are real messages: at most 10 over HTTP. For a Socket.IO ser
 askback init https://HOST/api/chat --header 'Authorization: Bearer ${AGENT_TOKEN}'
 ```
 
+`AGENT_TOKEN` is any variable name you choose: set it in your shell (`export AGENT_TOKEN=…`) to the API key or token your agent issues. askback reads it from the environment, never from a file.
+
 **2. Check every guess.** A run cannot exit `0` while `agent.unconfirmed` still names one. You can
 also write the file by hand, from the
 [template](https://github.com/Raj-Purohith-Arjun/askback/blob/main/config/askback.example.yaml):

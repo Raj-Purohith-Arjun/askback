@@ -9,6 +9,37 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Changed
 
+- **`scan` and `init` on a URL that is not a chat API say what to give instead.** In the stranger
+  test of 2026-12-08, `scan` on a base URL that served a web app's front page stopped with "the
+  agent answered with something that is neither one JSON object nor a stream of them" and no next
+  step. Now an HTML page (a body that opens as markup; a `text/html` type alone is not enough, and
+  neither is an empty body or JSON) reads "Could not scan: the URL answered with an HTML page, not
+  a chat API: a web app's front page or sign-in page looks like this." and a `Next:` line: give
+  the URL that takes a chat message, and `--header 'Authorization: Bearer ${AGENT_TOKEN}'` if it
+  needs a sign-in. A 401, 403, 404 or 405 adds a `Next:` line, which is the same sentence the
+  per-case hint prints (below). Other statuses, a redirect and 429 among them, and a reply that
+  is neither JSON nor a page, get no `Next:` line, since no remedy is known for them. The URL is
+  not printed, as it can hold a key. `init` says the same before "Nothing was written." The README
+  and the quickstart say where `AGENT_TOKEN` comes from. Nothing is sent that was not sent
+  before, and no verdict moves.
+- **Correction to the wording of the HTTP 401, 403, 404 and 405 hints** (the table in the entry
+  below, from the commit that added it). A review found that "refused the request as
+  unauthorised" and "Nothing at agent.url takes a message" stated causes the status does not
+  carry: a 403 says only forbidden, and a 404 can be the right URL with the wrong app or model in
+  it. The rows now read, in `eval` (`scan` puts `--header` for `agent.principal_headers`):
+
+  | Status | Hint |
+  |---|---|
+  | 401, no credentials sent | The agent asked for credentials (HTTP 401): send them with agent.principal_headers 'Authorization: Bearer ${AGENT_TOKEN}', with AGENT_TOKEN set in this shell. |
+  | 401, credentials sent | The agent refused the credentials sent (HTTP 401): check that the header's variable is set in this shell and holds a current key. |
+  | 403 | The agent refused the request (HTTP 403, forbidden). If it needs credentials, send them with agent.principal_headers. |
+  | 404 | The agent answered HTTP 404 (not found). If this URL is not the chat endpoint, give the one that is. |
+  | 405 | This URL does not accept POST (HTTP 405): give the URL of the endpoint that takes a chat message. |
+
+  `eval` reads whether credentials were sent from the config (`agent.principal_headers` or
+  `agent.headers` with any value); `scan` from whether `--header` was given. Where that is not
+  known, a 401 is only named ("The agent answered HTTP 401; the message says what it sent back.").
+  The other rows of that table are unchanged.
 - **When most cases time out, the summary says so once.** In the stranger test of 2026-12-08, a
   slow agent timed out on most turns, and the run said so only one error line at a time. When
   more than half of the cases that ran ended in a timeout, `eval` now prints one line under the
@@ -58,8 +89,7 @@ config key, an endpoint or a report field, and when it does the entry says so.
   | Status | Hint, as `eval` prints it |
   |---|---|
   | 3xx | The agent redirected (HTTP <code>[, to <Location>]): give agent.url the address it redirects to. |
-  | 401, 403 | The agent refused the request as unauthorised (HTTP <code>): check the credentials header and that its ${VAR} is set in this shell. |
-  | 404, 405 | Nothing at agent.url takes a message (HTTP <code>): give the chat endpoint's URL. |
+  | 401, 403, 404, 405 | See the correction above: these four rows were reworded after this table was first written. |
   | 429 | The agent is rate-limiting (HTTP 429): lower --workers, or raise agent.backoff_s. |
   | 504 | A gateway in front of the agent gave up waiting (HTTP 504): the agent may be slower than its proxy allows. |
   | other 5xx | The server failed while answering (HTTP <code>): the agent or a proxy in front of it; its log says why. |
