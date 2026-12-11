@@ -16,11 +16,15 @@ its own says only that its message names what failed. A `ReplyMappingError` poin
 whose problem its message names. Any other type, whatever its name ends in, is only named ("The
 run raised ReadTimeout; --verbose shows where"): it may come from askback, from a user's own
 adapter, or from neither, and saying which would be a guess.
+
+`most_timed_out` is the run's view of the same cause: one line for the summary when more than
+half the cases timed out, so a slow agent is said once and not only case by case.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 #: The recorded type, after any "turn 2 of 3: " the runner puts in front of a later turn's error.
@@ -30,6 +34,8 @@ _CODE = re.compile(r"\bHTTP (\d{3})\b")
 _LOCATION = re.compile(r", redirecting to (\S+) \(")
 #: Our own adapters' errors with no cause of their own. The message says what failed.
 _UNREAD = {"AgentCallError", "CutStreamError", "BrokenSpanError", "AgentStatusError"}
+#: The limit, as the HTTP adapter's timeout errors state it.
+_LIMIT = re.compile(r"\btimeout_s(?: is |\s*\()(\d+(?:\.\d+)?)s\b")
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,6 +136,28 @@ def hint_for(error: str, where: Settings) -> str:
     if cause.startswith("raised:"):
         return f"The run raised {cause[7:]}; --verbose shows where."
     return ""
+
+
+def most_timed_out(errors: Sequence[str | None], where: Settings) -> str:
+    """One line for the summary when more than half the cases that ran timed out, else "".
+
+    `errors` holds one entry per case, None for a case with no error. The limit is quoted only
+    when every timeout states the same one: a limit read from a default would be one the run
+    may not have used (S-5, stranger test, 2026-12-08)."""
+    timed_out = [e for e in errors if e is not None and cause_of(e) == "timeout"]
+    if 2 * len(timed_out) <= len(errors):
+        return ""
+    limits = {match.group(1) for e in timed_out for match in [_LIMIT.search(e)]
+              if match is not None}  # fmt: skip
+    said = len(limits) == 1 and all(_LIMIT.search(e) for e in timed_out)
+    limit = f" ({limits.pop()}s)" if said else ""
+    fewer = (
+        f", or lower --workers (this run used {where.workers})" if where.workers is not None else ""
+    )
+    return (
+        f"Most cases timed out ({len(timed_out)} of {len(errors)}): the agent was reached but "
+        f"answered slower than {where.timeout}{limit}. Raise {where.timeout}{fewer}."
+    )
 
 
 def _status_hint(code: int, error: str, where: Settings) -> str:

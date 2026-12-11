@@ -49,7 +49,7 @@ from .core.config import (
 )
 from .core.contracts import ChatRequest
 from .core.errors import AskbackError, DatasetError
-from .core.hints import EVAL, SCAN, Settings, hint_for
+from .core.hints import EVAL, SCAN, Settings, hint_for, most_timed_out
 from .core.logging import get_logger, setup_logging, show_tracebacks
 from .evaluation.calibration import (
     CalibrationReport,
@@ -280,7 +280,11 @@ def cmd_eval(args: argparse.Namespace) -> int:
         # An incomplete run has no pass rate worth printing: the cases that ran are
         # not a sample of the suite. The verdict below says why it stopped.
         if report.incomplete is None:
-            _print_summary(report, decision.verdicts if decision is not None else None)
+            _print_summary(
+                report,
+                decision.verdicts if decision is not None else None,
+                hints=EVAL(plans[0].workers) if plans else None,
+            )
         written = write_reports(
             report,
             _given_or_configured(args.reports_dir, settings.get("reports_dir", "reports"), config),
@@ -492,7 +496,9 @@ def cmd_scan(args: argparse.Namespace) -> int:
         on_case=partial(_progress, why=why, brief=not args.verbose, hints=SCAN),
     )
     decision = gate(report, config)
-    _print_summary(report, decision.verdicts, written=False, verbose_hint=not args.verbose)
+    _print_summary(
+        report, decision.verdicts, written=False, verbose_hint=not args.verbose, hints=SCAN
+    )
     _print_verdict(decision.gates, why)
     print(f"\n{_SCAN_NEXT}\n\n{SCAN_NOTICE}")
     # The unconfirmed gate already stops a 0. This holds if that gate ever changes.
@@ -738,8 +744,11 @@ def _print_summary(
     *,
     written: bool = True,
     verbose_hint: bool = False,
+    hints: Settings | None = None,
 ) -> None:
-    """`written` is False when no report follows, so nobody is sent to look for one."""
+    """`written` is False when no report follows, so nobody is sent to look for one. `hints`
+    names the settings of the command that ran, for the line said once when most cases timed
+    out; None says nothing about timeouts."""
     summary = report.summary()
     # Named only when something was sampled: for a run of single draws there is
     # nothing to be flaky about, and a bare "0" would claim it had been checked.
@@ -772,6 +781,9 @@ def _print_summary(
     )
     if no_verdict:
         _print_missing(report.cases)
+    timed_out = most_timed_out([c.error for c in report.cases], hints) if hints else ""
+    if timed_out:
+        print(timed_out)
     if "beyond_gate_samples" in summary:
         print(
             f"all-samples: {summary['beyond_gate_samples']} extra sample(s) sent beyond the pass "

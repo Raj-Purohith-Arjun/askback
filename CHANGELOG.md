@@ -9,6 +9,14 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Changed
 
+- **When most cases time out, the summary says so once.** In the stranger test of 2026-12-08, a
+  slow agent timed out on most turns, and the run said so only one error line at a time. When
+  more than half of the cases that ran ended in a timeout, `eval` now prints one line under the
+  summary: "Most cases timed out (3 of 4): the agent was reached but answered slower than
+  agent.timeout_s (30s). Raise agent.timeout_s, or lower --workers (this run used 4)." `scan`
+  names `--timeout` and no workers, which it does not take. The limit is read from the recorded
+  errors, and is left out when they do not state it or disagree. At half or fewer, the line is
+  not printed and the per-case hints carry it. No verdict or exit code changes.
 - **A reply the mapping cannot read names the config key to fix.** In the stranger test of
   2026-12-08, AnythingLLM's `sources`, mapped as citations with no `items`, errored every case
   with `citations[0] needs a 'doc_id'; got keys ['_distance', 'chunkSource', ...]` and then "Check
