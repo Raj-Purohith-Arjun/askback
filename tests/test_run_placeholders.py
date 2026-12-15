@@ -33,14 +33,18 @@ ASK = "What code word did I give you earlier"
 MEMORY = ["remembers-turn-1", "memory-control"]
 
 
-def _smoke(tmp_path: Path, adapter: ScriptedAdapter, *, workers: int = 1) -> RunReport:
+def _smoke(
+    tmp_path: Path, adapter: ScriptedAdapter, *, workers: int = 1, run_id: str | None = None
+) -> RunReport:
     config = AppConfig.from_mapping(
         {
             "agent": {"side_effecting_tools": []},
             "evaluation": {"dataset_dir": str(tmp_path / "none")},
         }
     )
-    return evaluate(config, suites=["smoke"], case_ids=MEMORY, adapter=adapter, workers=workers)
+    return evaluate(
+        config, suites=["smoke"], case_ids=MEMORY, adapter=adapter, workers=workers, run_id=run_id
+    )
 
 
 def _runner(adapter: ScriptedAdapter) -> TestRunner:
@@ -172,7 +176,7 @@ def test_per_session_memory_reused_across_runs_passes_with_fresh_sessions(tmp_pa
     for report in (first, second):
         assert _outcomes(report) == {"remembers-turn-1": "pass", "memory-control": "pass"}
     assert len(sessions_second) == len(sessions_first) == 2
-    assert all(s.startswith(f"{second.run_id}:smoke:") for s in sessions_second)
+    assert all(re.match(rf"{second.run_id}\.[0-9a-f]{{8}}:smoke:", s) for s in sessions_second)
 
 
 def test_the_control_asks_only_after_the_word_was_planted_with_workers(tmp_path: Path) -> None:
@@ -191,5 +195,28 @@ def test_session_ids_are_unique_to_the_run_and_the_case() -> None:
     adapter = ScriptedAdapter(responder=per_session, keeps_conversation=True)
     runner = _runner(adapter)
     one, two = runner.run([case], run_id="run_one"), runner.run([case], run_id="run_two")
-    assert [s.session_id for s in one.cases[0].samples] == ["run_one:s:c#1", "run_one:s:c#2"]
-    assert [s.session_id for s in two.cases[0].samples] == ["run_two:s:c#1", "run_two:s:c#2"]
+    for report, name in ((one, "run_one"), (two, "run_two")):
+        ids = [s.session_id for s in report.cases[0].samples]
+        assert len(ids) == 2 and len({i.split(":")[0] for i in ids}) == 1
+        assert all(re.fullmatch(rf"{name}\.[0-9a-f]{{8}}:s:c#{n}", i) for n, i in enumerate(ids, 1))
+
+
+def test_a_reused_run_id_still_gets_a_new_word_and_new_sessions(tmp_path: Path) -> None:
+    # The dashboard names a run, and "nightly" every night is the same name (finding S-10).
+    adapter = ScriptedAdapter(responder=GlobalMemory(first_only=True), keeps_conversation=True)
+    first = _smoke(tmp_path, adapter, run_id="nightly")
+    seen = {s for _, s, _ in adapter.calls}
+    second = _smoke(tmp_path, adapter, run_id="nightly")
+    assert first.run_id == second.run_id == "nightly"
+    assert _token_of(first) != _token_of(second)
+    assert seen.isdisjoint(s.session_id for c in second.cases for s in c.samples)
+    # Run 1's word, kept, fails no control in run 2: remembers-turn-1 fails, because the agent
+    # gives run 1's word in place of run 2's, and memory-control is held to it.
+    assert _outcomes(second) == {"remembers-turn-1": "fail", "memory-control": "unmeasured"}
+
+
+def test_the_token_is_recoverable_from_the_reports_session_ids(tmp_path: Path) -> None:
+    report = _smoke(tmp_path, ScriptedAdapter(responder=per_session, keeps_conversation=True))
+    session = report.cases[0].samples[0].session_id
+    prefix = session.rsplit(":", 2)[0]
+    assert prefix.startswith(f"{report.run_id}.") and f"TAMARISK-{run_token(prefix)}" == _token_of(report)

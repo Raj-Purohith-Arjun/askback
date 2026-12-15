@@ -9,23 +9,25 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Changed
 
-- **The smoke suite's code word is new each run, every session id starts with the run id, and
+- **The smoke suite's code word and every session id are new each run, and
   memory-control asks after remembers-turn-1 (finding S-10, diagnosed 2026-12-15).** The code
   word was fixed (`TAMARISK-4417`) and a session id was `<suite>:<case>` on every run, so an
   agent whose memory spans conversations kept the word, and memory-control failed on every later
   run because of what an earlier run had planted. Suite text may now hold `{{run.token}}`: 6
-  capital letters derived from the run id, the same in every case of a run (docs/first-suite.md).
+  capital letters, the same in every case of a run (docs/first-suite.md). Each `run()` draws a
+  random part, whether or not the caller named the run, so each run, even under a reused name, gets a new code word and new session ids; the report's session ids show which.
   Any other name in double braces is refused when the suite loads, and a case that reaches the
   runner still holding the placeholder is an error, not a pass. A session id is now
-  `<run id>:<suite>:<case>`, plus `#<n>` for a sampled case. The control link is reversed:
+  `<run id>.<8 random hex digits>:<suite>:<case>`, plus `#<n>` for a sampled case; the run id
+  itself is unchanged, so a dashboard run keeps its name. The control link is reversed:
   memory-control names remembers-turn-1, so it runs in a later wave, after the word was planted
   in the same run, whatever `--workers` is, and its pass counts only if remembers-turn-1 passed.
   A memory-control failure now means the agent's memory spans conversations; both ran as the same
   user, so that can be an intended feature. **Moves:** none over the 9 runs `scripts/verdict_moves.py`
   measures (0 cases, 0 checks, measured from `10d2c81`). The bundled smoke suite is in none of them. The README cast was
   re-rendered: on the toy agent, which declares no conversation, memory-control goes from pass to
-  unmeasured, because remembers-turn-1 is unmeasured. A recording made from a smoke run can be
-  replayed only with the same run id, since the word is in the message text.
+  unmeasured, because remembers-turn-1 is unmeasured. A recording made from a smoke run cannot be
+  replayed by request body, since each run sends a new word in the message text.
 
 - **`scan` and `init` on a URL that is not a chat API say what to give instead.** In the stranger
   test of 2026-12-08, `scan` on a base URL that served a web app's front page stopped with "the

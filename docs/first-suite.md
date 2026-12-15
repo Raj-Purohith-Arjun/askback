@@ -274,8 +274,8 @@ chain of controls that loops, is refused when the suite loads.
 A word planted and checked for later should not be the same word every run: an agent whose
 memory spans conversations keeps it, and a later run's check then fails on what an earlier run
 did. Write `{{run.token}}` in a turn's `user` text or in an expectation, and each run fills in
-the same 6 capital letters everywhere it appears, derived from the run id, so each run gets a
-new value (two runs share one by a chance of about 1 in 191 million):
+the same 6 capital letters everywhere it appears. They are drawn from the run id and a random
+part, so each run, even under a reused name, gets a new code word and new session ids; the report's session ids show which (two runs share a word by a chance of about 1 in 191 million):
 
 ```yaml
   - id: owner-recalls
@@ -285,8 +285,7 @@ new value (two runs share one by a chance of about 1 in 191 million):
 ```
 
 Inside a `/regex/` the value is escaped. It is the only placeholder: any other name in double
-braces is refused when the suite loads. Every session id askback sends also starts with the run
-id, so no run sends a session id an earlier run sent.
+braces is refused when the suite loads. A session id askback sends is `<run id>.<random>:<suite>:<case>`.
 
 ## Non-determinism: `samples`
 

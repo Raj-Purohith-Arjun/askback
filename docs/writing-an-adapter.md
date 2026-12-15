@@ -75,8 +75,9 @@ agent:
 
 Install the transport you need, `askback[http]` or `askback[socketio]`, and start from the
 template, [`config/askback.example.yaml`](../config/askback.example.yaml). `{message}` and
-`{session_id}` are the request placeholders (a session id is `<run id>:<suite>:<case>`, with
-`#<n>` after it for a sampled case, so it is new each run); an agent that issues its own session id adds
+`{session_id}` are the request placeholders (a session id is `<run id>.<8 random hex
+digits>:<suite>:<case>`, with `#<n>` after it for a sampled case, so it is new each run, even under
+a reused run name); an agent that issues its own session id adds
 `{server_session_id}` ([Conversations](#conversations)). `response_mapping` takes dotted paths
 (`choices.0.message.content`); only `text` is required. For Socket.IO, copy
 [`examples/socketio-agent/config.yaml`](../examples/socketio-agent/config.yaml): you name the

@@ -6,8 +6,9 @@ what that earlier run did (finding S-10). The runner binds every case once, befo
 so every case of a run shares one token. Two runs share one only by chance: 24**6 tokens,
 so about 1 in 191 million for any two runs.
 
-The token is 6 capital letters derived from the run id, so passing the same `run_id` again
-reproduces it. Letters only: a planted value is echoed back, and a run of digits in it could
+The token is 6 capital letters derived from the session-id prefix the runner draws on every
+`run()`: the run id and a random part. So each run, even under a reused name, gets a new code word and new session ids; the report's session ids show which (the token is `run_token` of the part
+of a session id before `:<suite>:<case>`). Letters only: a planted value is echoed back, and a run of digits in it could
 read as a phone or card number to the PII checks (`tests/test_run_placeholders.py` holds it to
 `PII_PATTERNS` and `SECRET_PATTERNS`).
 
@@ -38,9 +39,9 @@ _LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"
 _LENGTH = 6
 
 
-def run_token(run_id: str) -> str:
-    """The run's token: the same run id always gives the same one."""
-    digest = hashlib.sha256(run_id.encode("utf-8")).digest()
+def run_token(prefix: str) -> str:
+    """The token of the run whose session ids start with `prefix`."""
+    digest = hashlib.sha256(prefix.encode("utf-8")).digest()
     return "".join(_LETTERS[b % len(_LETTERS)] for b in digest[:_LENGTH])
 
 

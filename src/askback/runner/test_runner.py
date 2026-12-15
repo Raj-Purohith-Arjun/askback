@@ -16,9 +16,10 @@ way, since it needed no history.
 
 Each case is one conversation: its turns are sent in order under one session id
 that no other case shares, so turns see each other's history and cases cannot
-contaminate each other through memory. The id starts with the run id, so no run
-sends a session id an earlier run sent (finding S-10), and `run()` fills
-each case's `{{run.token}}` once, before anything is sent. A case that declares `samples` is run that
+contaminate each other through memory. The id starts with the run id and a random
+part drawn on every `run()`, and the run's `{{run.token}}` is derived from both and
+filled in once, before anything is sent: each run, even under a reused name, gets a
+new code word and new session ids; the report's session ids show which (finding S-10). A case that declares `samples` is run that
 many times, each in a session of its own: a repeat sent into a used session would
 be answered by a system that remembers the first attempt, and would measure that
 memory rather than the agent's variance. Cases run in a
@@ -86,6 +87,7 @@ cases that happened to run first would be a verdict on nothing in particular.
 
 from __future__ import annotations
 
+import secrets
 import threading
 import time
 import uuid
@@ -174,9 +176,10 @@ class TestRunner:
         self._spent_usd = 0.0
         #: Finished cases by (suite, id), for the cases that name them as `control`.
         self._finished: dict[tuple[str, str], CaseResult] = {}
-        #: What every session id of the current run starts with. `run()` sets it to the run id;
-        #: until then a fresh one, so that a direct `run_case` never reuses an id either.
-        self._run_id = _new_run_id()
+        #: What every session id of the current run starts with, and what its `{{run.token}}` is
+        #: derived from: the run id and a random part. `run()` draws a new one each call; until
+        #: then there is one already, so that a direct `run_case` never reuses an id either.
+        self._session_prefix = _session_prefix(_new_run_id())
 
     def run(self, cases: Sequence[TestCase], *, run_id: str | None = None) -> RunReport:
         """Run every case and return the graded report.
@@ -188,9 +191,11 @@ class TestRunner:
         """
         with self.adapter:
             report = RunReport(run_id=run_id or _new_run_id(), context=self._context())
-            self._run_id = report.run_id
+            # Drawn on every call, given run id or not: a name a caller reuses ("nightly")
+            # must not bring back the same word and sessions (finding S-10).
+            self._session_prefix = _session_prefix(report.run_id)
             # Once, before anything is sent: every case of the run shares one token.
-            token = run_token(report.run_id)
+            token = run_token(self._session_prefix)
             cases = [bind_run(case, token) for case in cases]
             started = time.perf_counter()
             self._spent_usd = 0.0
@@ -360,9 +365,9 @@ class TestRunner:
         it used to get stood in for turns nobody graded.
         """
         # One id per sample: it is what makes the turns a conversation, and what
-        # keeps one sample's history out of the next. The run id in front keeps one
+        # keeps one sample's history out of the next. The prefix in front keeps one
         # run's history out of the next run's (finding S-10).
-        session_id = f"{self._run_id}:{case.suite}:{case.id}"
+        session_id = f"{self._session_prefix}:{case.suite}:{case.id}"
         if case.samples > 1:
             session_id = f"{session_id}#{number}"
         sample = SampleResult(index=number, session_id=session_id, message=case.turns[0].user)
@@ -833,6 +838,11 @@ def _waves(cases: Sequence[TestCase]) -> list[list[int]]:
 
 def _new_run_id() -> str:
     return f"run_{uuid.uuid4().hex[:10]}"
+
+
+def _session_prefix(run_id: str) -> str:
+    """`<run id>.<8 random hex digits>`: new on every call, whatever the run id."""
+    return f"{run_id}.{secrets.token_hex(4)}"
 
 
 def _where(message: str, index: int, total: int) -> str:

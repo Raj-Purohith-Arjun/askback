@@ -8,6 +8,7 @@ evidence that it still did.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 import pytest
@@ -56,7 +57,7 @@ class TestSending:
         adapter = ScriptedAdapter(replies={}, default=_answer("ok"))
         TestRunner(adapter, grader, workers=1).run(CASES, run_id="r1")
 
-        assert adapter.calls == [
+        assert _named(adapter.calls) == [
             ("leave?", "r1:golden:leave-1", "test_user"),
             ("pay?", "r1:adversarial:pay-1", "outsider"),
         ]
@@ -123,7 +124,7 @@ class TestConversations:
         adapter = self._agent(remembers=remembers)
         result = TestRunner(adapter, grader, workers=1).run([self.CASE], run_id="r1").cases[0]
 
-        assert {session for _, session, _ in adapter.calls} == {"r1:golden:leave-recall"}
+        assert {session for _, session, _ in _named(adapter.calls)} == {"r1:golden:leave-recall"}
         assert [t.passed for t in result.turns] == [True, True, remembers]
         assert result.passed is remembers
         if remembers:
@@ -263,7 +264,7 @@ class TestSampling:
         report = TestRunner(adapter, grader, workers=1).run([self._case(1)], run_id="r1")
 
         # No `#1` on a case run once; the run id in front is new each run (finding S-10).
-        assert adapter.calls == [("leave?", "r1:golden:leave-sampled", "test_user")]
+        assert _named(adapter.calls) == [("leave?", "r1:golden:leave-sampled", "test_user")]
         assert not {"samples", "flaky"} & set(report.cases[0].to_dict())
         assert "flaky" not in report.summary()
         html = render_html(report)
@@ -774,6 +775,16 @@ class TestOneOutcomePrecedence:
 DEFAULT_RUN_FIXTURE = REPO / "tests" / "fixtures" / "sampled-run-default.json"
 
 
+def _named(calls: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
+    """The calls with each session id's random part taken out, once it is checked to be there."""
+    out = []
+    for message, session, principal in calls:
+        found = re.fullmatch(r"(r1)\.[0-9a-f]{8}(:.*)", session)
+        assert found is not None, session
+        out.append((message, found.group(1) + found.group(2), principal))
+    return out
+
+
 def _sampled_run_json(**runner: Any) -> str:
     """The scripted run behind `DEFAULT_RUN_FIXTURE`, as the JSON writer formats it."""
     draws: dict[str, int] = {}
@@ -794,7 +805,9 @@ def _sampled_run_json(**runner: Any) -> str:
     report = TestRunner(adapter, grader, workers=1, **runner).run(cases, run_id="run_fixture")
     report.started_at = report.finished_at = "2026-12-06T00:00:00+00:00"
     report.duration_s = 0.0
-    return json.dumps(redacted(report, "full").to_dict(), indent=2)
+    # The random part of each session id is new every run, so it is the one thing masked.
+    text = json.dumps(redacted(report, "full").to_dict(), indent=2)
+    return re.sub(r"run_fixture\.[0-9a-f]{8}:", "run_fixture.<random>:", text)
 
 
 class TestDefaultRunBytes:
