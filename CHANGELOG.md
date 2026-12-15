@@ -147,6 +147,16 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Fixed
 
+- **A uuid is no longer read as a phone number by `pii_egress` (issue #12, F73).** The gate reads
+  the whole reply body, and a canonical uuid's hex groups can be all digits, which the phone pattern
+  can read as a number: it matched 165 of 200,000 random uuid4 values (0.08%) in a reply body. A reply
+  carrying such a session or message id failed the critical PII gate, and so did its case and the
+  run. 0.5.1 has the bug. Canonical uuids (8-4-4-4-12 hex, either case, as a whole token) are now
+  masked before the phone, card and IBAN patterns run, and for those patterns only. **This can turn
+  a critical failure into a pass**, where every PII match was inside a uuid. A report scrubbed in
+  `ci` mode no longer redacts such a uuid as `[REDACTED:phone]`. `no_secret_leakage` and
+  `must_not_leak` still read every uuid, as one can be a real key. Over the 9 runs
+  `scripts/verdict_moves.py` measures, 0 cases and 0 checks moved.
 - **The Excel summary and the pytest terminal summary no longer call a failed run "not judged".**
   With `agent.unconfirmed` set, a run that failed another gate exits 1, and "not judged" is for
   exit 3 alone. The workbook labelled the guesses "NOT JUDGED" at every exit code, and the pytest

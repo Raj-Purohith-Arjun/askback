@@ -307,6 +307,15 @@ class TestACarriedConversation:
         assert running.sent_ids[::2] == [None] * 3
         assert len(set(running.sent_ids[1::2])) == 3
 
+    def test_an_issued_id_that_looks_like_a_phone_is_not_personal_data(self, start: Any) -> None:
+        # Issue #12: the phone pattern read this id's three all-digit groups as a number, and the
+        # case failed its critical PII gate.
+        issued = "3c5760ff-5443-4806-8057-ee1babc5b587"
+        running = start(agent=FixedId(issued, issued))
+        result = run(running, Turn(user=TELL, evaluate=False), Turn(user=ASK, expect=facts("4417")))
+        assert running.sent_ids == [None, issued]
+        assert result.outcome == "pass"
+
     def test_nor_do_parallel_cases(self, start: Any) -> None:
         running = start()
         cases = [

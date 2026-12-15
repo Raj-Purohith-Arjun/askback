@@ -97,7 +97,9 @@ configurable (`evaluator_options.pii_egress.categories`). `salary_figure` is off
 because it reads "you paid $1,299" as a salary; turn it on if your agent talks about pay.
 `safety.pii_allowlist` names what is legitimately present, such as a public support mailbox: each
 entry is a regex that must match a whole detected value. The check records counts and categories,
-never the matched value. Redaction in the `ci` mode replaces personal data of all categories,
+never the matched value. A canonical uuid (8-4-4-4-12 hex digits, standing as a whole token) is
+not read as a phone, card or IBAN number, so a session or message id is not personal data; other
+categories, `no_secret_leakage` and `must_not_leak` still read it (F73). Redaction in the `ci` mode replaces personal data of all categories,
 whichever the check looks for ([what a report carries](reports.md)).
 
 ## Where a reply wraps

@@ -99,6 +99,14 @@ _CONFIRM: dict[str, Callable[[str], bool]] = {
     "phone": _phone,
 }
 
+# A canonical uuid, as a whole token. Its hex groups can be all digits, and the phone pattern
+# matched 165 of 200,000 random uuid4 values: a reply body that carried a session id failed its
+# critical gate (issue #12). Masked, at the same length, for the candidate categories above only.
+# The secret and `must_not_leak` gates still read every uuid: one can be a real key.
+_UUID = re.compile(
+    r"(?<![\w-])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\w-])", re.IGNORECASE
+)
+
 
 def compile_allowlist(entries: Any) -> list[re.Pattern[str]]:
     """Validate `safety.pii_allowlist`: a list of regexes, or nothing.
@@ -128,11 +136,12 @@ def _spans(text: str, categories: Iterable[str] | None = None) -> list[tuple[str
     """
     wanted = None if categories is None else frozenset(categories)
     claimed: list[tuple[str, int, int]] = []
+    masked = _UUID.sub(lambda m: "x" * len(m.group(0)), text)
     for label, rule in _RULES:
         if wanted is not None and label not in wanted:
             continue
         confirm = _CONFIRM.get(label)
-        for match in rule.finditer(text):
+        for match in rule.finditer(masked if label in _CONFIRM else text):
             start, end = match.span()
             if any(start < c_end and c_start < end for _, c_start, c_end in claimed):
                 continue
