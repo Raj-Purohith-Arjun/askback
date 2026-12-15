@@ -240,7 +240,7 @@ The rest, each with its source: [known limits](https://github.com/Raj-Purohith-A
 
 ## Coming next
 
-- **Starting out:** suites generated from your docs or corpus, and a short recording of a first scan.
+- **Starting out:** suites generated from your docs or corpus.
 - **In your CI:** a pull-request comment, and evaluators installed as plugins.
 - **Deeper checks:** citation support; more manifest formats, with a warning when titles go unchecked; a better clarifying-question detector; confidence intervals; generated adversarial cases; OpenTelemetry export; a published judge calibration.
 - **Around it:** an MCP server and a documentation site.
