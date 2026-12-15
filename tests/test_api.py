@@ -8,12 +8,18 @@ and not into the real data/.
 from __future__ import annotations
 
 import json
+import socket
+import threading
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
 
 import pytest
 
 from optional_deps import requires
 
 requires("fastapi", extra="server", test_module="tests/test_api.py")
+uvicorn = requires("uvicorn", extra="server", test_module="tests/test_api.py")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from askback.api.server import create_app  # noqa: E402
@@ -236,6 +242,101 @@ class TestEvaluationRoutes:
         # Either rejected outright or resolved to a harmless basename that is
         # simply not there. What must never happen is a file outside reports/.
         assert client.get(f"/api/eval/runs/{name}").status_code in (400, 404)
+
+
+DECOY = "DECOY-OUTSIDE-REPORTS"
+
+#: Names that would reach the decoy, one level above reports/, if a route joined
+#: the name to that folder unchecked. Sent as raw bytes over a socket: an HTTP
+#: client collapses `.` and `..` segments before sending, and the test client's
+#: transport decodes `%252F` twice, so neither delivers these as written.
+#: `{abs}` is the decoy's absolute path less its suffix; `{deep}` climbs from
+#: reports/ to the root and back down to it.
+ESCAPES = [
+    "../decoy",
+    "{deep}",
+    "{abs}",
+    "..%2Fdecoy",
+    "..%252Fdecoy",
+    "{abs_enc}",
+    "decoy%00",
+    "..",
+]
+
+REPORT_ROUTES = [
+    "/api/eval/runs/{name}",
+    "/api/eval/compare?baseline={name}&candidate=real",
+    "/reports/{name}.html",
+]
+
+
+@pytest.fixture(scope="module")
+def live(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[int, Path, dict[str, bytes]]]:
+    """The app on a real socket, recording the target each request arrived with."""
+    root = tmp_path_factory.mktemp("live")
+    app = create_app(build_config(root))
+    TestClient(app).post("/api/eval/run", json={"suites": ["golden"], "name": "real"})
+    # A whole run report, so a route that reached it would answer 200, not fail to parse.
+    report = json.loads((root / "reports" / "real.json").read_text(encoding="utf-8"))
+    (root / "decoy.json").write_text(json.dumps({**report, "run_id": DECOY}), encoding="utf-8")
+    (root / "decoy.html").write_text(DECOY, encoding="utf-8")
+
+    seen: dict[str, bytes] = {}
+
+    async def recording(scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope["type"] == "http":
+            probe = dict(scope["headers"]).get(b"x-probe", b"").decode()
+            query = scope["query_string"]
+            seen[probe] = scope["raw_path"] + (b"?" + query if query else b"")
+        await app(scope, receive, send)
+
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    server = uvicorn.Server(uvicorn.Config(recording, log_level="warning", lifespan="off"))
+    thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+    thread.start()
+    while not server.started:
+        thread.join(0.01)
+    try:
+        yield sock.getsockname()[1], root, seen
+    finally:
+        server.should_exit = True
+        thread.join(5)
+
+
+def _raw_get(port: int, target: bytes, probe: str) -> tuple[int, str]:
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as conn:
+        conn.sendall(
+            b"GET " + target + b" HTTP/1.1\r\nHost: localhost\r\n"
+            b"X-Probe: " + probe.encode() + b"\r\nConnection: close\r\n\r\n"
+        )
+        data = b""
+        while chunk := conn.recv(65536):
+            data += chunk
+    head, _, body = data.partition(b"\r\n\r\n")
+    return int(head.split()[1]), body.decode("utf-8", "replace")
+
+
+@pytest.mark.parametrize("route", REPORT_ROUTES)
+@pytest.mark.parametrize("escape", ESCAPES)
+def test_a_report_name_cannot_read_a_file_outside_the_reports_directory(
+    live: tuple[int, Path, dict[str, bytes]], route: str, escape: str
+) -> None:
+    port, root, seen = live
+    absolute = str(root / "decoy")
+    name = escape.format(
+        abs=absolute,
+        abs_enc=absolute.replace("/", "%2F"),
+        deep="../" * len((root / "reports").parts) + absolute.lstrip("/"),
+    )
+    target = route.format(name=name).encode()
+    probe = f"{route}|{escape}"
+
+    status, body = _raw_get(port, target, probe)
+
+    assert seen[probe] == target, "the server did not receive the path that was sent"
+    assert DECOY not in body
+    assert status in (400, 404)
 
 
 class TestCorpusRoutes:
