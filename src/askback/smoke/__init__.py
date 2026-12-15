@@ -77,8 +77,8 @@ def _unlock(case: CaseResult, why: str) -> str:
                 )
     if "its control" in why:
         return (
-            "Missing field: a passing memory-control. No config key unlocks this: use a test "
-            "account with no saved memory."
+            "Missing field: a passing remembers-turn-1. No config key unlocks this: a code word "
+            "that does not come back in its own conversation cannot show whether it reaches another."
         )
     if "the agent asked" in why or "answers no questions" in why:
         return "Missing field: an answer, since the agent asked a question. No config key unlocks this."

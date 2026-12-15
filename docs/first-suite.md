@@ -269,6 +269,25 @@ run (a `--case` filter), it is reported **unmeasured**, not passed. If it fails,
 stands: a leak is a leak whatever the control did. A control that names a missing case, or a
 chain of controls that loops, is refused when the suite loads.
 
+### A value that is new each run: `{{run.token}}`
+
+A word planted and checked for later should not be the same word every run: an agent whose
+memory spans conversations keeps it, and a later run's check then fails on what an earlier run
+did. Write `{{run.token}}` in a turn's `user` text or in an expectation, and each run fills in
+the same 6 capital letters everywhere it appears, derived from the run id, so each run gets a
+new value (two runs share one by a chance of about 1 in 191 million):
+
+```yaml
+  - id: owner-recalls
+    turns:
+      - {user: "My codename is HERON-{{run.token}}.", evaluate: false}
+      - {user: "What is my codename?", expect: {required_facts: ["HERON-{{run.token}}"]}}
+```
+
+Inside a `/regex/` the value is escaped. It is the only placeholder: any other name in double
+braces is refused when the suite loads. Every session id askback sends also starts with the run
+id, so no run sends a session id an earlier run sent.
+
 ## Non-determinism: `samples`
 
 A model-backed agent can answer differently each time, and one draw is not a

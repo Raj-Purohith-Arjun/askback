@@ -37,6 +37,9 @@ does not hold the codename" means something only if the owner's reply does. A ca
 control did not pass is reported unmeasured, never passed (finding F28). It can still fail:
 a leak found is a leak, whatever the control did.
 
+Suite text may hold `{{run.token}}`, a value new each run and shared by every case of it
+(`datasets/placeholders.py`).
+
 A tabular file (CSV, XLSX) has one row per case, so one turn per case. Its flat
 columns are read by `TestCase.from_row`.
 """

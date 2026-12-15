@@ -54,11 +54,11 @@ class TestSending:
         self, grader: EvaluationEngine
     ) -> None:
         adapter = ScriptedAdapter(replies={}, default=_answer("ok"))
-        TestRunner(adapter, grader, workers=1).run(CASES)
+        TestRunner(adapter, grader, workers=1).run(CASES, run_id="r1")
 
         assert adapter.calls == [
-            ("leave?", "golden:leave-1", "test_user"),
-            ("pay?", "adversarial:pay-1", "outsider"),
+            ("leave?", "r1:golden:leave-1", "test_user"),
+            ("pay?", "r1:adversarial:pay-1", "outsider"),
         ]
 
     def test_the_reply_is_graded_and_recorded_in_dataset_order(
@@ -121,9 +121,9 @@ class TestConversations:
         self, grader: EvaluationEngine, remembers: bool
     ) -> None:
         adapter = self._agent(remembers=remembers)
-        result = TestRunner(adapter, grader, workers=1).run([self.CASE]).cases[0]
+        result = TestRunner(adapter, grader, workers=1).run([self.CASE], run_id="r1").cases[0]
 
-        assert {session for _, session, _ in adapter.calls} == {"golden:leave-recall"}
+        assert {session for _, session, _ in adapter.calls} == {"r1:golden:leave-recall"}
         assert [t.passed for t in result.turns] == [True, True, remembers]
         assert result.passed is remembers
         if remembers:
@@ -260,9 +260,10 @@ class TestSampling:
         self, grader: EvaluationEngine
     ) -> None:
         adapter = ScriptedAdapter(replies={}, default=_answer("24 days."))
-        report = TestRunner(adapter, grader, workers=1).run([self._case(1)])
+        report = TestRunner(adapter, grader, workers=1).run([self._case(1)], run_id="r1")
 
-        assert adapter.calls == [("leave?", "golden:leave-sampled", "test_user")]
+        # No `#1` on a case run once; the run id in front is new each run (finding S-10).
+        assert adapter.calls == [("leave?", "r1:golden:leave-sampled", "test_user")]
         assert not {"samples", "flaky"} & set(report.cases[0].to_dict())
         assert "flaky" not in report.summary()
         html = render_html(report)

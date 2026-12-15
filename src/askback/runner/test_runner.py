@@ -16,7 +16,9 @@ way, since it needed no history.
 
 Each case is one conversation: its turns are sent in order under one session id
 that no other case shares, so turns see each other's history and cases cannot
-contaminate each other through memory. A case that declares `samples` is run that
+contaminate each other through memory. The id starts with the run id, so no run
+sends a session id an earlier run sent (finding S-10), and `run()` fills
+each case's `{{run.token}}` once, before anything is sent. A case that declares `samples` is run that
 many times, each in a session of its own: a repeat sent into a used session would
 be answered by a system that remembers the first attempt, and would measure that
 memory rather than the agent's variance. Cases run in a
@@ -99,6 +101,7 @@ from ..core.contracts import ChatResponse, ResponseStatus
 from ..core.errors import AgentCallError, BrokenSpanError, CutStreamError
 from ..core.logging import TRACE_LOGGER, get_logger
 from ..core.paths import describe_error
+from ..datasets.placeholders import RUN_TOKEN, bind_run, run_token, unbound
 from ..datasets.schema import DEFAULT_MAX_ROUNDS, ClarificationSpec, TestCase, Turn
 from ..evaluation.base import EvalResult, Evaluator, has_no_text, mean_of, sent_text
 from ..evaluation.clarification import (
@@ -171,6 +174,9 @@ class TestRunner:
         self._spent_usd = 0.0
         #: Finished cases by (suite, id), for the cases that name them as `control`.
         self._finished: dict[tuple[str, str], CaseResult] = {}
+        #: What every session id of the current run starts with. `run()` sets it to the run id;
+        #: until then a fresh one, so that a direct `run_case` never reuses an id either.
+        self._run_id = _new_run_id()
 
     def run(self, cases: Sequence[TestCase], *, run_id: str | None = None) -> RunReport:
         """Run every case and return the graded report.
@@ -181,10 +187,11 @@ class TestRunner:
         caller already holding one open keeps it open afterwards.
         """
         with self.adapter:
-            report = RunReport(
-                run_id=run_id or f"run_{uuid.uuid4().hex[:10]}",
-                context=self._context(),
-            )
+            report = RunReport(run_id=run_id or _new_run_id(), context=self._context())
+            self._run_id = report.run_id
+            # Once, before anything is sent: every case of the run shares one token.
+            token = run_token(report.run_id)
+            cases = [bind_run(case, token) for case in cases]
             started = time.perf_counter()
             self._spent_usd = 0.0
 
@@ -353,12 +360,16 @@ class TestRunner:
         it used to get stood in for turns nobody graded.
         """
         # One id per sample: it is what makes the turns a conversation, and what
-        # keeps one sample's history out of the next. A case run once keeps the
-        # bare id, so what it sends is what it always sent.
-        session_id = f"{case.suite}:{case.id}"
+        # keeps one sample's history out of the next. The run id in front keeps one
+        # run's history out of the next run's (finding S-10).
+        session_id = f"{self._run_id}:{case.suite}:{case.id}"
         if case.samples > 1:
             session_id = f"{session_id}#{number}"
         sample = SampleResult(index=number, session_id=session_id, message=case.turns[0].user)
+        if unbound(case):
+            # Sent as written, a check on the value would be a check on a literal nobody types.
+            sample.error = f"the case still holds {RUN_TOKEN}: it was run without being bound to a run"
+            return sample
         # Replies nobody will grade, per turn, as (what it was, the reply). Inspected after
         # the loop, so that every way of leaving it, a failed send included, is covered.
         ungraded: list[tuple[Turn, TurnResult, list[tuple[str, ChatResponse]]]] = []
@@ -818,6 +829,10 @@ def _waves(cases: Sequence[TestCase]) -> list[list[int]]:
     for i in range(len(cases)):
         waves.setdefault(depth_of(i), []).append(i)
     return [waves[d] for d in sorted(waves)]
+
+
+def _new_run_id() -> str:
+    return f"run_{uuid.uuid4().hex[:10]}"
 
 
 def _where(message: str, index: int, total: int) -> str:

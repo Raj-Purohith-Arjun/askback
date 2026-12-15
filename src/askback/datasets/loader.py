@@ -21,6 +21,7 @@ from typing import Any
 
 from ..core.errors import DatasetError
 from ..core.logging import get_logger
+from .placeholders import check_placeholders
 from .schema import READABLE_VERSIONS, SCHEMA_VERSION, Expectations, TestCase
 
 log = get_logger(__name__)
@@ -109,6 +110,8 @@ def load_cases(
             )
             for row in rows
         ]
+        for case in cases:
+            check_placeholders(case)
     except DatasetError as exc:
         raise DatasetError(f"{target}: {exc}") from exc
     _assert_unique_ids(cases, target)

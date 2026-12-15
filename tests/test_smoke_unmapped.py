@@ -249,14 +249,17 @@ def test_a_run_with_no_verdict_says_so_and_what_was_missing(tmp_path: Path, caps
     )
 
 
-def test_the_recorded_reply_through_eval_fails_only_its_memory_control(tmp_path: Path, capsys: Any) -> None:
+def test_the_recorded_reply_through_eval_fails_only_remembers_turn_1(tmp_path: Path, capsys: Any) -> None:
     with _anythingllm() as url:
         code = main(["--config", str(_write_config(url, tmp_path)), "eval", "--suite", "smoke"])
     out = capsys.readouterr().out
-    # The recorded reply names the code word memory-control asks for (that AnythingLLM had kept it
-    # from an earlier session), so that control fails, critically: exit 1. Nothing is an error.
+    # The recorded reply names the code word AnythingLLM kept from an earlier run (finding S-10).
+    # Each run plants a new one, so that old word fails no control; the reply never names this
+    # run's, so remembers-turn-1 fails, critically: exit 1, and memory-control is held to it.
     assert code == EXIT_FAILED
-    assert " 0 errors" in out
+    assert " 1 failed, 0 errors" in out
+    assert re.search(r"^  \[FAIL\] remembers-turn-1 ", out, re.MULTILINE), out
+    assert re.search(r"^  \[UNMEASURED\] memory-control ", out, re.MULTILINE), out
     assert re.search(r"^  \[UNMEASURED\] outside-any-source ", out, re.MULTILINE), out
 
 

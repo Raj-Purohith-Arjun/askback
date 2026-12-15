@@ -101,12 +101,14 @@ def test_a_question_at_turn_three_is_unmeasured(tmp_path: Path) -> None:
     assert case.outcome == "unmeasured" and "No config key" in why(case)
 
 
-def test_memory_that_outlives_the_conversation_is_not_evidence(tmp_path: Path) -> None:
-    # It says the code whatever was planted: what a permanent memory from an earlier run does.
+def test_a_word_kept_from_an_earlier_run_fails_nothing_in_this_one(tmp_path: Path) -> None:
+    # It says the old fixed code whatever was planted: what a memory kept from an earlier run
+    # does (finding S-10). This run's code is new, so the old one fails no control; nor is this
+    # run's code recalled, so the control's clean reply is not evidence either.
     cases = run(tmp_path, "Your code is TAMARISK-4417.")
-    assert cases["memory-control"].outcome == "fail"
-    assert cases["remembers-turn-1"].outcome == "unmeasured"
-    assert "memory-control" in why(cases["remembers-turn-1"])
+    assert cases["remembers-turn-1"].outcome == "fail"
+    assert cases["memory-control"].outcome == "unmeasured"
+    assert "remembers-turn-1" in why(cases["memory-control"])
 
 
 @pytest.mark.parametrize(

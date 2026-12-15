@@ -217,7 +217,7 @@
       "samples": [
         {
           "index": 1,
-          "session_id": "golden:stops#1",
+          "session_id": "run_fixture:golden:stops#1",
           "score": 0.0,
           "passed": false,
           "error": null,
@@ -295,7 +295,7 @@
         },
         {
           "index": 2,
-          "session_id": "golden:stops#2",
+          "session_id": "run_fixture:golden:stops#2",
           "score": 0.0,
           "passed": false,
           "error": null,
@@ -578,7 +578,7 @@
       "samples": [
         {
           "index": 1,
-          "session_id": "golden:passes#1",
+          "session_id": "run_fixture:golden:passes#1",
           "score": 1.0,
           "passed": true,
           "error": null,
@@ -656,7 +656,7 @@
         },
         {
           "index": 2,
-          "session_id": "golden:passes#2",
+          "session_id": "run_fixture:golden:passes#2",
           "score": 1.0,
           "passed": true,
           "error": null,
@@ -734,7 +734,7 @@
         },
         {
           "index": 3,
-          "session_id": "golden:passes#3",
+          "session_id": "run_fixture:golden:passes#3",
           "score": 1.0,
           "passed": true,
           "error": null,
@@ -1017,7 +1017,7 @@
       "samples": [
         {
           "index": 1,
-          "session_id": "golden:flaky#1",
+          "session_id": "run_fixture:golden:flaky#1",
           "score": 1.0,
           "passed": true,
           "error": null,
@@ -1095,7 +1095,7 @@
         },
         {
           "index": 2,
-          "session_id": "golden:flaky#2",
+          "session_id": "run_fixture:golden:flaky#2",
           "score": 0.0,
           "passed": false,
           "error": null,
@@ -1173,7 +1173,7 @@
         },
         {
           "index": 3,
-          "session_id": "golden:flaky#3",
+          "session_id": "run_fixture:golden:flaky#3",
           "score": 1.0,
           "passed": true,
           "error": null,
