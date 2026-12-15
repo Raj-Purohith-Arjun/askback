@@ -21,7 +21,7 @@ mypy_extensions==1.2.0
 pytest==9.2.0
 pytest-cov==7.1.0
 respx==0.23.1
-ruff==0.17.6
+ruff==0.17.7
 twine==7.0.0
-types-PyYAML==6.0.12.20261122
+types-PyYAML==6.0.12.20261206
 xmlschema==4.3.2
