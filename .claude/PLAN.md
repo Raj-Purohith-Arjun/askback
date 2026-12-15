@@ -1210,8 +1210,54 @@ answer. Every generated case marked `generated: true` with its source span recor
 loader must refuse to treat a generated case as a golden one without a human's edit — a
 generated expectation nobody read is a measurement of the generator.
 
+**Scope correction, 2026-12-15.** Inputs are a `.jsonl` corpus (records with `doc_id` or `id`
+and `text`) and a docs directory or file of `.md`, `.markdown`, `.txt` or `.rst`. **Sitemaps
+are deferred**: fetching pages would put an HTTP client in the core (`docs/BACKLOG.md`). The
+marker is a mapping, `generated: {source, span}` for a fact case or `{source, absent}` for a
+no-answer case, not `generated: true`, so the source span is recorded where the plan asks for
+it. "A human's edit" is read as `reviewed_by`: the loader refuses a generated case until it is
+filled. Added to Touches: `src/askback/datasets/schema.py`, `CHANGELOG.md`, `docs/BACKLOG.md`,
+`CLAUDE.md` section 4, `examples/hr/generated/`. Resumed from the local draft `wip/2.4-generate`
+by restarting from main (the draft's generator was rewritten in three places, below).
+
 **Done when.** Generating against `examples/hr/corpus` produces a suite that finds a subset of
 the HR example's known findings, and the overlap is written down.
+
+**Record, 2026-12-15 (the command; the overlap waits for a review).**
+- **Three flaws in the draft, fixed, each with a test written first, which the commits can
+  only bound to the same commit.** "the how many days
+  deadline": a count with a singular or hyphenated unit before a noun is now asked as "the
+  deadline of how many days"; a noun phrase longer than two words is skipped and named. Invented
+  words were built from fixed syllables (`quoquoquo`, `raxkirkir`); now three distinct
+  consonant-vowel syllables and a final consonant (`fudukan`). The swap took the rarest word,
+  often a verb (`receive`, `entitled`, `incurred`); now the rarest word the corpus puts after a
+  determiner, and a word ending in `-ly` or `-ed` never counts. `per` is in the approved plan;
+  the suffix rule shipped narrower than the plan (no `-ing`, no "unless it follows a
+  determiner" exception); it was written before the first HR measurement, which no commit can
+  show. **In-sample:** on the ten HR sentences the rule was built on,
+  labelled before the change, which the commits can only bound to the same commit, 3 miss (HR-001 `annual`, HR-003 `primary`,
+  HR-005 no probe). **Out-of-sample:** labels committed here, measured in the next commit.
+- **A directory holding any file that is not `.jsonl` or a text type is refused** (exit 3, the
+  files named, nothing written), not read in part.
+- **Full size, defaults (`--per-document 3 --no-answer 10`):** 69 cases from 30 documents, 59
+  fact and 10 no-answer; no figure skipped.
+- **The committed draft**, `examples/hr/generated/draft.yaml`, is the smaller run for review:
+  `--per-document 1 --no-answer 8`, 35 cases, 27 fact (one for each document that states a
+  figure) and 8 no-answer. Unsigned, so it does not load.
+- **A second, non-HR corpus**, `examples/kestrel/faq.txt`, a fictional bike-rental FAQ (one
+  `.txt`, so one document). Defaults: 4
+  cases. With `--per-document 20`: 8 cases, 7 fact and 1 no-answer:
+  - `8:00` and `18:30`, from "Opening hours: 8:00 to 18:30, Tuesday to Sunday."
+  - `3 working days`, from the deposit refund.
+  - `30 percent` and `24 hours`, from the cancellation rule.
+  - `15 percent` and `5 days`, from the group-booking rule.
+  - No-answer: "Opening vudadiz: what time to 18:30, Tuesday to Sunday?" (`hours` swapped).
+
+  Not drafted: every price (`14 euros per hour`, `52 euros per day`, the deposit, the lost-lock
+  and lost-key fees), the minimum age and the group size. The money pattern wants a currency
+  symbol, and a count needs a unit of time (docs/BACKLOG.md).
+- **Verdict moves over the 9 runs:** 0 case, 0 check (`scripts/verdict_moves.py`, 3b112ca to the
+  commit that adds the command). HR stays 80 of 101, 1 unmeasured, 28 critical.
 
 ## 2.5 The thirty-second cast
 

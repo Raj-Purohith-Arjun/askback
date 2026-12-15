@@ -42,6 +42,7 @@ test to update, not as silence.
 | `corpus/knowledge_base.jsonl` | The simulator's 30-chunk knowledge base (invented; "Acme" is a placeholder). |
 | `intents.yaml` | The simulator's intent catalogue. |
 | `baselines/baseline.json` | A baseline of the red run above, so `--compare-baseline` has something to compare to. |
+| `generated/draft.yaml` | `askback generate examples/hr/corpus --per-document 1 --no-answer 8`: 35 drafted cases, unreviewed, so the loader refuses them. It is outside `datasets/`, so the 101 cases above do not include it. |
 | `calibration/seed.yaml` | Ten SYNTHETIC records for `askback calibrate`. They prove the command runs, and validate nothing about a judge. |
 
 `examples/hr` and not `packs/hr`: a "pack" would imply an extension mechanism (something that

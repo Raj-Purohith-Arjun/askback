@@ -150,6 +150,7 @@ src/askback/
   runner/        TestRunner (concurrency, sampling, the clarification loop), responders
   reporting/     redaction (full / ci / metrics_only), then json (canonical), html, excel
   demo/          the built-in demo agent and its example suite (package data)
+  generate/      `askback generate`: drafts cases from a corpus; the loader refuses them unreviewed
   harness.py     `evaluate` and `gate`: the programmatic seam (docs/api.md); the CLI calls it
   pytest_plugin.py  the `pytest11` plugin: a suite file as a pytest module, one test per case,
                  calling `evaluate`/`gate` (docs/pytest.md). Inert without --askback-config
@@ -161,7 +162,8 @@ src/askback_sim/    HR example simulator: agents, llm, retrieval, tools, safety,
 tools/           probe_agent.py: a STANDALONE single file (imports nothing from this repo),
                  sent to whoever can reach an agent we cannot; keep it that way
 config/          askback.example.yaml: the template to copy for your own agent
-examples/hr/     the HR example: config, datasets (101 cases), corpus, intents, baseline, calibration
+examples/hr/     the HR example: config, datasets (101 cases), corpus, intents, baseline, calibration,
+                 generated (an unreviewed `askback generate` draft, which does not load)
 examples/        toy-agent (HTTP), socketio-agent (a Flask-SocketIO example with a login hook),
                  issued-session-agent (an agent that issues its session ids),
                  python-adapter, custom-evaluator
