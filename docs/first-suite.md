@@ -353,7 +353,10 @@ askback generate path/to/corpus --output drafted.yaml
 ```
 
 `CORPUS` is a `.jsonl` file of records with `doc_id` (or `id`) and `text`, or a directory or file
-of `.md`, `.markdown`, `.txt` or `.rst` documents, each named by its path. Sitemaps are not read.
+of `.md`, `.markdown`, `.txt` or `.rst` documents, each named by its path. Lines wrapped inside a
+paragraph of a document are joined; a blank line, a list item, a `#` heading and a heading
+underlined (or overlined) with three or more `=`, `-`, `~` or `^` still break. A
+directory holding a file of any other type is refused. Sitemaps are not read.
 It drafts two kinds of case, mechanically and from the text alone, with no model:
 
 - **A fact case**: a sentence that states a figure (a count with a unit of time, a percentage, an

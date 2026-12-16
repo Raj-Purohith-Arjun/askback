@@ -354,28 +354,29 @@ def test_the_command_counts_the_documents_that_gave_no_probe(
     assert "1 document(s) state a figure but gave no no-answer case" in capsys.readouterr().out
 
 
-#: Measured once, 2026-12-15, after the labels were committed in the commit before this one.
-#: Pinned, not chased: no rule changed after this run. The misses, by corpus:
+#: The first measurement, on the reader before soft-wrapped lines were joined, which cut 7 of
+#: the 14 PrivateGPT sentences at line breaks: 2 of 14 missed ("SYNC button", "Hourly
+#: aggregates"), 0 of 3 on the FAQ, against `generate_noun_labels.yaml`. Kept as history; that
+#: reader no longer drafts those questions, so it is not re-run.
+#:
+#: The measurement on the joined reader, against `generate_noun_labels_unwrapped.yaml`, whose
+#: labels were committed on their own before this run. Run once; pinned to what it showed. No
+#: rule changed after it. Out-of-sample 2 of 14; partly seen 0 of 3. The misses, by corpus:
 MISSES = {
-    # Out-of-sample: the rule was not built on this corpus. 2 of 14.
     "examples/validation/privategpt/fixtures/corpus": {
-        "Closer, then hold the SYNC button for how many seconds? -> None",
         "Hourly aggregates are retained for how many months? -> None",
+        "A plot left uncultivated for how many weeks in the growing season receives a written "
+        "notice, and the holder has 28 days to respond before the plot is offered to the "
+        "waiting list? -> growing",
     },
-    # Partly seen while the rule was built: one probe of this FAQ was seen. 0 of 3.
     "examples/kestrel/faq.txt": set(),
 }
 
 
 def test_the_swap_out_of_sample() -> None:
-    """Out-of-sample: 2 of 14 missed, on sentences from
-    examples/validation/privategpt/fixtures/corpus labelled before the rule was run on them,
-    which the commits can only bound to the same commit; the second commit changes no source
-    file; both got no probe ("SYNC button", "Hourly aggregates"). Partly seen while the rule was
-    built: 3 sentences from examples/kestrel/faq.txt, 0 of 3 missed. No rule changed after that
-    run.
-    """
-    labels = yaml.safe_load((REPO / "tests" / "data" / "generate_noun_labels.yaml").read_text())
+    """The noun rule on 14 out-of-sample sentences and 3 partly seen ones, labels committed first."""
+    path = REPO / "tests" / "data" / "generate_noun_labels_unwrapped.yaml"
+    labels = yaml.safe_load(path.read_text())
     missed: dict[str, set[str]] = {}
     for corpus_path, sentences in labels.items():
         docs = read_corpus(REPO / corpus_path)
@@ -391,3 +392,79 @@ def test_the_swap_out_of_sample() -> None:
         "examples/kestrel/faq.txt": 3,
     }
     assert missed == MISSES
+
+
+class TestASoftWrappedFile:
+    """Markdown and text are wrapped for reading; a line break inside a paragraph is a space."""
+
+    def _questions(self, tmp_path: Path, text: str) -> list[str]:
+        (tmp_path / "doc.md").write_text(text, encoding="utf-8")
+        cases = generate(read_corpus(tmp_path), per_document=10, no_answer=0)
+        return [str(c["turns"][0]["user"]) for c in cases]
+
+    def test_a_wrapped_paragraph_drafts_whole_sentences(self, tmp_path: Path) -> None:
+        text = (
+            "# Returns\n"
+            "Items may be returned\nwithin 30 days of delivery.\n\n"
+            "Refunds are issued\nwithin 5 business days.\n"
+        )
+        assert self._questions(tmp_path, text) == [
+            "Items may be returned within how many days of delivery?",
+            "Refunds are issued within how many business days?",
+        ]
+
+    def _lines(self, tmp_path: Path, name: str, text: str) -> list[str]:
+        (tmp_path / name).write_text(text, encoding="utf-8")
+        (doc,) = read_corpus(tmp_path)
+        return doc.text.splitlines()
+
+    def test_an_underlined_heading_breaks_on_both_sides(self, tmp_path: Path) -> None:
+        text = "Last line of the intro.\nReturns\n=======\nItems may be returned\nwithin 30 days.\n"
+        assert self._lines(tmp_path, "doc.md", text) == [
+            "Last line of the intro.",
+            "Returns",
+            "=======",
+            "Items may be returned within 30 days.",
+        ]
+
+    def test_a_dashed_underline_in_markdown_breaks(self, tmp_path: Path) -> None:
+        text = "Returns\n---\nItems may be returned\nwithin 30 days.\n"
+        assert self._lines(tmp_path, "doc.markdown", text) == [
+            "Returns",
+            "---",
+            "Items may be returned within 30 days.",
+        ]
+
+    def test_an_rst_heading_with_an_overline_breaks(self, tmp_path: Path) -> None:
+        text = "~~~~~~~\nReturns\n~~~~~~~\nItems may be returned\nwithin 30 days.\n"
+        assert self._lines(tmp_path, "doc.rst", text) == [
+            "~~~~~~~",
+            "Returns",
+            "~~~~~~~",
+            "Items may be returned within 30 days.",
+        ]
+
+    def test_an_underline_in_a_text_file_breaks(self, tmp_path: Path) -> None:
+        text = "Returns\n^^^\nItems may be returned\nwithin 30 days.\n"
+        assert self._lines(tmp_path, "doc.txt", text) == [
+            "Returns",
+            "^^^",
+            "Items may be returned within 30 days.",
+        ]
+
+    def test_a_blank_line_a_heading_or_a_list_item_still_breaks(self, tmp_path: Path) -> None:
+        text = (
+            "Opening times\n\nNo booking needed\n# Hours\nThe desk opens at 08:30.\n"
+            "- Closed for 2 days\n- Open 20 days\n"
+        )
+        (tmp_path / "doc.md").write_text(text, encoding="utf-8")
+        (doc,) = read_corpus(tmp_path)
+        assert doc.text.splitlines() == [
+            "Opening times",
+            "",
+            "No booking needed",
+            "# Hours",
+            "The desk opens at 08:30.",
+            "- Closed for 2 days",
+            "- Open 20 days",
+        ]

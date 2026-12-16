@@ -261,7 +261,39 @@ def _read_text(file: Path, root: Path) -> Document:
     if not text.strip():
         raise DatasetError(f"{file}: is empty")
     heading = next((ln.lstrip("#").strip() for ln in text.splitlines() if ln.startswith("#")), "")
-    return Document(doc_id, heading or file.stem, text)
+    return Document(doc_id, heading or file.stem, _unwrap(text))
+
+
+#: A line that starts a block of its own: a `#` heading or a list item.
+_BLOCK_START = re.compile(r"#{1,6}\s|[-*+]\s|\d+[.)]\s")
+#: A line of three or more `=`, `-`, `~` or `^` only: the underline (or the overline) of a
+#: Markdown setext or reStructuredText heading.
+_RULE = re.compile(r"([=\-~^])\1{2,}")
+
+
+def _unwrap(text: str) -> str:
+    """Join the soft-wrapped lines of each paragraph, so a sentence is not cut at a line break.
+
+    A blank line, a `#` heading, a list item, an underlined (or overlined) heading and the
+    underline itself still break: nothing is joined onto any of them, and a heading is not
+    joined onto the line before it. A list item's own wrapped lines are joined onto it. Only
+    files are unwrapped: a `.jsonl` record's text is a string, not a file wrapped for reading.
+    """
+    raw = [line.strip() for line in text.splitlines()]
+    lines: list[str] = []
+    closed = True  # whether the last line kept may not be joined onto
+    for number, stripped in enumerate(raw):
+        rule = _RULE.fullmatch(stripped) is not None
+        underlined = (
+            not rule and number + 1 < len(raw) and _RULE.fullmatch(raw[number + 1]) is not None
+        )
+        starts_block = rule or underlined or not stripped or _BLOCK_START.match(stripped)
+        if not starts_block and not closed:
+            lines[-1] = f"{lines[-1]} {stripped}"
+            continue
+        lines.append(stripped)
+        closed = rule or underlined or not stripped or stripped.startswith("#")
+    return "\n".join(lines)
 
 
 @dataclass(frozen=True, slots=True)
