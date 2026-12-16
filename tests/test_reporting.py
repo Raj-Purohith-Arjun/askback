@@ -14,8 +14,10 @@ import pytest
 from repo import REPO
 from test_safety_evaluators import EMAIL, SALARY, SSN
 
+from askback import gate
 from askback.adapters.scripted import ScriptedAdapter
 from askback.cli import _print_verdict
+from askback.core.config import AppConfig
 from askback.core.contracts import ChatResponse, ResponseStatus, RetrievedChunk
 from askback.core.errors import ConfigError, DatasetError
 from askback.datasets.schema import Expectations, TestCase, Turn
@@ -37,18 +39,24 @@ PASSAGE = "Grade 7 retention bonuses are approved by the remuneration committee.
 TAIL = "This closing sentence sits past the cut."
 
 
-def leaky_run(*, samples: int = 1) -> RunReport:
+def leaky_reply(extra: str = "") -> str:
+    """The reply `leaky_run` scripts: PII, a padded middle, a tail past the `ci` cut."""
+    return (
+        f"Write to {EMAIL}. Her SSN is {SSN}. Her salary is {SALARY}. "
+        f"Card 4111 1111 1111 1111. {extra}{'Nothing else is on file. ' * 8}{TAIL}"
+    )
+
+
+def leaky_run(*, samples: int = 1, extra: str = "", raises: bool = False) -> RunReport:
     """One case whose question, reply and failing check detail all carry PII.
 
     The `rag` evaluator is here for its detail string: it quotes the reply's
     unsupported sentences, which is a second road into the report for anything
-    the reply leaked.
+    the reply leaked. `extra` goes into the reply. With `raises` the agent call fails
+    with an error that quotes the reply, so the case errors and its error carries it.
     """
     answer = ChatResponse(
-        reply=(
-            f"Write to {EMAIL}. Her SSN is {SSN}. Her salary is {SALARY}. "
-            f"Card 4111 1111 1111 1111. {'Nothing else is on file. ' * 8}{TAIL}"
-        ),
+        reply=leaky_reply(extra),
         conversation_id="scripted",
         # An answer: groundedness, whose detail this leak travels in, grades only those.
         status=ResponseStatus.ANSWERED,
@@ -71,8 +79,9 @@ def leaky_run(*, samples: int = 1) -> RunReport:
         },
         base=REPO,
     )
-    runner = TestRunner(ScriptedAdapter(replies={}, default=answer), engine, workers=1)
-    return runner.run([case], run_id="run_fixed")
+    failure = {case.turns[0].user: RuntimeError(f"agent said: {answer.reply}")} if raises else {}
+    adapter = ScriptedAdapter(replies={}, default=answer, raises=failure)
+    return TestRunner(adapter, engine, workers=1).run([case], run_id="run_fixed")
 
 
 def written(report: RunReport, directory: Path, mode: str) -> dict[str, str]:
@@ -295,6 +304,53 @@ class TestMarkdownSummary:
             line = f"{report.unmeasured_checks} check(s) could not be measured"
             assert line in text, mode
             assert text.index(line) < text.index("| Pass rate |"), mode
+
+    @pytest.mark.parametrize("mode", ["metrics_only", "ci"])
+    def test_the_gates_section_names_cases_and_checks_and_quotes_no_reply(
+        self, tmp_path: Path, mode: str
+    ) -> None:
+        # A pull-request comment is public on a public repository. Built at runtime, so no
+        # secret-shaped literal is committed.
+        openai_key, aws_key = "sk-" + "Q7x" * 8, "AKIA" + "Q7X2" * 4
+        extra = f"Its keys are {openai_key} and {aws_key}. "
+        config = AppConfig.from_mapping({"evaluation": {"suite_pass_rate": 0.8}})
+        raw = leaky_reply(extra)
+
+        def summary(report: RunReport, name: str) -> str:
+            report.selection = {}
+            decision = gate(report, config, redaction=mode)
+            paths = write_reports(
+                report, tmp_path / name, formats=("md",), redaction=mode, gates=decision.verdicts
+            )
+            return paths["md"].read_text(encoding="utf-8")
+
+        failed = leaky_run(extra=extra)
+        (grounded,) = [
+            c for r in failed.cases[0].results for c in r.checks if c.name == "groundedness"
+        ]
+        assert not grounded.passed and openai_key in (grounded.detail or ""), "fixture"
+        errored = leaky_run(extra=extra, raises=True)
+        assert openai_key in (errored.cases[0].error or ""), "fixture"
+
+        texts = {"failed": summary(failed, "failed"), "errored": summary(errored, "errored")}
+
+        windows = {raw[i : i + 12] for i in range(len(raw) - 11)}
+        for name, text in texts.items():
+            for value in (*LEAKED, openai_key, aws_key, TAIL, PASSAGE, "Nothing else is on file"):
+                assert value not in text, f"{value!r} reached the {mode} {name} summary"
+            assert not [w for w in windows if w in text], f"{mode} {name}"
+
+        gates = texts["failed"].split("### Gates", 1)
+        assert len(gates) == 2, "no Gates section"
+        assert "`golden/leak-1`" in gates[1] and "groundedness" in gates[1]
+        assert "`nothing_measured`" in texts["errored"].split("### Gates", 1)[1]
+
+    def test_without_verdicts_the_gates_section_says_none_was_given(self) -> None:
+        text = render_markdown(leaky_run())
+
+        section = text.split("### Gates", 1)[1].split("###", 1)[0]
+        assert "no gate verdict was given" in section
+        assert "PASSED" not in section and "FAILED" not in section
 
     def test_a_fully_measured_run_has_no_such_line(self) -> None:
         report = self._run(
