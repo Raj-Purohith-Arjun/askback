@@ -7,6 +7,16 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-16
+
+### Breaking
+
+- **A CSV or XLSX suite with a filled `generated` column is refused when it loads** (`6882bff`).
+  In 0.6.0 a flat row ignored a column it did not know, so such a file loaded and the column was
+  dropped; now it stops with a message saying a generated case goes in a YAML or JSON suite that
+  declares `schema_version: 3`. No YAML or JSON suite that loaded under 0.6.0 is refused: there,
+  `generated` and `reviewed_by` were unknown keys and already refused.
+
 ### Added
 
 - **`askback generate CORPUS`** drafts a suite from a `.jsonl` corpus or a directory or file of
@@ -15,18 +25,20 @@ config key, an endpoint or a report field, and when it does the entry says so.
   of such a sentence for an invented word the corpus does not contain. Every case records its
   source under `generated`, and **the loader refuses a generated case until `reviewed_by` is
   filled** (schema version 3). It moves no verdict: no existing suite has either key. Sitemaps
-  are not read (docs/BACKLOG.md).
+  are not read (docs/BACKLOG.md). (`6882bff`; soft-wrapped lines in Markdown and text are joined
+  before sentences are split, `c7cbbd5`.)
 - **The Markdown summary lists the gate verdicts**, under "Gates": each verdict's status and gate
   (and suite, for a floor), and its offenders by case and check name, the baseline gate's grouped as newly
   failing, newly in error and newly unmeasured, at most 40 per list. A verdict's reason and an
   offender's detail are not rendered in any redaction mode: the detail can quote a reply, and the reason is free text.
   Without verdicts (`write_reports` called with no `gates`) the section says no verdict was given.
-  It moves no verdict: the summary renders the gates and decides none.
+  It moves no verdict: the summary renders the gates and decides none (`644d13a`).
 
 ### Changed
 
 - The README's GitHub Actions example uses `askback-action@v2`, not `@v1`, and shows the job's
-  `permissions`, with `pull-requests: write` marked as needed only for `pr-comment`.
+  `permissions`, with `pull-requests: write` marked as needed only for `pr-comment` (`644d13a`).
+  **Cannot move a verdict or an exit code.**
 
 ## [0.6.0] - 2026-12-15
 

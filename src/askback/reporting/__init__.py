@@ -38,7 +38,8 @@ def write_reports(
 
     `gates` is `askback.gate(...).verdicts`; `junit` and `sarif` read it, and without it
     those files say they have no verdict. `html` and `md` read it for what to say beside a
-    pass rate that rests on guessed config values, and `xlsx` for how it labels them. `locations` is `locate_cases(dataset)`, which
+    pass rate that rests on guessed config values, and `xlsx` for how it labels them. `md`
+    also reads it for its Gates section, which without it says no verdict was given. `locations` is `locate_cases(dataset)`, which
     `sarif` needs to point at a case's suite file.
 
     A format that is unavailable (openpyxl missing, say) is logged and skipped
