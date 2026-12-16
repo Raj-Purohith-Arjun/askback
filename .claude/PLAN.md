@@ -107,7 +107,7 @@ Phase 3 — where the users already are
 - [x] `3.3` JUnit XML output — `e21d2ab` and the gates commit after it. Done-when amended 2026-11-29, see the step
 - [x] `3.4` SARIF output — `bc409be`. Annotation seen on throwaway pull request #6, closed unmerged, 2026-11-29
 - [x] `3.5` The GitHub Action (separate repository) — `Raj-Purohith-Arjun/askback-action`, `86c4935` (`v1.0.0`, `v1`), and the README block here. Gate observed on a scratch repository 2026-11-29, see the step
-- [ ] `3.6` The pull-request comment
+- [ ] `3.6` The pull-request comment — planned 2026-12-15, not started (see 3.6)
 - [ ] `3.7` Evaluator plugin discovery (entry points)
 
 Phase 4 — depth (needs Phase 1 first; see `docs/BACKLOG.md`)
@@ -1438,6 +1438,149 @@ which makes this the single easiest place in the project to leak a transcript (i
 
 **Done when.** A pull request shows one comment that updates on push, and a run with
 `metrics_only` posts no text from any reply.
+
+**Plan, 2026-12-15 (not started; no code yet).** Read for it: `src/askback/reporting/`
+(`markdown_report.py`, `redaction.py`, `__init__.py`), `src/askback/evaluation/gates.py`
+(`GateVerdict`, `Offender`), `src/askback/harness.py` (`Decision.verdicts`), `tests/test_reporting.py`,
+and in `askback-action` at `86be611` (`v2.2.0`): `action.yml`, `run.py`, `README.md`,
+`tests/test_run.py`, `.github/workflows/test.yml`.
+
+*Where it starts.* The action already comments (`pr-comment: "true"`), but posts a new comment on
+every run, through `gh api`, and a failed post exits 3, which fails a job whose gates passed. The
+body is the action's counts table plus askback's `askback.md`, and never the console output (that
+can quote a reply; it goes to the log, and from its first gate line to the job summary). `askback.md` lists no gate verdict today,
+so the comment cannot name the cases newly failing against the baseline, the part of the Why
+that matters most on a pull request.
+
+*A leak path this step must not open.* `Decision.verdicts` are built from the redacted report,
+but `Offender.detail` carries `check.detail` or `case.error`, and `GateVerdict.reason` is free
+text. In `ci` a check's detail is a scrubbed excerpt of up to `REPLY_LIMIT` (200) characters,
+and a case's `error` is scrubbed but not cut (`error` is not in `_CUT_KEYS`). So the summary renders a verdict's status, gate, suite and its offenders' `suite/case_id`
+and check name, and **neither `reason` nor `detail`, in any mode**. That keeps the module's
+existing rule (it quotes no reply and no check detail in any mode) and makes the comment's safety
+independent of the redaction pass, which a test then checks separately.
+
+*askback (this repository), in order:*
+1. `test(reporting)`: the leak test, written first. A run whose reply holds a secret from
+   `SECRET_PATTERNS` (an `sk-` key and an `AKIA` key, built at runtime so no secret-shaped literal is
+   committed) and the PII of `leaky_run`, with a failing `groundedness` check whose detail
+   quotes it; and a second run whose one case errors with a message that quotes it, so the
+   `nothing measured` gate's offender detail is that text (that gate fires only when no check in
+   the run reached a verdict, hence a run of its own). Gated with `gate()` at
+   `metrics_only`, written with `write_reports(formats=("md",), gates=…)`. Asserts: none of
+   `LEAKED`, the two secrets, `TAIL`, `PASSAGE` or "Nothing else is on file" is in the file, and
+   no 12-character window of the raw reply is (a window, so a fragment nobody listed is caught
+   too). The same assertions at `ci`. It fails first on a second assertion, that the gates section
+   names `golden/leak-1` and `groundedness`, because no such section exists yet. With
+   `gates=None` the section says no verdict was given, never `PASSED` (absent input, invariant 8).
+2. `feat(reporting)`: the section in `markdown_report.py`, "Gates", one line per verdict, the
+   baseline gate's offenders grouped as newly failing, newly in error, newly unmeasured. Under
+   the same `_MAX_LISTED` cap. CHANGELOG under Unreleased. The askback README's "In CI" block
+   gains the permission lines below.
+3. `chore(release): prepare 0.7.0`, as `f226199` did for 0.6.0. The tag and the PyPI release are
+   the owner's, as they were for 0.6.0 (`f226199` made no tag and published nothing; `release.yml`
+   publishes when the owner publishes a GitHub release). This step ends at the prepare commit,
+   and the action's steps wait for the owner's release. **The action cannot pin 0.7.0 before PyPI serves it**: its CI installs from PyPI and
+   `test_ci_tests_the_askback_release_the_action_installs` holds the checkout ref's `# askback vX`
+   comment to the pinned version.
+
+Touches, corrected visibly (rule 8): add `tests/test_reporting.py`, `CHANGELOG.md`, `README.md`,
+`src/askback/__init__.py` (the version) and this file.
+
+*askback-action, after 0.7.0 is on PyPI:*
+4. `refactor`: post through `urllib` against `GITHUB_API_URL`, not `gh`. Stdlib only, as `run.py`
+   already is, and testable against a local fake of the comments API (a stdlib HTTP server in
+   `tests/`, serving list with a `Link` header for pagination, create, update, delete, `GET /user`
+   (or a 401 from it), and 403 for a read-only token) rather than by patching.
+5. `feat`: the sticky comment.
+   - The body's first line is a hidden marker, `<!-- askback-action:comment key=<key> run=<n> -->`.
+     `key` is a new input, `comment-key`, default the hash of `GITHUB_WORKFLOW`, `GITHUB_JOB`,
+     `working-directory` and `config`, so two askback steps in one workflow keep one comment each
+     and do not overwrite each other; a matrix sets it. `run` is `GITHUB_RUN_NUMBER`.
+   - Found by listing every page of the pull request's issue comments and keeping those whose
+     body starts with the marker for this key **and** whose author is the token's identity
+     (`github-actions[bot]` for `github.token`; for another token, the login `GET /user`
+     returns). Someone else's comment carrying the marker is never edited.
+   - If the token's identity cannot be determined (`GET /user` fails, as it does for a GitHub App
+     installation token), the step does not post: it prints `::warning title=askback: comment not
+     posted::` saying the token's identity could not be checked, writes the same line to the job
+     summary, and exits 0. Posting anyway would mean editing a marked comment whose author was not
+     checked.
+   - Fake-API test: `GET /user` answers 401, and the list holds a marked comment by another login.
+     Asserts no create, update or delete request reached the fake, the warning is in the output,
+     the summary line is written, and the exit code is 0.
+   - None found: create. One found: update it, unless its `run` is higher than this run's, in
+     which case the older run says in the log that a newer result is already posted and leaves it.
+   - Never a second one: after a create, list again; if two concurrent runs both created, the
+     oldest marked comment is kept and updated, the others deleted. The README recommends a
+     `concurrency` group per pull request, which makes the race rare; the cleanup handles it when it
+     happens. Comments posted by v2.2.0 and earlier carry no marker and are left alone.
+6. `fix`: a comment that cannot be posted never changes the job's result, and never passes
+   silently.
+   - Once the token's identity is known (step 5), the post is always attempted. The step does not guess in advance that it will fail: a
+     private repository can send write tokens to fork workflows, so a fork is not proof of a
+     read-only token. A failed post prints `::warning title=askback: comment not posted::`,
+     appends the same sentence to `GITHUB_STEP_SUMMARY` under the counts, ending "The verdict
+     above is unchanged.", and exits 0.
+   - On a 403 the sentence names a cause only when one is known:
+     - head repository differs (`pull_request.head.repo.full_name != GITHUB_REPOSITORY`): "Not
+       posted: this pull request is from a fork, and a fork's token is read-only here."
+     - `GITHUB_ACTOR` is `dependabot[bot]`: "Not posted: a run started by Dependabot gets a
+       read-only token unless the workflow's `permissions` grant more."
+     - neither: "Not posted: the token cannot write comments (403). A missing
+       `pull-requests: write` is one cause; it is not the only one."
+   - Any other failure (404, 5xx, a network error) is the same warning and summary line, with the
+     status code or error and no guessed cause, and exit 0.
+   - Fake-API tests, one per path, the fake answering 403 to create: fork event, Dependabot actor,
+     neither. Each asserts the create request reached the fake (it was attempted), the summary
+     holds that case's sentence and not the other two, and the exit code is 0.
+   - The job's result stays the `run` step's exit code, which is askback's. Today a failed post
+     turns a passing job red; after this a failed post never moves the verdict either way.
+   - Not `pull_request_target`: the README says why (it would run the fork's code and config with a
+     write token), and that commenting on fork pull requests is not supported.
+7. `feat: install askback 0.7.0 (v2.3.0)`: `askback-package` default `askback[http]==0.7.0`, CI's
+   askback checkout ref to the 0.7.0 tag's sha, a new action output `comment-path`, and a CI job
+   with a stdlib "leaky" agent in `tests/fixtures/` whose reply carries the runtime-built secrets
+   and an e-mail and a phone number. On `push` (no pull request, so nothing is posted) it runs
+   the action at `metrics_only` with `pr-comment: "true"`, then greps `comment-path` for each
+   value and a fragment of the reply's fixed text, and fails the job on any match.
+   README: the `pr-comment` row and a permissions block:
+
+   ```yaml
+   permissions:
+     contents: read
+     pull-requests: write   # pr-comment: one comment, updated on each run
+   ```
+
+   with the lines "One comment per pull request and `comment-key`, found by a hidden marker and
+   updated on each run." and "If the comment cannot be posted (on a pull request from a fork,
+   the token is usually read-only), the job log and summary say so, and the job's result is
+   askback's either way."
+   Then tag `v2.3.0` and move `v2`. Minor, not major: no input is renamed or removed; `pr-comment` now updates one comment
+   instead of adding one, and a failed post no longer fails the job, which is the fix. Check the remote `v2` tag
+   before moving it: the local one points at `324f00a`, not `v2.2.0`'s `86be611`.
+
+The askback README's block shows `askback-action@v1` while the action is on `v2`. Step 2 changes
+those lines anyway, and moves them to `@v2`.
+
+*How Done-when is shown.* A throwaway pull request in `askback-action`, from a branch of the
+repository (not a fork), whose workflow job has `pull-requests: write` and runs the leaky agent
+at `metrics_only` with `pr-comment: "true"`.
+- Push 1, then push 2 (an empty commit). Then
+  `gh api repos/<owner>/askback-action/issues/<n>/comments --paginate` shows **one** comment whose
+  body starts with the marker, with `updated_at` later than `created_at` and `run=` the second
+  run's number. Both run ids are recorded here.
+- The same comment's body, fetched with `gh api`, contains none of the leaky agent's values or
+  reply fragments (`grep -F` on each, recorded with its exit status). The values are fake by
+  construction; if the check fails, the comment is deleted, and the failure is recorded here.
+- Not shown unless a fork pull request is made: the fork path on GitHub. It is tested against the
+  local fake API only, and that is written here if it stays so.
+- The pull request is closed unmerged, as #6 was for 3.4.
+
+*Predicted verdict moves over the 9 runs:* 0 case, 0 check. The change renders verdicts and posts
+them, and decides none; HR stays 80 of 101, 1 unmeasured, 28 critical. Measured with
+`scripts/verdict_moves.py` at step 2; a number other than 0 means step 2 touched more than the
+summary, and is a stop.
 
 ## 3.7 Evaluator plugin discovery
 
