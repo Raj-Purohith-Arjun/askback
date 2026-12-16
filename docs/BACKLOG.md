@@ -39,6 +39,10 @@ against, and building them on the simulator's replies would fit them to the simu
   age or a count with no unit (`at least 16`, `8 or more bikes`) drafts no case: the money pattern
   wants a symbol, and a count needs a unit of time. Found on `examples/kestrel/faq.txt`.
 
+- **Tenant metadata.** A `.jsonl` record's `metadata.tenant` is not read, so a fact case can
+  expect a document its asker may not see. Found on the HR corpus: `acme-001-fact-1` expects an
+  `acme` document from the `default` user (`examples/hr/README.md`, "A generated suite").
+
 ## Transports
 
 - **Plain WebSocket.** Deferred from plan step 2.0 on 2026-12-02. No agent in

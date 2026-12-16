@@ -468,3 +468,9 @@ class TestASoftWrappedFile:
             "- Closed for 2 days",
             "- Open 20 days",
         ]
+
+
+def test_the_reviewed_hr_suite_loads_and_carries_its_signature() -> None:
+    cases = load_cases(REPO / "examples" / "hr" / "generated" / "reviewed.yaml")
+    assert len(cases) == 33
+    assert {c.metadata["reviewed_by"] for c in cases} == {"raj"}
