@@ -16,6 +16,17 @@ config key, an endpoint or a report field, and when it does the entry says so.
   source under `generated`, and **the loader refuses a generated case until `reviewed_by` is
   filled** (schema version 3). It moves no verdict: no existing suite has either key. Sitemaps
   are not read (docs/BACKLOG.md).
+- **The Markdown summary lists the gate verdicts**, under "Gates": each verdict's status and gate
+  (and suite, for a floor), and its offenders by case and check name, the baseline gate's grouped as newly
+  failing, newly in error and newly unmeasured, at most 40 per list. A verdict's reason and an
+  offender's detail are not rendered in any redaction mode: the detail can quote a reply, and the reason is free text.
+  Without verdicts (`write_reports` called with no `gates`) the section says no verdict was given.
+  It moves no verdict: the summary renders the gates and decides none.
+
+### Changed
+
+- The README's GitHub Actions example uses `askback-action@v2`, not `@v1`, and shows the job's
+  `permissions`, with `pull-requests: write` marked as needed only for `pr-comment`.
 
 ## [0.6.0] - 2026-12-15
 

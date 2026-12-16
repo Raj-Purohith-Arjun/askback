@@ -151,13 +151,17 @@ sign-in hook, or your own in Python).
 **GitHub Actions.**
 
 ```yaml
-- uses: Raj-Purohith-Arjun/askback-action@v1
-  with:
-    config: askback.yaml
+permissions:
+  contents: read
+  pull-requests: write   # only for pr-comment: "true"
+steps:
+  - uses: Raj-Purohith-Arjun/askback-action@v2
+    with:
+      config: askback.yaml
 ```
 
-That is the askback step, not a whole workflow: before it, check out your repository and start
-your agent, or point the config at a deployed one. A failed gate fails the step.
+That is part of a job, not a whole workflow: before the askback step, check out your repository
+and start your agent, or point the config at a deployed one. A failed gate fails the step.
 [The Action's README](https://github.com/Raj-Purohith-Arjun/askback-action#readme) has the rest.
 
 **pytest.** Each case becomes a test, run all its `samples` times and judged on

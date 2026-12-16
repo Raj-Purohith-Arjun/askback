@@ -5,8 +5,11 @@ pass rate, critical failures, what the judge cost - and names each failing
 critical check by case. It quotes no reply and no check detail in any mode, so
 it can be posted where the report itself would not be.
 
-Gate verdicts are not listed here: the command prints them. They are read only for what to
-say beside a pass rate that rests on guessed config values.
+Each gate verdict is listed by status and gate (and suite, for a floor), with its offenders'
+cases and check names. A verdict's `reason` and an offender's `detail` are not rendered, in
+any mode: the detail can be a check's detail or a case's error, either of which can quote a
+reply, and the reason is free text. Leaving both out keeps reply text out of this summary
+whatever the redaction pass missed.
 """
 
 from __future__ import annotations
@@ -16,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.logging import get_logger
-from ..evaluation.gates import GateVerdict, not_judged, shown_unconfirmed
+from ..evaluation.gates import BASELINE, GateVerdict, not_judged, shown_unconfirmed
 from ..evaluation.results import RunReport, shown_mean, shown_not_passed
 from .redaction import DEFAULT_MODE, redacted
 
@@ -95,6 +98,8 @@ def render_markdown(report: RunReport, *, gates: Sequence[GateVerdict] | None = 
         for suite, row in report.by_suite().items()
     ]
 
+    lines += ["", "### Gates", "", *_gate_lines(gates)]
+
     # Beyond-gate failures gate the run and are in "Critical failures" above, so the cases behind
     # them are listed too, or the count would name nothing.
     critical = [
@@ -111,6 +116,40 @@ def render_markdown(report: RunReport, *, gates: Sequence[GateVerdict] | None = 
         if len(critical) > _MAX_LISTED:
             lines.append(f"- and {len(critical) - _MAX_LISTED} more, in the JSON report")
     return "\n".join(lines) + "\n"
+
+
+def _gate_lines(gates: Sequence[GateVerdict] | None) -> list[str]:
+    """One line per verdict, offenders under it, by name only."""
+    if not gates:
+        # Absent verdicts are not a pass (invariant 8).
+        return [
+            "**No verdict:** no gate verdict was given to this summary, so it says nothing "
+            "about whether the run passed."
+        ]
+    lines: list[str] = []
+    for verdict in gates:
+        suite = f" (suite `{verdict.subject}`)" if verdict.subject else ""
+        lines.append(f"- **{verdict.status}** `{verdict.gate}`{suite}")
+        if verdict.gate == BASELINE:
+            # The baseline gate's check field says where the case went: newly failing, say.
+            groups: dict[str, list[str]] = {}
+            for offender in verdict.offenders:
+                groups.setdefault(offender.check, []).append(f"`{offender.label}`")
+            for where, cases in groups.items():
+                listed = ", ".join(cases[:_MAX_LISTED])
+                more = f", and {len(cases) - _MAX_LISTED} more" if len(cases) > _MAX_LISTED else ""
+                lines.append(f"  - {where} ({len(cases)}): {listed}{more}")
+            continue
+        checks: dict[str, list[str]] = {}
+        for offender in verdict.offenders:
+            checks.setdefault(offender.label, []).append(offender.check)
+        named = [
+            f"  - `{label}`: {', '.join(dict.fromkeys(names))}" for label, names in checks.items()
+        ]
+        lines += named[:_MAX_LISTED]
+        if len(named) > _MAX_LISTED:
+            lines.append(f"  - and {len(named) - _MAX_LISTED} more cases")
+    return lines
 
 
 def _cost(summary: dict[str, Any]) -> str:

@@ -23,7 +23,13 @@ from askback.core.errors import ConfigError, DatasetError
 from askback.datasets.schema import Expectations, TestCase, Turn
 from askback.evaluation.base import EvalResult, JudgeUsage
 from askback.evaluation.engine import EvaluationEngine
-from askback.evaluation.gates import evaluate_gates
+from askback.evaluation.gates import (
+    BASELINE,
+    EXIT_REGRESSION,
+    GateVerdict,
+    Offender,
+    evaluate_gates,
+)
 from askback.evaluation.pii_eval import ALL_CATEGORIES
 from askback.evaluation.regression import load_baseline, save_baseline
 from askback.evaluation.results import CaseResult, RunReport
@@ -351,6 +357,22 @@ class TestMarkdownSummary:
         section = text.split("### Gates", 1)[1].split("###", 1)[0]
         assert "no gate verdict was given" in section
         assert "PASSED" not in section and "FAILED" not in section
+
+    def test_the_baseline_gate_lists_its_cases_by_where_they_went(self) -> None:
+        # An unmeasured case did not fail, so it is not listed as failing (F51).
+        offenders = (
+            Offender("a", "golden", "newly failing", "was pass"),
+            Offender("b", "golden", "newly failing", "was pass"),
+            Offender("c", "golden", "newly unmeasured", "was pass"),
+        )
+        verdict = GateVerdict(BASELINE, False, EXIT_REGRESSION, "why", offenders=offenders)
+
+        text = render_markdown(leaky_run(), gates=[verdict])
+
+        assert "- **FAILED** `baseline`" in text
+        assert "  - newly failing (2): `golden/a`, `golden/b`" in text
+        assert "  - newly unmeasured (1): `golden/c`" in text
+        assert "was pass" not in text and "why" not in text
 
     def test_a_fully_measured_run_has_no_such_line(self) -> None:
         report = self._run(
