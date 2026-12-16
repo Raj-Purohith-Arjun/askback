@@ -21,7 +21,10 @@ from askback.datasets import load_cases
 from askback.generate import (
     _CLOSED,
     Document,
+    _facts,
     _invented,
+    _stats,
+    _subject,
     attributive_skips,
     generate,
     read_corpus,
@@ -349,3 +352,42 @@ def test_the_command_counts_the_documents_that_gave_no_probe(
     corpus.write_text("Items may be returned within 30 days of delivery.\n")
     assert main(["generate", str(corpus), "--output", str(tmp_path / "g.yaml")]) == 0
     assert "1 document(s) state a figure but gave no no-answer case" in capsys.readouterr().out
+
+
+#: Measured once, 2026-12-15, after the labels were committed in the commit before this one.
+#: Pinned, not chased: no rule changed after this run. The misses, by corpus:
+MISSES = {
+    # Out-of-sample: the rule was not built on this corpus. 2 of 14.
+    "examples/validation/privategpt/fixtures/corpus": {
+        "Closer, then hold the SYNC button for how many seconds? -> None",
+        "Hourly aggregates are retained for how many months? -> None",
+    },
+    # Partly seen while the rule was built: one probe of this FAQ was seen. 0 of 3.
+    "examples/kestrel/faq.txt": set(),
+}
+
+
+def test_the_swap_out_of_sample() -> None:
+    """Out-of-sample: 2 of 14 missed, on sentences from
+    examples/validation/privategpt/fixtures/corpus labelled before the rule was run on them,
+    which the commits can only bound to the same commit; the second commit changes no source
+    file; both got no probe ("SYNC button", "Hourly aggregates"). Partly seen while the rule was
+    built: 3 sentences from examples/kestrel/faq.txt, 0 of 3 missed. No rule changed after that
+    run.
+    """
+    labels = yaml.safe_load((REPO / "tests" / "data" / "generate_noun_labels.yaml").read_text())
+    missed: dict[str, set[str]] = {}
+    for corpus_path, sentences in labels.items():
+        docs = read_corpus(REPO / corpus_path)
+        _, spread, nouns = _stats(docs)
+        facts = {f.question: f for d in docs for f in _facts(d)}
+        missed[corpus_path] = set()
+        for question, accepted in sentences.items():
+            subject = _subject(facts[question], spread, nouns)
+            if subject is None or subject not in accepted:
+                missed[corpus_path].add(f"{question} -> {subject}")
+    assert {path: len(s) for path, s in labels.items()} == {
+        "examples/validation/privategpt/fixtures/corpus": 14,
+        "examples/kestrel/faq.txt": 3,
+    }
+    assert missed == MISSES

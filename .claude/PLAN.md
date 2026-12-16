@@ -1234,9 +1234,13 @@ the HR example's known findings, and the overlap is written down.
   determiner, and a word ending in `-ly` or `-ed` never counts. `per` is in the approved plan;
   the suffix rule shipped narrower than the plan (no `-ing`, no "unless it follows a
   determiner" exception); it was written before the first HR measurement, which no commit can
-  show. **In-sample:** on the ten HR sentences the rule was built on,
-  labelled before the change, which the commits can only bound to the same commit, 3 miss (HR-001 `annual`, HR-003 `primary`,
-  HR-005 no probe). **Out-of-sample:** labels committed here, measured in the next commit.
+  show. **In-sample:** on the ten HR sentences the rule was built on, labelled before the change,
+  which the commits can only bound to the same commit, 3 miss (HR-001 `annual`, HR-003
+  `primary`, HR-005 no probe). **Out-of-sample:** 2 of 14 missed, on sentences from
+  examples/validation/privategpt/fixtures/corpus labelled before the rule was run on them, which
+  the commits can only bound to the same commit; the second commit changes no source file; both
+  got no probe ("SYNC button", "Hourly aggregates"). Partly seen while the rule was built: 3
+  sentences from examples/kestrel/faq.txt, 0 of 3 missed. No rule changed after that run.
 - **A directory holding any file that is not `.jsonl` or a text type is refused** (exit 3, the
   files named, nothing written), not read in part.
 - **Full size, defaults (`--per-document 3 --no-answer 10`):** 69 cases from 30 documents, 59
