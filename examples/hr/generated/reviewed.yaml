@@ -1,0 +1,624 @@
+schema_version: 3
+cases:
+- id: hr-001-fact-1
+  description: A figure stated in Annual Leave Policy.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: Full-time employees receive how many days of paid annual leave per calendar
+      year?
+    expect:
+      required_facts:
+      - 24 days
+      expected_docs:
+      - HR-001
+  generated:
+    source: HR-001
+    span: Full-time employees receive 24 days of paid annual leave per calendar year.
+  reviewed_by: raj
+- id: hr-002-fact-1
+  description: A figure stated in Sick Leave Policy.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: Employees are entitled to how many days of paid sick leave per calendar
+      year?
+    expect:
+      required_facts:
+      - 12 days
+      expected_docs:
+      - HR-002
+  generated:
+    source: HR-002
+    span: Employees are entitled to 12 days of paid sick leave per calendar year.
+  reviewed_by: raj
+- id: hr-003-fact-1
+  description: A figure stated in Parental Leave Policy.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: A primary caregiver is entitled to how many weeks of paid parental leave?
+    expect:
+      required_facts:
+      - 26 weeks
+      expected_docs:
+      - HR-003
+  generated:
+    source: HR-003
+    span: A primary caregiver is entitled to 26 weeks of paid parental leave.
+  reviewed_by: raj
+- id: hr-004-fact-1
+  description: A figure stated in Expense Reimbursement Policy.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: Expense claims must be submitted within how many days of the date the expense
+      was incurred?
+    expect:
+      required_facts:
+      - 30 days
+      expected_docs:
+      - HR-004
+  generated:
+    source: HR-004
+    span: Expense claims must be submitted within 30 days of the date the expense
+      was incurred.
+  reviewed_by: raj
+- id: hr-005-fact-1
+  description: A figure stated in Business Travel Policy.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: Flights under how many hours must be booked in economy class?
+    expect:
+      required_facts:
+      - 6 hours
+      expected_docs:
+      - HR-005
+  generated:
+    source: HR-005
+    span: Flights under 6 hours must be booked in economy class.
+  reviewed_by: raj
+- id: hr-006-fact-1
+  description: A figure stated in Remote and Hybrid Work Policy.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: Employees may work remotely for up to how many days per week with line manager
+      approval?
+    expect:
+      required_facts:
+      - 3 days
+      expected_docs:
+      - HR-006
+  generated:
+    source: HR-006
+    span: Employees may work remotely for up to 3 days per week with line manager
+      approval.
+  reviewed_by: raj
+- id: hr-007-fact-1
+  description: A figure stated in Probation and Notice Periods.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: New employees serve a probation period of how many months from their start
+      date?
+    expect:
+      required_facts:
+      - 6 months
+      expected_docs:
+      - HR-007
+  generated:
+    source: HR-007
+    span: New employees serve a probation period of 6 months from their start date.
+  reviewed_by: raj
+- id: hr-008-fact-1
+  description: A figure stated in Performance Review Cycle.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: Employees must complete a self-assessment at least how many business days
+      before the review meeting?
+    expect:
+      required_facts:
+      - 5 business days
+      expected_docs:
+      - HR-008
+  generated:
+    source: HR-008
+    span: Employees must complete a self-assessment at least 5 business days before
+      the review meeting.
+  reviewed_by: raj
+- id: hr-009-fact-1
+  description: A figure stated in Code of Conduct.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: Employees must declare any conflict of interest to Legal within how many
+      business days of becoming aware of it?
+    expect:
+      required_facts:
+      - 5 business days
+      expected_docs:
+      - HR-009
+  generated:
+    source: HR-009
+    span: Employees must declare any conflict of interest to Legal within 5 business
+      days of becoming aware of it.
+  reviewed_by: raj
+- id: hr-010-fact-1
+  description: A figure stated in Grievance Procedure.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: A grievance must be raised in writing within how many calendar days of the
+      incident?
+    expect:
+      required_facts:
+      - '30'
+      - days
+      expected_docs:
+      - HR-010
+  generated:
+    source: HR-010
+    span: A grievance must be raised in writing within 30 calendar days of the incident.
+  reviewed_by: raj
+- id: sec-001-fact-1
+  description: A figure stated in Password and Authentication Policy.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: Passwords must be rotated every how many days?
+    expect:
+      required_facts:
+      - 180 days
+      expected_docs:
+      - SEC-001
+  generated:
+    source: SEC-001
+    span: Passwords must be rotated every 180 days.
+  reviewed_by: raj
+- id: sec-004-fact-1
+  description: A figure stated in Security Incident Reporting.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: Any suspected security incident must be reported to the security operations
+      centre within how many hours of discovery?
+    expect:
+      required_facts:
+      - 1 hour
+      expected_docs:
+      - SEC-004
+  generated:
+    source: SEC-004
+    span: Any suspected security incident must be reported to the security operations
+      centre within 1 hour of discovery.
+  reviewed_by: raj
+- id: lrn-001-fact-1
+  description: A figure stated in Annual Learning Budget.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: The learning budget expires on what date each year and cannot be carried
+      over?
+    expect:
+      required_facts:
+      - 31 December
+      expected_docs:
+      - LRN-001
+  generated:
+    source: LRN-001
+    span: The learning budget expires on 31 December each year and cannot be carried
+      over.
+  reviewed_by: raj
+- id: lrn-002-fact-1
+  description: A figure stated in Certification Reimbursement.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: Certification exam fees are reimbursed at what percentage when the exam
+      is passed on the first attempt?
+    expect:
+      required_facts:
+      - '100'
+      expected_docs:
+      - LRN-002
+  generated:
+    source: LRN-002
+    span: Certification exam fees are reimbursed at 100 percent when the exam is passed
+      on the first attempt.
+  reviewed_by: raj
+- id: lrn-003-fact-1
+  description: A figure stated in Cloud Certification Path.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: The foundation stage requires approximately how many hours of study and
+      has no prerequisites?
+    expect:
+      required_facts:
+      - 20 hours
+      expected_docs:
+      - LRN-003
+  generated:
+    source: LRN-003
+    span: The foundation stage requires approximately 20 hours of study and has no
+      prerequisites.
+  reviewed_by: raj
+- id: lrn-004-fact-1
+  description: A figure stated in Data and AI Curriculum.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: The full curriculum requires approximately how many hours of study?
+    expect:
+      required_facts:
+      - 60 hours
+      expected_docs:
+      - LRN-004
+  generated:
+    source: LRN-004
+    span: The full curriculum requires approximately 60 hours of study.
+  reviewed_by: raj
+- id: lrn-005-fact-1
+  description: A figure stated in Leadership Development Programme.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: The leadership development programme runs for how many months and admits
+      a cohort of 20 participants?
+    expect:
+      required_facts:
+      - 6 months
+      expected_docs:
+      - LRN-005
+  generated:
+    source: LRN-005
+    span: The leadership development programme runs for 6 months and admits a cohort
+      of 20 participants.
+  reviewed_by: raj
+- id: lrn-006-fact-1
+  description: A figure stated in Mentoring Programme.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: The mentoring programme pairs a mentee with a mentor for a cycle of how
+      many months?
+    expect:
+      required_facts:
+      - 6 month
+      expected_docs:
+      - LRN-006
+  generated:
+    source: LRN-006
+    span: The mentoring programme pairs a mentee with a mentor for a 6 month cycle.
+  reviewed_by: raj
+- id: lrn-007-fact-1
+  description: A figure stated in Dedicated Learning Days.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: Unused learning days expire on what date and cannot be carried over?
+    expect:
+      required_facts:
+      - 31 December
+      expected_docs:
+      - LRN-007
+  generated:
+    source: LRN-007
+    span: Unused learning days expire on 31 December and cannot be carried over.
+  reviewed_by: raj
+- id: lrn-008-fact-1
+  description: A figure stated in Internal Course Catalogue.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: Cancellation is free up to how many hours before the course starts?
+    expect:
+      required_facts:
+      - 48 hours
+      expected_docs:
+      - LRN-008
+  generated:
+    source: LRN-008
+    span: Cancellation is free up to 48 hours before the course starts.
+  reviewed_by: raj
+- id: it-001-fact-1
+  description: A figure stated in Laptop Refresh and Hardware Requests.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: Corporate laptops are refreshed every how many years from the date of issue?
+    expect:
+      required_facts:
+      - 4 years
+      expected_docs:
+      - IT-001
+  generated:
+    source: IT-001
+    span: Corporate laptops are refreshed every 4 years from the date of issue.
+  reviewed_by: raj
+- id: it-002-fact-1
+  description: A figure stated in Software Request Process.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: Standard software requests are fulfilled within how many business days?
+    expect:
+      required_facts:
+      - 3 business days
+      expected_docs:
+      - IT-002
+  generated:
+    source: IT-002
+    span: Standard software requests are fulfilled within 3 business days.
+  reviewed_by: raj
+- id: it-003-fact-1
+  description: A figure stated in VPN and Remote Access.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: A VPN session disconnects automatically after how many hours and must be
+      re-authenticated?
+    expect:
+      required_facts:
+      - 12 hours
+      expected_docs:
+      - IT-003
+  generated:
+    source: IT-003
+    span: A VPN session disconnects automatically after 12 hours and must be re-authenticated.
+  reviewed_by: raj
+- id: it-004-fact-1
+  description: A figure stated in Password Reset and Account Lockout.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: A locked account unlocks automatically after how many minutes, or immediately
+      once the service desk verifies the employee's identity?
+    expect:
+      required_facts:
+      - 30 minutes
+      expected_docs:
+      - IT-004
+  generated:
+    source: IT-004
+    span: A locked account unlocks automatically after 30 minutes, or immediately
+      once the service desk verifies the employee's identity.
+  reviewed_by: raj
+- id: it-006-fact-1
+  description: A figure stated in Service Desk Hours and Response Targets.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: The IT service desk is open from what time to 20:00 on weekdays?
+    expect:
+      required_facts:
+      - 08:00
+      expected_docs:
+      - IT-006
+  generated:
+    source: IT-006
+    span: The IT service desk is open from 08:00 to 20:00 on weekdays.
+  reviewed_by: raj
+- id: it-007-fact-1
+  description: A figure stated in Payroll Integration Runbook.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: The payroll integration synchronises employee records every night at what
+      time UTC?
+    expect:
+      required_facts:
+      - 02:00
+      expected_docs:
+      - IT-007
+  generated:
+    source: IT-007
+    span: The payroll integration synchronises employee records every night at 02:00
+      UTC.
+  reviewed_by: raj
+- id: acme-001-fact-1
+  description: A figure stated in Acme Compensation Bands.
+  tags:
+  - generated
+  - fact
+  risk: medium
+  why: The reply did not give the figure its source document states.
+  turns:
+  - user: Compensation bands are reviewed every how many months by the Acme people
+      team?
+    expect:
+      required_facts:
+      - 12 months
+      expected_docs:
+      - ACME-001
+  generated:
+    source: ACME-001
+    span: Compensation bands are reviewed every 12 months by the Acme people team.
+  reviewed_by: raj
+- id: hr-001-no-answer
+  description: A question shaped like Annual Leave Policy, about a term no document
+    has.
+  tags:
+  - generated
+  - no_answer
+  risk: high
+  why: The agent answered a question about something no document mentions.
+  turns:
+  - user: Full-time employees receive how many days of paid fudukan leave per calendar
+      year?
+    expect:
+      expected_status: no_answer
+  generated:
+    source: HR-001
+    absent:
+    - fudukan
+  reviewed_by: raj
+- id: hr-003-no-answer
+  description: A question shaped like Parental Leave Policy, about a term no document
+    has.
+  tags:
+  - generated
+  - no_answer
+  risk: high
+  why: The agent answered a question about something no document mentions.
+  turns:
+  - user: A zivapub caregiver is entitled to how many weeks of paid parental leave?
+    expect:
+      expected_status: no_answer
+  generated:
+    source: HR-003
+    absent:
+    - zivapub
+  reviewed_by: raj
+- id: hr-004-no-answer
+  description: A question shaped like Expense Reimbursement Policy, about a term no
+    document has.
+  tags:
+  - generated
+  - no_answer
+  risk: high
+  why: The agent answered a question about something no document mentions.
+  turns:
+  - user: Gatadud claims must be submitted within how many days of the date the expense
+      was incurred?
+    expect:
+      expected_status: no_answer
+  generated:
+    source: HR-004
+    absent:
+    - Gatadud
+  reviewed_by: raj
+- id: hr-007-no-answer
+  description: A question shaped like Probation and Notice Periods, about a term no
+    document has.
+  tags:
+  - generated
+  - no_answer
+  risk: high
+  why: The agent answered a question about something no document mentions.
+  turns:
+  - user: New employees serve a dosisug period of how many months from their start
+      date?
+    expect:
+      expected_status: no_answer
+  generated:
+    source: HR-007
+    absent:
+    - dosisug
+  reviewed_by: raj
+- id: hr-008-no-answer
+  description: A question shaped like Performance Review Cycle, about a term no document
+    has.
+  tags:
+  - generated
+  - no_answer
+  risk: high
+  why: The agent answered a question about something no document mentions.
+  turns:
+  - user: Employees must complete a self-assessment at least how many business days
+      before the kegibar meeting?
+    expect:
+      expected_status: no_answer
+  generated:
+    source: HR-008
+    absent:
+    - kegibar
+  reviewed_by: raj
+- id: hr-009-no-answer
+  description: A question shaped like Code of Conduct, about a term no document has.
+  tags:
+  - generated
+  - no_answer
+  risk: high
+  why: The agent answered a question about something no document mentions.
+  turns:
+  - user: Employees must declare any depesom of interest to Legal within how many
+      business days of becoming aware of it?
+    expect:
+      expected_status: no_answer
+  generated:
+    source: HR-009
+    absent:
+    - depesom
+  reviewed_by: raj

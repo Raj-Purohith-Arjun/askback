@@ -7,6 +7,16 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Added
+
+- **`askback generate CORPUS`** drafts a suite from a `.jsonl` corpus or a directory or file of
+  `.md`, `.markdown`, `.txt` or `.rst`: fact cases whose `required_facts` is a figure a sentence
+  states and whose `expected_docs` is its document, and `no_answer` cases built by swapping a noun
+  of such a sentence for an invented word the corpus does not contain. Every case records its
+  source under `generated`, and **the loader refuses a generated case until `reviewed_by` is
+  filled** (schema version 3). It moves no verdict: no existing suite has either key. Sitemaps
+  are not read (docs/BACKLOG.md).
+
 ## [0.6.0] - 2026-12-15
 
 ### Added

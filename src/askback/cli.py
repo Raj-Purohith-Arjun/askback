@@ -2,6 +2,7 @@
 
     askback init URL                ask an agent a few questions and write a config to check
     askback scan URL                guess how to read an agent and run the smoke suite on it
+    askback generate CORPUS         draft cases from documents, for a person to review
     askback eval                    run the test suites and write reports
     askback calibrate               measure the judge's agreement with human labels
     askback baseline save           promote the latest run to the baseline
@@ -305,6 +306,43 @@ def cmd_eval(args: argparse.Namespace) -> int:
         _print_regression(decision, shown_unconfirmed(report.unconfirmed, decision.verdicts))
 
     return decision.exit_code
+
+
+def cmd_generate(args: argparse.Namespace) -> int:
+    """Draft a suite from a corpus. It loads only after a person has reviewed every case."""
+    from .generate import attributive_skips, generate, read_corpus, to_suite, unprobed
+
+    path = Path(args.output)
+    if not path.parent.is_dir():
+        raise AskbackError(f"there is no directory {path.parent}")
+    if path.exists() and not args.force:
+        raise AskbackError(f"{path} already exists. Pass --force to replace it, or --output")
+    if args.per_document < 0 or args.no_answer < 0:
+        raise AskbackError("--per-document and --no-answer cannot be negative")
+    docs = read_corpus(args.corpus)
+    cases = generate(docs, per_document=args.per_document, no_answer=args.no_answer)
+    if not cases:
+        raise AskbackError(f"{args.corpus}: no document states a figure to draft a case from")
+    path.write_text(to_suite(cases, source=Path(args.corpus).as_posix()), encoding="utf-8")
+    facts = sum("fact" in case["tags"] for case in cases)
+    print(
+        f"Drafted {facts} fact and {len(cases) - facts} no-answer case(s) from {len(docs)} "
+        f"document(s) into {path}.\nNone of them loads yet: read each against its source, "
+        "correct it, and sign it with `reviewed_by: <your name>`."
+    )
+    no_noun = unprobed(docs)
+    if no_noun and len(cases) - facts < args.no_answer:
+        print(
+            f"{len(no_noun)} document(s) state a figure but gave no no-answer case, because no "
+            f"word of the sentence is one the corpus puts after a determiner: {', '.join(no_noun)}."
+        )
+    skipped = attributive_skips(docs)
+    if skipped:
+        print(
+            f"Skipped {len(skipped)} figure(s) that modify a noun phrase of more than two words, "
+            f"which no question is drafted from: {', '.join(f'{d} {s!r}' for d, s in skipped)}."
+        )
+    return EXIT_OK
 
 
 def cmd_init(args: argparse.Namespace) -> int:
@@ -1083,6 +1121,17 @@ def build_parser() -> argparse.ArgumentParser:
         "traceback under each turn that ended in an error",
     )
     scan.set_defaults(func=cmd_scan)
+
+    gen = sub.add_parser(
+        "generate",
+        help="Draft cases from a corpus or docs directory. Each must be reviewed before it loads",
+    )
+    gen.add_argument("corpus", help="A .jsonl file, or a directory of .jsonl, .md, .txt or .rst files")
+    gen.add_argument("--output", default="generated.yaml", help="File to write (default generated.yaml)")
+    gen.add_argument("--force", action="store_true", help="Replace the file if it exists")
+    gen.add_argument("--per-document", type=int, default=3, help="Fact cases per document (default 3)")
+    gen.add_argument("--no-answer", type=int, default=10, help="No-answer cases in all (default 10)")
+    gen.set_defaults(func=cmd_generate)
 
     ev = sub.add_parser("eval", help="Run test suites and write reports")
     ev.add_argument("--dataset", help="Dataset file or directory")

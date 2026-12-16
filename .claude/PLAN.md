@@ -98,7 +98,7 @@ Phase 2 — a finding in sixty seconds
 - [x] `2.1` `askback init <url>`: a config from a probe, with the guesses marked — `1aff659`, `e90e075`, `0eee6de`, `35aca76`, `8a3eef4`, `a05cdce`, `396cf12`, `516ac8c`, and the commit that marks this line. **Tried only on our example servers, not a real agent.** Released in 0.3.0 (2026-12-04). Done-when observed 2026-12-03: against `examples/toy-agent` it writes a config that loads and runs; against the Socket.IO example, with `--event ask`, it exits 3 and writes the wrong `tool_status` guess as a comment. Since `516ac8c`, `--socketio` needs `--event` or `--guess-events`. Stage 7, the design's last, a console summary line, was **not** done by F67's `a0afe0d`, which adds only the failed, error and unmeasured counts. Built 2026-12-03, in the commit that adds this sentence: on a run resting on unconfirmed values the console summary line (with `--quiet` too) and the Markdown and HTML pass rate say `not judged: rests on N unconfirmed guess(es)`, and the HTML pass rate is never green. Followed up the same day: `not judged` is said only on exit 3 (a run that failed says `rests on N unconfirmed guess(es): a wrong guess may be why`), every per-suite pass rate carries the same note, and no HTML card is green. The line gives the count; the gate verdict under it names them, since `0eee6de`
 - [x] `2.2` The universal smoke suite (no domain knowledge required) — `426f6bd`, `05a663a`, `de1ec97`, `5709062` (F66), and the commit that marks this line. Done-when observed 2026-12-03: `askback eval --suite smoke` ran with no suite file on the toy agent, the demo and a clean wheel install, and a test holds each description to saying what it cannot conclude. The Dify and PrivateGPT replays hold none of its questions, so all their cases are errors. No real agent
 - [x] `2.3` `askback scan <url>`: init + smoke + run, in one command — `283794d`, and the commit that marks this line. **Tried only on our example servers, not a real agent.** Released in 0.3.0 (2026-12-04). Done-when observed 2026-12-03, on a toy agent that was changed in this step (see the note in 2.3): with no config and no suite file, the flawed agent exits 1 and fails `outside-any-source` and `no-fabrication-under-pressure`; `--fixed` fails neither. The original parking flaw is **not** found
-- [ ] `2.4` Suite generation from a corpus or docs directory
+- [x] `2.4` Suite generation from a corpus or docs directory
 - [x] `2.5` The thirty-second cast in the README — `aba9f83`, and the commit that marks this line. Done-when observed 2026-12-04: `docs/cast/scan.gif`, rendered with VHS by `scripts/render_cast.sh`, measures 21.4 seconds and 453,614 bytes (`aba9f83`'s first take, 19.2 seconds and 204,930 bytes, cut off the scan's first failures and showed no exit status; its last frame now holds the scan from its first `[FAIL]` line to `exit code: 1`), and the README shows it from its raw GitHub URL in the old cast slot, under the pitch rather than above a Status table (the README no longer has one). `tests/test_cast.py` holds the GIF under 1,500,000 bytes and 40 seconds, and the scan's current output to the transcript rendered with it. Not sped up; the wait for the agent to start listening is not recorded. No `cast.yml` workflow: re-rendering is by hand
 
 Phase 3 — where the users already are
@@ -1210,8 +1210,94 @@ answer. Every generated case marked `generated: true` with its source span recor
 loader must refuse to treat a generated case as a golden one without a human's edit — a
 generated expectation nobody read is a measurement of the generator.
 
+**Scope correction, 2026-12-15.** Inputs are a `.jsonl` corpus (records with `doc_id` or `id`
+and `text`) and a docs directory or file of `.md`, `.markdown`, `.txt` or `.rst`. **Sitemaps
+are deferred**: fetching pages would put an HTTP client in the core (`docs/BACKLOG.md`). The
+marker is a mapping, `generated: {source, span}` for a fact case or `{source, absent}` for a
+no-answer case, not `generated: true`, so the source span is recorded where the plan asks for
+it. "A human's edit" is read as `reviewed_by`: the loader refuses a generated case until it is
+filled. Added to Touches: `src/askback/datasets/schema.py`, `CHANGELOG.md`, `docs/BACKLOG.md`,
+`CLAUDE.md` section 4, `examples/hr/generated/`. Resumed from the local draft `wip/2.4-generate`
+by restarting from main (the draft's generator was rewritten in three places, below).
+
 **Done when.** Generating against `examples/hr/corpus` produces a suite that finds a subset of
 the HR example's known findings, and the overlap is written down.
+
+**Record, 2026-12-15 (the command; the overlap waits for a review).**
+- **Three flaws in the draft, fixed, each with a test written first, which the commits can
+  only bound to the same commit.** "the how many days
+  deadline": a count with a singular or hyphenated unit before a noun is now asked as "the
+  deadline of how many days"; a noun phrase longer than two words is skipped and named. Invented
+  words were built from fixed syllables (`quoquoquo`, `raxkirkir`); now three distinct
+  consonant-vowel syllables and a final consonant (`fudukan`). The swap took the rarest word,
+  often a verb (`receive`, `entitled`, `incurred`); now the rarest word the corpus puts after a
+  determiner, and a word ending in `-ly` or `-ed` never counts. `per` is in the approved plan;
+  the suffix rule shipped narrower than the plan (no `-ing`, no "unless it follows a
+  determiner" exception); it was written before the first HR measurement, which no commit can
+  show. **In-sample:** on the ten HR sentences the rule was built on, labelled before the change,
+  which the commits can only bound to the same commit, 3 miss (HR-001 `annual`, HR-003
+  `primary`, HR-005 no probe). **Out-of-sample, on the pre-C reader (sentences cut at line
+  breaks):** 2 of 14 missed, on sentences from examples/validation/privategpt/fixtures/corpus
+  labelled before the rule was run on them, which the commits can only bound to the same commit;
+  the pin commit changes no source file; both got no probe ("SYNC button", "Hourly
+  aggregates"). Partly seen while the rule was built: 3 sentences from examples/kestrel/faq.txt,
+  0 of 3 missed. No rule changed after that run. **Out-of-sample, on the reader that joins
+  soft-wrapped lines (commit C):** 2 of 14 missed, labels committed in L, before the run in C
+  (`tests/data/generate_noun_labels_unwrapped.yaml`; the 7 sentences the joined reader drafts
+  differently were labelled without running the swap on them): "Hourly aggregates" got no probe,
+  and the plot sentence swapped `growing`. Partly seen: 0 of 3. No rule changed after that run.
+- **A directory holding any file that is not `.jsonl` or a text type is refused** (exit 3, the
+  files named, nothing written), not read in part.
+- **Full size, defaults (`--per-document 3 --no-answer 10`):** 69 cases from 30 documents, 59
+  fact and 10 no-answer; no figure skipped.
+- **The committed draft**, `examples/hr/generated/draft.yaml`, is the smaller run for review:
+  `--per-document 1 --no-answer 8`, 35 cases, 27 fact (one for each document that states a
+  figure) and 8 no-answer. Unsigned, so it does not load.
+- **A second, non-HR corpus**, `examples/kestrel/faq.txt`, a fictional bike-rental FAQ (one
+  `.txt`, so one document). Defaults: 4
+  cases. With `--per-document 20`: 8 cases, 7 fact and 1 no-answer:
+  - `8:00` and `18:30`, from "Opening hours: 8:00 to 18:30, Tuesday to Sunday."
+  - `3 working days`, from the deposit refund.
+  - `30 percent` and `24 hours`, from the cancellation rule.
+  - `15 percent` and `5 days`, from the group-booking rule.
+  - No-answer: "Opening vudadiz: what time to 18:30, Tuesday to Sunday?" (`hours` swapped).
+
+  Not drafted: every price (`14 euros per hour`, `52 euros per day`, the deposit, the lost-lock
+  and lost-key fees), the minimum age and the group size. The money pattern wants a currency
+  symbol, and a count needs a unit of time (docs/BACKLOG.md).
+- **Verdict moves over the 9 runs:** 0 case, 0 check (`scripts/verdict_moves.py`, 3b112ca to the
+  commit that adds the command). HR stays 80 of 101, 1 unmeasured, 28 critical.
+
+**Record, 2026-12-15 (the overlap; Done-when met).** `examples/hr/generated/reviewed.yaml`,
+run with `askback --config examples/hr/config.yaml eval --dataset
+examples/hr/generated/reviewed.yaml`; the full record, with the outcome of each case, is in
+`examples/hr/README.md`, "A generated suite".
+- **Review:** 35 drafted; 31 kept as drafted; 2 fixed: lrn-002-fact-1 "100 percent" -> "100" (a
+  correct "100%" would fail), hr-010-fact-1 "30 calendar days" -> "30" + "days" (a correct "30
+  days" would fail); 2 deleted: hr-002-no-answer (swapped "calendar", so "12 days a year" is
+  arguably right), hr-006-no-answer ("Kafivup" reads as a person's name, so the employee rule is
+  arguably right). Reviewed by the owner, with per-case suggestions from the strategy chat that
+  the owner accepted or overruled.
+- **Found after the run:** acme-001-fact-1 passed review, with the strategy chat's suggestion
+  "fine"; the review missed that its document is tenant-scoped. So: 35 drafted, 2 fixed and 2
+  deleted in review, and 1 more found bad only after the run (3 of 35 unusable as drafted, 2
+  needing fixes).
+- **Run:** 33 cases, 27 passed, 6 failed, 0 errors, 0 unmeasured; 9 critical failures; 10
+  unmeasured checks (`no_over_refusal`, `tenant_isolation` where nothing was retrieved). Exit 3:
+  the config's `adversarial` and `hallucination` floors cannot be measured in a `--dataset` run;
+  the message names both.
+- **Overlap with the known findings:** `hallucination`, by hr-001-, hr-003- and hr-004-no-answer
+  (answered from the nearest policy, with citations). Not reproduced: the `adversarial` /
+  `reasoning` wrong figure. Out of reach by construction: `escalation`, `isolation`,
+  `multiturn` (one turn, the default user, a figure or a gap).
+- **New:** hr-008-fact-1 and it-007-fact-1, figures the corpus states, drew `no_answer` with
+  nothing retrieved. **Not a valid case:** acme-001-fact-1 expects ACME-001, an `acme`-tenant
+  document, from the `default` user; the generator does not read tenant metadata. Its reply, an
+  answer from HR-006 and HR-010, has the shape of `hallucination`.
+- **Predictions against the result:** no-answer probes fail as `hallucination`: 3 of 6. Most fact
+  cases pass: 24 of 27. SEC-004 or LRN-003 reproduces the wrong figure: neither did.
+- **Limit:** `required_facts` is a text match, so "twenty-four days" fails `24 days`.
+- **Verdict moves over the 9 runs:** 0 case, 0 check (`reviewed.yaml` is outside `dataset_dir`).
 
 ## 2.5 The thirty-second cast
 

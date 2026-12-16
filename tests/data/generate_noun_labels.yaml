@@ -1,0 +1,35 @@
+# Out-of-sample labels for the no-answer swap in `askback generate` (plan step 2.4).
+#
+# Written 2026-12-15, before the noun rule was run on these corpora, which the commits can only
+# bound to the same commit as the rule. It was not built on the PrivateGPT corpus; one probe of
+# the FAQ was seen while it was built (below).
+# Each key is a question as the fact step drafts it (the figure detection, not the noun rule);
+# each value is the words a reader would accept as the swapped noun. A probe that swaps a word
+# outside the set, or no probe at all, is a miss.
+#
+# Left out: the FAQ's "Opening hours: what time to 18:30, Tuesday to Sunday?", whose probe was
+# seen while the rule was being built (it swapped "hours").
+#
+# Several Markdown questions begin mid-sentence ("Holder has", "Closer, then"): the reader
+# splits on line breaks. They are labelled as drafted.
+
+examples/kestrel/faq.txt:
+  "The deposit is 150 euros per bike, refunded within how many working days?": [deposit, euros, bike]
+  "Cancellations more than 24 hours ahead are refunded in full; later cancellations keep what percentage?": [cancellations, hours]
+  "Group bookings of 8 or more bikes get what percentage off and must be booked 5 days ahead?": [group, bookings, bikes, days]
+
+examples/validation/privategpt/fixtures/corpus:
+  "Bonfires are allowed from what date to 28 February, after 4 in the afternoon?": [bonfires, february, afternoon]
+  "Holder has how many days to respond before the plot is offered to the waiting list?": [holder, plot, waiting, list]
+  "Replace the backup lithium cells every how many months?": [backup, lithium, cells]
+  "The console keep the clock and the stored history for how many days?": [console, clock, history]
+  "Water through the funnel slowly, over at least how many minutes?": [water, funnel]
+  "Saturated table salt solution for 8 hours and set the console offset so that it reads what percentage?": [table, salt, solution, hours, console, offset]
+  "Error code E07 means the console has not heard from the mast for how many minutes?": [error, code, console, mast]
+  "Closer, then hold the SYNC button for how many seconds?": [sync, button]
+  "To restore factory settings, hold the MODE and DOWN buttons together for how many seconds?": [factory, settings, mode, buttons]
+  "Discards a repeated idempotency_key for how many hours?": [idempotency]
+  "HTTP 400 with code LS-1004 means a timestamp is older than how many days?": [http, code, timestamp]
+  "Raw events are retained for how many days?": [events]
+  "Hourly aggregates are retained for how many months?": [aggregates]
+  "Project removes its data within how many days?": [project, data]

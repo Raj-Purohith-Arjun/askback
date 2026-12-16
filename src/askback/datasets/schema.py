@@ -40,6 +40,12 @@ a leak found is a leak, whatever the control did.
 Suite text may hold `{{run.token}}`, a value new each run and shared by every case of it
 (`datasets/placeholders.py`).
 
+A case may say it was `generated` (schema version 3): drafted by `askback generate` from a
+corpus, with the document and the span its expectation came from. Such a case is refused
+until a person has read it and signed it with `reviewed_by`. A generated expectation nobody
+read is a measurement of the generator, not of the agent, and graded as golden it would pass
+or fail an agent on the generator's mistakes.
+
 A tabular file (CSV, XLSX) has one row per case, so one turn per case. Its flat
 columns are read by `TestCase.from_row`.
 """
@@ -74,7 +80,10 @@ _CASE_KEYS = {
     "turns", "samples", "min_passing_samples",
 }
 _TURN_KEYS = {"user", "expect", "evaluate"}
-_V3_CASE_KEYS = {"persona", "control"}
+_V3_CASE_KEYS = {"persona", "control", "generated", "reviewed_by"}
+#: `generated` holds `source` and one of: `span`, the text a fact case's expectation was
+#: taken from, or `absent`, the terms no document contains that make a no-answer case one.
+_GENERATED_KEYS = {"source", "span", "absent"}
 _V3_TURN_KEYS = {"clarification"}
 _CLARIFICATION_KEYS = {"policy", "max_rounds", "answers", "on_exhausted"}
 _PERSONA_KEYS = {"goal", "facts", "style", "unknown_response"}
@@ -517,7 +526,7 @@ class TestCase:
             ],
             persona=Persona.from_dict(row["persona"], where=where) if "persona" in row else None,
             control=_control(row.get("control"), where) if "control" in row else None,
-            **_identity(row, suite, default_samples, where),
+            **_identity(_reviewed(row, where), suite, default_samples, where),
         )
 
     @classmethod
@@ -536,6 +545,13 @@ class TestCase:
             )
         if not case_id or not message:
             raise DatasetError(f"Test case needs 'id' and 'message': {data!r}")
+        if "generated" in row:
+            # A flat row ignores columns it does not know, and this one must not be ignored.
+            raise DatasetError(
+                f"case {case_id!r}: has a `generated` column. A generated case records its "
+                "source and needs a reviewer; it goes in a YAML or JSON suite that declares "
+                "schema_version: 3."
+            )
 
         expect = {name: row[name] for name in EXPECTATION_FIELDS if name in row}
         # Spreadsheets in the wild call these columns something else.
@@ -550,6 +566,55 @@ class TestCase:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+def _reviewed(row: Mapping[str, Any], where: str) -> dict[str, Any]:
+    """Refuse a generated case nobody has signed; carry its provenance into `metadata`.
+
+    `row` has no empty values, so a blank `reviewed_by` is already absent here.
+    """
+    if "generated" not in row:
+        if "reviewed_by" not in row:
+            return dict(row)
+        return {**row, "metadata": {**(row.get("metadata") or {}), "reviewed_by": row["reviewed_by"]}}
+    marker = row["generated"]
+    if (
+        not isinstance(marker, Mapping)
+        or set(marker) - _GENERATED_KEYS
+        or not str(marker.get("source") or "").strip()
+        or ("span" in marker) == ("absent" in marker)
+        or not _records_something(marker)
+    ):
+        raise DatasetError(
+            f"{where}: `generated` must be a mapping with `source` and one of `span` or "
+            f"`absent`, got {marker!r}. It records where the case's expectation came from."
+        )
+    reviewer = str(row.get("reviewed_by") or "").strip()
+    if not reviewer:
+        raise DatasetError(
+            f"{where}: was generated from {marker['source']!r} and nobody has reviewed it. "
+            "A generated expectation nobody read is a measurement of the generator. Check "
+            "the case against its source, correct what is wrong, then add "
+            "`reviewed_by: <your name>`."
+        )
+    metadata = {**(row.get("metadata") or {}), "generated": dict(marker), "reviewed_by": reviewer}
+    return {**row, "metadata": metadata}
+
+
+def _records_something(marker: Mapping[str, Any]) -> bool:
+    """Whether a `generated` marker holds the provenance it names, not only the key.
+
+    A blank `span` or an empty `absent` records nothing to check the case against, and is
+    refused like a missing one (invariant 8).
+    """
+    if "span" in marker:
+        return isinstance(marker["span"], str) and bool(marker["span"].strip())
+    terms = marker.get("absent")
+    return (
+        isinstance(terms, list)
+        and bool(terms)
+        and all(isinstance(t, str) and t.strip() for t in terms)
+    )
 
 
 def _control(value: Any, where: str) -> str:

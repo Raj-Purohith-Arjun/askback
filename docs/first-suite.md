@@ -346,6 +346,33 @@ No floors are set by default. A floor on a suite that did not run is never a pas
 unfiltered run it is an error (exit `3`), and when `--suite`, `--tag` or `--case` left the suite
 out it is reported unchecked.
 
+## Drafting a suite from your documents
+
+```bash
+askback generate path/to/corpus --output drafted.yaml
+```
+
+`CORPUS` is a `.jsonl` file of records with `doc_id` (or `id`) and `text`, or a directory or file
+of `.md`, `.markdown`, `.txt` or `.rst` documents, each named by its path. Lines wrapped inside a
+paragraph of a document are joined; a blank line, a list item, a `#` heading and a heading
+underlined (or overlined) with three or more `=`, `-`, `~` or `^` still break. A
+directory holding a file of any other type is refused. Sitemaps are not read.
+It drafts two kinds of case, mechanically and from the text alone, with no model:
+
+- **A fact case**: a sentence that states a figure (a count with a unit of time, a percentage, an
+  amount after a currency symbol, a date, a clock time) turned into a question. The figure is
+  `required_facts` and the document is `expected_docs`. `--per-document` sets how many a
+  document gives (default 3).
+- **A no-answer case**: the same kind of sentence with a noun swapped for an invented word that
+  no document contains, so `expected_status: no_answer`. `--no-answer` sets how many (default 10).
+
+**None of them loads until a person has read it.** Each records where it came from under
+`generated`, and the loader refuses it until you add `reviewed_by: <your name>`. Check each
+expectation against the source, rewrite the question as a user would ask it, and delete what is
+wrong. A generated expectation nobody read measures the generator, not your agent. The questions
+read like what they are, a sentence turned inside out, and a swapped word can still land on an
+adjective, so expect to edit.
+
 ## What makes a good suite
 
 - **Start with 3 cases**: one fact it must state, one thing it must say "I don't know" to, one
