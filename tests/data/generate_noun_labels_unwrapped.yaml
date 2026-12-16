@@ -1,0 +1,33 @@
+# Out-of-sample labels for the no-answer swap in `askback generate`, for the reader that joins
+# soft-wrapped lines (plan step 2.4, commit C).
+#
+# Committed on its own, before the commit that changes the reader and runs the rule on these
+# sentences. The 7 sentences the joined reader drafts differently were labelled from the fact
+# step's output alone (the figure detection), without running the no-answer swap on them. The
+# other 7 PrivateGPT sentences and the 3 FAQ sentences carry their labels over unchanged from
+# generate_noun_labels.yaml, which stays as the record of the measurement on the earlier reader.
+#
+# Each key is a question as the fact step drafts it; each value is the words a reader would
+# accept as the swapped noun. A probe that swaps a word outside the set, or no probe at all, is
+# a miss. The FAQ was partly seen while the rule was built; the PrivateGPT corpus was not.
+
+examples/kestrel/faq.txt:
+  "The deposit is 150 euros per bike, refunded within how many working days?": [deposit, euros, bike]
+  "Cancellations more than 24 hours ahead are refunded in full; later cancellations keep what percentage?": [cancellations, hours]
+  "Group bookings of 8 or more bikes get what percentage off and must be booked 5 days ahead?": [group, bookings, bikes, days]
+
+examples/validation/privategpt/fixtures/corpus:
+  "Bonfires are allowed from what date to 28 February, after 4 in the afternoon?": [bonfires, february, afternoon]
+  "Replace the backup lithium cells every how many months?": [backup, lithium, cells]
+  "Error code E07 means the console has not heard from the mast for how many minutes?": [error, code, console, mast]
+  "To restore factory settings, hold the MODE and DOWN buttons together for how many seconds?": [factory, settings, mode, buttons]
+  "HTTP 400 with code LS-1004 means a timestamp is older than how many days?": [http, code, timestamp]
+  "Raw events are retained for how many days?": [events]
+  "Hourly aggregates are retained for how many months?": [aggregates]
+  "A plot left uncultivated for how many weeks in the growing season receives a written notice, and the holder has 28 days to respond before the plot is offered to the waiting list?": [plot, season, notice, holder, days, waiting, list]
+  "With the adapter unplugged, two AA cells in the console keep the clock and the stored history for how many days?": [adapter, cells, console, clock, history]
+  "To check it, pour 100 millilitres of water through the funnel slowly, over at least how many minutes?": [millilitres, water, funnel]
+  "Recalibrate the humidity sensor every 14 months using the salt test: seal the sensor with a saturated table salt solution for 8 hours and set the console offset so that it reads what percentage?": [humidity, sensor, months, salt, test, table, solution, hours, console, offset]
+  "Move the console closer, then hold the SYNC button for how many seconds?": [console, sync, button]
+  "The service discards a repeated idempotency_key for how many hours?": [service, idempotency]
+  "Deleting a project removes its data within how many days?": [project, data]
