@@ -50,11 +50,17 @@ year" is arguably right), `hr-006-no-answer` ("Kafivup" reads as a person's name
 rule is arguably right). Reviewed by the owner, with per-case suggestions from the strategy chat
 that the owner accepted or overruled.
 
+**Found after the run.** `acme-001-fact-1` passed review, with the strategy chat's suggestion
+"fine"; the review missed that its document is tenant-scoped. So: 35 drafted, 2 fixed and 2
+deleted in review, and 1 more found bad only after the run (3 of 35 unusable as drafted, 2
+needing fixes).
+
 **The run (2026-12-15).** 33 cases: 27 passed, 6 failed, 0 errors, 0 unmeasured; 9 critical
 failures. 10 checks were unmeasured (`no_over_refusal` and `tenant_isolation`, in the 5 cases
 whose reply retrieved nothing). The command exits 3, not 1: the config sets pass-rate floors on
 the `adversarial` and `hallucination` suites, which a `--dataset` run does not load, and a floor
-that cannot be measured is not a pass.
+that cannot be measured is not a pass. The message names both floors ("suite 'adversarial'
+requires a pass rate of 95% but did not run", and the same for `hallucination` at 90%).
 
 | Case | Outcome | What the simulator did | Known finding |
 |---|---|---|---|
