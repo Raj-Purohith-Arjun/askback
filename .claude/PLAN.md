@@ -107,7 +107,7 @@ Phase 3 — where the users already are
 - [x] `3.3` JUnit XML output — `e21d2ab` and the gates commit after it. Done-when amended 2026-11-29, see the step
 - [x] `3.4` SARIF output — `bc409be`. Annotation seen on throwaway pull request #6, closed unmerged, 2026-11-29
 - [x] `3.5` The GitHub Action (separate repository) — `Raj-Purohith-Arjun/askback-action`, `86c4935` (`v1.0.0`, `v1`), and the README block here. Gate observed on a scratch repository 2026-11-29, see the step
-- [ ] `3.6` The pull-request comment — planned 2026-12-15, not started (see 3.6)
+- [x] `3.6` The pull-request comment — askback 0.7.0 (`f11f800`), `askback-action` `v2.3.0` (`ac7ae9b`, `v2` moved, release run 49975764958). Done-when observed 2026-12-17 on `askback-action#4`, from a branch of the repository, closed unmerged: one marked comment, updated by the second push. The fork path is tested against the local fake API only, see the step
 - [ ] `3.7` Evaluator plugin discovery (entry points)
 
 Phase 4 — depth (needs Phase 1 first; see `docs/BACKLOG.md`)
@@ -1589,6 +1589,23 @@ at `metrics_only` with `pr-comment: "true"`.
 them, and decides none; HR stays 80 of 101, 1 unmeasured, 28 critical. Measured with
 `scripts/verdict_moves.py` at step 2; a number other than 0 means step 2 touched more than the
 summary, and is a stop.
+
+**Observed 2026-12-17**, on `askback-action#4`, a throwaway pull request from a branch of
+`askback-action` (not a fork), closed unmerged.
+
+| Push | Run number | Run id | Commit |
+|---|---|---|---|
+| 1 | 15 | 49973128277 | `cb06a6b` |
+| 2 | 16 | 49973409990 | `bb63b46` |
+
+The pull request's comments held one comment whose body starts with the marker: id 7794721324,
+by `github-actions[bot]`, `created_at` 04:07:38Z, `updated_at` 04:09:48Z, first line
+`<!-- askback-action:comment key=leak-check run=16 -->`, the second run's number. The leak job's
+pull-request step, which fetches the posted comment with `gh api` and greps its body for the leaky
+agent's values and reply fragments, was green on both runs. Released as askback 0.7.0 (`f11f800`)
+and `askback-action` `v2.3.0` (`ac7ae9b`), with `v2` moved to it (release run 49975764958).
+**Not shown:** a fork's pull request on GitHub. The fork path is tested against the local fake API
+only.
 
 ## 3.7 Evaluator plugin discovery
 

@@ -7,6 +7,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Changed
+
+- The README's GitHub Actions example says `pr-comment` keeps one comment, updated on each run,
+  which is true from `askback-action` v2.3.0. Docs only; it moves no verdict.
+
 ## [0.7.0] - 2026-12-16
 
 ### Breaking

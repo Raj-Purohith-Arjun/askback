@@ -153,7 +153,7 @@ sign-in hook, or your own in Python).
 ```yaml
 permissions:
   contents: read
-  pull-requests: write   # only for pr-comment: "true"
+  pull-requests: write   # only for pr-comment: "true": one comment, updated on each run
 steps:
   - uses: Raj-Purohith-Arjun/askback-action@v2
     with:
