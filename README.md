@@ -83,6 +83,10 @@ guess marked. These are real messages: at most 10 over HTTP. For a Socket.IO ser
 [its options](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/quickstart.md#writing-a-config-with-askback-init).
 
 ```bash
+# The URL is the endpoint your agent's chat API listens on: the one a client POSTs a message to.
+askback init https://HOST/api/chat
+
+# --header is only for an agent that needs authentication; leave it off for one that does not.
 askback init https://HOST/api/chat --header 'Authorization: Bearer ${AGENT_TOKEN}'
 ```
 
@@ -150,19 +154,34 @@ sign-in hook, or your own in Python).
 
 **GitHub Actions.**
 
+A whole workflow, to save as `.github/workflows/askback.yml`:
+
 ```yaml
-permissions:
-  contents: read
-  pull-requests: write   # only for pr-comment: "true": one comment, updated on each run
-steps:
-  - uses: Raj-Purohith-Arjun/askback-action@v2
-    with:
-      config: askback.yaml
+name: askback
+on:
+  pull_request:
+
+jobs:
+  askback:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write   # only for pr-comment: "true"
+    steps:
+      - uses: actions/checkout@v4
+      # Your agent: either start it here (for example `docker compose up -d`, then wait until it
+      # answers), or skip this and put the URL of a deployed agent in askback.yaml.
+      - uses: Raj-Purohith-Arjun/askback-action@v2
+        with:
+          config: askback.yaml
+          suites: smoke          # the built-in cases; drop this line to run your own suites
+          pr-comment: "true"     # off by default: one comment per pull request, updated on each run
 ```
 
-That is part of a job, not a whole workflow: before the askback step, check out your repository
-and start your agent, or point the config at a deployed one. A failed gate fails the step.
-[The Action's README](https://github.com/Raj-Purohith-Arjun/askback-action#readme) has the rest.
+The Action installs askback itself, so there is no `pip install` step; `@v2` runs askback 0.7.0.
+A failed gate fails the step. Take `pull-requests: write` out of `permissions` if you leave
+`pr-comment` off. [The Action's README](https://github.com/Raj-Purohith-Arjun/askback-action#readme)
+has the rest.
 
 **pytest.** Each case becomes a test, run all its `samples` times and judged on
 `min_passing_samples`. Unmeasured checks are warnings unless you pass
