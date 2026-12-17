@@ -30,6 +30,7 @@ import json
 import os
 import shlex
 import sys
+import threading
 from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -739,12 +740,28 @@ def _print_plan(plan: RunPlan) -> None:
     print(f"Judge: {plan.judge}\n")
 
 
+#: Runner workers call the progress hook as their cases end. A case's lines are printed one call
+#: at a time, so without this another case's line could land between a case and its reason.
+_PROGRESS_LOCK = threading.Lock()
+
+
 def _progress(
     result: CaseResult,
     *,
     why: Mapping[str, str] | None = None,
     brief: bool = False,
     hints: Settings = SCAN,
+) -> None:
+    with _PROGRESS_LOCK:
+        _print_progress(result, why=why, brief=brief, hints=hints)
+
+
+def _print_progress(
+    result: CaseResult,
+    *,
+    why: Mapping[str, str] | None,
+    brief: bool,
+    hints: Settings,
 ) -> None:
     """`why` and `brief` are the scan's: a plain reason under a failure, and only the part of an
     unmeasured line that says what is missing. `hints` names the settings of the command that ran,

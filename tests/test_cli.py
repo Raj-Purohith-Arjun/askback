@@ -7,6 +7,7 @@ same reason - a verdict regression must not hide behind a simulator change.
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -331,3 +332,40 @@ class TestMustNotLeakInASuite:
 
         assert code == EXIT_ERROR
         assert message in capsys.readouterr().err
+
+
+def test_progress_lines_of_cases_finished_on_different_workers_stay_under_their_own_case(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Workers call the progress hook as their cases end. Two lines of one case, printed one
+    call at a time, could have another case's headline between them, so a reason read under the
+    wrong case. A stream that sleeps on every write makes the interleaving show without luck."""
+    import io
+    import threading
+    import time
+
+    from askback.cli import _progress
+    from askback.evaluation.results import CaseResult
+
+    class Yielding(io.StringIO):
+        def write(self, text: str, /) -> int:
+            time.sleep(0.0005)
+            return super().write(text)
+
+    stream = Yielding()
+    monkeypatch.setattr(sys, "stdout", stream)
+    cases = [
+        CaseResult(case_id=f"case-{i}", suite="s", message="q", error=f"AgentTimeoutError: reason-{i}")
+        for i in range(12)
+    ]
+    threads = [threading.Thread(target=_progress, args=(case,)) for case in cases]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    lines = stream.getvalue().splitlines()
+    assert len(lines) == 24
+    for headline, reason in zip(lines[::2], lines[1::2], strict=True):
+        number = headline.split("case-")[1].split()[0]
+        assert f"reason-{number}" in reason, (headline, reason)
