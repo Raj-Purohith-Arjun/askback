@@ -1544,6 +1544,14 @@ Touches, corrected visibly (rule 8): add `tests/test_reporting.py`, `CHANGELOG.m
    and an e-mail and a phone number. On `push` (no pull request, so nothing is posted) it runs
    the action at `metrics_only` with `pr-comment: "true"`, then greps `comment-path` for each
    value and a fragment of the reply's fixed text, and fails the job on any match.
+   *Amended 2026-12-16:* the job runs on `pull_request` too, with `contents: read` and
+   `pull-requests: write`. On `push` nothing is posted, so the job could only read the text the
+   action meant to post, never the comment GitHub stored, which is what a public repository
+   shows. On a pull request from a branch of the repository it also fetches the posted comment
+   with `gh api`, fails if none with the job's marker is found, and greps its body the same way.
+   A fork's token is usually read-only, so on a fork's pull request only `comment-path` is checked.
+   `release.yml` grants `pull-requests: write` to its call of `test.yml`, since a called job cannot
+   get more than its caller gives.
    README: the `pr-comment` row and a permissions block:
 
    ```yaml
