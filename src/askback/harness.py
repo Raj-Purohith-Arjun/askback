@@ -54,7 +54,7 @@ from .core.config import (
     max_degraded,
     resolve_path,
 )
-from .core.errors import AskbackError, ConfigError
+from .core.errors import AskbackError, ConfigError, DatasetError
 from .datasets import SUPPORTED_SUFFIXES, TestCase, filter_cases, load_cases
 from .evaluation import safety_eval
 from .evaluation.engine import EvaluationEngine
@@ -385,7 +385,13 @@ def _suite_files(path: Path, suites: Sequence[str], *, explicit: bool) -> list[P
         else []
     )
     if SUITE not in wanted:
-        return own or [path]  # the loader says what is wrong with an empty or missing one
+        if not own and not path.exists():
+            raise DatasetError(
+                f"Dataset not found: {path}. The built-in cases need no dataset: run with "
+                "`--suite smoke` (in the GitHub Action, `suites: smoke`), or create the "
+                "folder `evaluation.dataset_dir` names."
+            )
+        return own or [path]  # the loader says what is wrong with an empty one
     if not own:
         return [path, SUITE_FILE] if explicit or wanted != {SUITE} else [SUITE_FILE]
     if any(filter_cases(load_cases(f), suites=[SUITE]) for f in own):

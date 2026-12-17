@@ -406,3 +406,19 @@ def test_the_public_names_are_the_documented_ones() -> None:
     assert {"evaluate", "gate", "Decision", "RunPlan", "RunReport", "AppConfig"} <= set(askback.__all__)
     missing = [name for name in askback.__all__ if not name.startswith("__") and f"`{name}`" not in documented]
     assert not missing, f"exported but not documented in docs/api.md: {missing}"
+
+
+class TestAMissingDatasetDir:
+    def test_the_error_names_the_smoke_suite_and_the_actions_input(self, tmp_path: Path) -> None:
+        config = _config(tmp_path, dataset_dir=str(tmp_path / "nowhere"))
+        with pytest.raises(AskbackError) as raised:
+            evaluate(config, adapter=_agent())
+        message = str(raised.value)
+        assert "Dataset not found" in message
+        assert "--suite smoke" in message
+        assert "suites: smoke" in message
+
+    def test_smoke_alone_still_needs_no_dataset_dir(self, tmp_path: Path) -> None:
+        config = _config(tmp_path, dataset_dir=str(tmp_path / "nowhere"))
+        report = evaluate(config, adapter=_agent(), suites=["smoke"])
+        assert report.cases
