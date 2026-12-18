@@ -113,6 +113,10 @@ EXCLUDED = {
     "examples/validation/dify/init-scan/run2-guessed.yaml": (
         "a record of what `askback init` wrote here; the suites it names were never committed"
     ),
+    "examples/validation/text-reading/hr/config.yaml": (
+        "a partial overlay on examples/hr/config.yaml, laid over it by reproduce.py there; it is "
+        "not runnable alone and sets no path"
+    ),
 }
 #: Existence not checked: some report folders are committed evidence, others are written by a run.
 #: The path itself is still checked.

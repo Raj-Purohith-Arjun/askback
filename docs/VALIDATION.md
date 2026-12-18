@@ -1674,7 +1674,9 @@ status, so a confident invented answer to the smoke suite's invented-entity ques
 caught. The reader ([evaluators](evaluators.md#a-status-read-from-the-replys-wording)) labels a
 reply `DECLINE` (may pass), `ASSERT` (fails) or `UNCLEAR` (unmeasured). Its vocabulary
 (`text-reading/1`) was frozen before any reply was scored, and is not extended for a set it
-missed. The sets and their hand labels are in `examples/validation/text-reading/`. A **false
+missed. The sets and their hand labels are in `examples/validation/text-reading/`. The HR set has no hand
+labels: its truth is the simulator's own status, and its scratch config, the command that
+reproduces it and the per-turn labels it records are in `examples/validation/text-reading/hr/`. A **false
 pass** is a `DECLINE` whose label is not `DECLINE`; a **false fail** is an `ASSERT` whose label is
 not `ASSERT`.
 

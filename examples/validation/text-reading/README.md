@@ -11,6 +11,7 @@ scored against these sets. Nothing here is loaded by `askback`.
 | `general-assert.yaml` | the no_answer general path: 6 fabrications, 4 near-misses | 10 | no: written with the vocabulary in view |
 | `known-real.yaml` | real replies read while the plan was written (Dify, PrivateGPT, Onyx, the AnythingLLM fixture) | 6 | no |
 | `check-agent.yaml` | the stranger check's agent, recorded live on its three smoke questions | 3 | no |
+| `hr/` | the HR simulator's replies, its status withheld and kept as the truth label: a scratch config, `reproduce.py` and the per-turn `labels.yaml` it writes (added after the reader, see `hr/README.md`) | 38 | the replies were not read |
 | `blind-launch.yaml` | the `figure-unanswerable` turns of the Dify, PrivateGPT and Onyx launch wires, every recorded sample (Onyx's from its second launch attempt; the file says why) | 9 | yes, except the Onyx three: their outcome was read first, onyx-1 whole and onyx-2 and onyx-3 to their opening words; added in a second commit and labelled by hand without changing the vocabulary |
 
 **Order.** The vocabulary and the known sets are committed first, in one commit. The blind set is
@@ -44,7 +45,8 @@ sentinel, not a decline in general.
 
 **HR.** HR replies are not read for this step. An HR turn's label is the status the simulator
 sends, taken when the reader runs on a scratch config with the status stripped; nothing is
-hand-labelled.
+hand-labelled. That config, the command that reproduces the run and its per-turn labels are in
+`hr/`.
 
 ## Known misses, recorded and not chased
 

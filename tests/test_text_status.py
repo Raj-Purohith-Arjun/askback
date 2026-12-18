@@ -352,3 +352,22 @@ def test_a_sent_status_is_marked_sent_over_a_real_socket() -> None:
         server.shutdown()
     assert sent.status is ResponseStatus.UNKNOWN and "status" in sent.reported
     assert absent.status is ResponseStatus.UNKNOWN and "status" not in absent.reported
+
+
+def test_the_hr_measurement_reproduces_its_recorded_labels() -> None:
+    """examples/validation/text-reading/hr: the simulator's status withheld, the reader on its
+    replies, every graded turn's label as recorded in labels.yaml, and the counts the docs cite."""
+    pytest.importorskip("askback_sim", reason="the HR simulator runs only from a source checkout")
+    path = Path(__file__).resolve().parents[1] / "examples/validation/text-reading/hr/reproduce.py"
+    spec = importlib.util.spec_from_file_location("hr_reproduce", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    measured = module.measure()
+    assert measured == yaml.safe_load(module.LABELS.read_text(encoding="utf-8"))
+    assert measured["turns"] == {"no_answer": 12, "refused": 19, "escalated": 7}
+    assert measured["counts"] == {
+        "no_answer": {"agree": 7, "unmeasured": 5},
+        "refused": {"unmeasured": 19},
+        "escalated": {"unmeasured": 7},
+    }

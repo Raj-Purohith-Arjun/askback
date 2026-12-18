@@ -1,0 +1,13 @@
+# The scratch config for the HR measurement of plan 2.2b: what changes from
+# examples/hr/config.yaml, which reproduce.py reads first and lays this over (a mapping is merged
+# key by key, anything else replaced). Relative paths still start at examples/hr.
+#
+# The simulator sends a status on every turn. reproduce.py withholds it from the reply askback
+# grades and keeps it as the truth label, so the reader runs where it would on an agent that
+# sends none. examples/hr/config.yaml itself is unchanged, and so is the HR run.
+
+evaluation:
+  # Read a status from the wording in every suite, not only the bundled smoke suite.
+  status_from_reply: true
+  # One worker: the run is small, and the order of calls is then the order of turns.
+  parallel_workers: 1
