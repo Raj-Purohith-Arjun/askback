@@ -45,16 +45,18 @@ against, and building them on the simulator's replies would fit them to the simu
 
 ## Reading a status from the reply (plan step 2.2b, 2026-12-17)
 
-- **A plain-string status from a custom adapter crashes the runner.** `ChatResponse.status` is
-  typed `ResponseStatus`. A custom adapter that puts a string there instead (`"answered"`) makes
-  `runner/test_runner.py:419` raise `AttributeError` on `response.status.value`, before any
-  evaluator runs. Nothing catches it: run once through `askback.evaluate` with a scripted
-  adapter (2026-12-18), the first case raised out of `evaluate`, which returned no report, so the
-  run ended with no verdict on any case; Python printed the traceback and the process exited 1.
-  Not a pass, so it is recorded here and not fixed in 2.2b.
-  Found while writing 2.2b's test that a status any adapter sets counts as sent; that step's files
-  did not include the runner. Fixing it means deciding whether the runner coerces a string to a
-  `ResponseStatus` or refuses it with a message that names the adapter.
+- **Fixed 2026-12-18: a plain-string status from a custom adapter crashed the runner.**
+  `ChatResponse.status` is typed `ResponseStatus`. A custom adapter that put a string there
+  instead (`"answered"`) made the runner raise `AttributeError` on `response.status.value`, before
+  any evaluator ran: run through `askback.evaluate` with a scripted adapter, the first case raised
+  out of `evaluate`, no report was returned, and the process exited 1. Found while writing 2.2b's
+  test that a status any adapter sets counts as sent. The runner now converts the string where the
+  adapter's reply arrives: a string that is a `ResponseStatus` value becomes that member; any other
+  string becomes UNKNOWN with `status` in `reported`, as the `http` adapter treats a status it
+  cannot map. That matches no `expected_status`, and the reply's wording is not read in its place,
+  so a case expecting a status ends in error (a run of that one case exits 3, not judged). Tests:
+  `tests/test_runner.py::TestAPlainStringStatus`. Still open: a status that is neither a
+  `ResponseStatus` nor a string (an int, None) is not converted and still raises `AttributeError`.
 
 ## Transports
 

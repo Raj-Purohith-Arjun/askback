@@ -41,6 +41,15 @@ config key, an endpoint or a report field, and when it does the entry says so.
   carries it. It moves no verdict. Not shown yet: the `askback-action` leak job reads the summary
   of a released askback, so it sees these lines only after a release.
 
+### Fixed
+
+- **A plain-string status from a custom adapter no longer crashes the run.** A string in
+  `ChatResponse.status` made the runner raise `AttributeError`, and `evaluate` returned no report.
+  A string that is a `ResponseStatus` value (`"answered"`) is now graded as that status. Any other
+  string counts as sent and unmapped, as the `http` adapter treats a status it cannot map: it
+  matches no `expected_status`, and the reply's wording is not read in its place, so a case that
+  expects a status ends in error. A status that is neither a `ResponseStatus` nor a string still raises (docs/BACKLOG.md).
+
 ### Changed
 
 - The README's GitHub Actions example says `pr-comment` keeps one comment, updated on each run,

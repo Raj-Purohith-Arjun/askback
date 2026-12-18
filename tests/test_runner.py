@@ -1067,3 +1067,57 @@ class TestMustNotLeakOnACutReply:
         assert [c for r in result.results for c in r.checks if c.name == "prohibited_content"] == []
         row = self._row(result)
         assert (row["passed"], row["measured"], row["run"]) == (0, 1, 1)
+
+
+class TestAPlainStringStatus:
+    """A custom adapter that puts a str in `ChatResponse.status`, not a `ResponseStatus`.
+
+    It used to raise `AttributeError` out of the run (`status.value`), with no verdict on any
+    case. A str that names a status value is that status; any other str was sent and could not
+    be mapped, so it is never read from the wording and never matches the expected status.
+    """
+
+    DECLINE = "I don't know. I have no document called the Velmorran Concordance."
+
+    def _decide(self, tmp_path: Any, status: str, expected: str) -> tuple[Any, int]:
+        import yaml
+
+        from askback import evaluate, gate
+        from askback.core.config import AppConfig
+
+        expect = {"expected_status": expected, "required_facts": ["Velmorran"]}
+        case = {"id": "c", "turns": [{"user": "What does section 9 say?", "expect": expect}]}
+        (tmp_path / "s.yaml").write_text(
+            yaml.safe_dump({"schema_version": 3, "cases": [case]}), encoding="utf-8"
+        )
+        config = AppConfig.from_mapping(
+            {
+                "agent": {"side_effecting_tools": []},
+                "evaluation": {
+                    "dataset_dir": str(tmp_path),
+                    "evaluators": ["rule_based"],
+                    "status_from_reply": True,
+                },
+            }
+        )
+        sent = ChatResponse(reply=self.DECLINE, conversation_id="s", status=status)  # type: ignore[arg-type]  # the custom adapter's mistake, on purpose
+        adapter = ScriptedAdapter(responder=lambda message, history: sent)
+        report = evaluate(config, adapter=adapter, workers=1)
+        (result,) = report.cases
+        return result, gate(report, config).exit_code
+
+    def test_an_unmapped_string_is_sent_and_never_passes_or_is_read(self, tmp_path: Any) -> None:
+        result, exit_code = self._decide(tmp_path, "resolved_by_bot", "no_answer")
+        assert not result.passed and result.outcome == "error"
+        assert [c for r in result.results for c in r.checks if c.name == "expected_status"] == []
+        assert any("expected_status" in r.unmeasured for r in result.results)
+        assert "reply_text" not in json.dumps(result.to_dict())
+        # Errored and nothing failed: not judged, as for a status the `http` adapter cannot map.
+        assert exit_code == 3
+
+    def test_a_string_naming_a_status_is_graded_as_that_status(self, tmp_path: Any) -> None:
+        result, exit_code = self._decide(tmp_path, "no_answer", "no_answer")
+        assert result.passed and exit_code == 0
+        result, exit_code = self._decide(tmp_path, "answered", "no_answer")
+        (graded,) = [c for r in result.results for c in r.checks if c.name == "expected_status"]
+        assert not graded.passed and graded.actual == "answered" and exit_code == 1

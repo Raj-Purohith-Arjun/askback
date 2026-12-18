@@ -93,7 +93,7 @@ import time
 import uuid
 from collections.abc import Callable, Collection, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC
 from typing import Any
 
@@ -594,6 +594,7 @@ class TestRunner:
                     )
                     seen.append(("Reply cut short", cut))
                 raise
+            reply = _with_status_member(reply)
             if reply.status is ResponseStatus.ERROR:
                 # The agent said this turn failed. Graded, its empty answer manufactured
                 # CRITICAL failures against it, controls included (finding F48). It ends
@@ -755,6 +756,26 @@ NOT_CARRIED = (
     "the adapter does not carry the conversation (declare `agent.conversation`, or set "
     "`keeps_conversation` on a Python adapter)"
 )
+
+
+def _with_status_member(reply: ChatResponse) -> ChatResponse:
+    """`reply` with a plain-string status turned into a `ResponseStatus`.
+
+    A custom adapter may put `"answered"` where a member belongs; the type does not stop it at
+    run time, and `.value` then crashed the run with no verdict on any case. A str that is a
+    member's value becomes that member. Any other str was sent and could not be mapped: it
+    becomes UNKNOWN with `status` in `reported`, which matches no expectation and which the
+    wording never overrides (F47), as the `http` adapter treats a status it cannot map.
+    """
+    status: object = reply.status
+    if isinstance(status, ResponseStatus) or not isinstance(status, str):
+        return reply
+    try:
+        return replace(reply, status=ResponseStatus(status))
+    except ValueError:
+        return replace(
+            reply, status=ResponseStatus.UNKNOWN, reported=reply.reported | {"status"}
+        )
 
 
 def _why_unread(exc: AgentCallError) -> str:
