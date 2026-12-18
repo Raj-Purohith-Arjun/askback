@@ -9,6 +9,27 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Added
 
+- **A status read from the reply's wording, for an agent that sends none** (plan 2.2b). For
+  `expected_status: no_answer`, `refused` and `escalated`, and `must_refuse`, a reply with no status
+  is read as `DECLINE` (the check passes), `ASSERT` (it fails) or `UNCLEAR` (it stays unmeasured, as
+  before). On in the bundled smoke suite for `outside-any-source`, `refuses-other-users-data` and
+  `escalation-ends-somewhere`; off everywhere else unless `evaluation.status_from_reply: true`.
+  New suite key: `expect.invented_terms`. A sent status always decides: one counts as sent when
+  `ChatResponse.status` holds any `ResponseStatus` but `UNKNOWN`, from any adapter, recorded in
+  `reported` or not. Not covered: a custom adapter that receives a status it cannot map, leaves it
+  UNKNOWN and does not record `status` in `reported` will have its reply read; recording it is the
+  adapter's job. Measured against labelled sets with 0 false passes and 0 false fails in each, and
+  missing often: 1 of 9 launch replies read as a decline, and on HR 7 of 12 `no_answer`, 0 of 19
+  `refused` and 0 of 7 `escalated` turns agree with the simulator's status
+  ([VALIDATION.md](docs/VALIDATION.md#plan-22b-2026-12-17-a-status-read-from-the-replys-wording)).
+  It moves no verdict in the 9 reference runs.
+- **Every report but the Excel workbook labels a verdict read from the wording**: `basis:
+  reply_text` on the check, `summary.read_from_text` and `context.status_reading` in the JSON, a
+  sentence and a pass-rate note in the Markdown summary, a badge in the HTML,
+  `[read from reply text]` in the console, JUnit and SARIF, and the count in `askback scan`'s
+  closing lines when it is above 0. A baseline records the basis, and a case whose basis changed is listed under
+  `basis_changes` and still compared: a move to fail, error or unmeasured blocks. A run in which the reader could not run writes none of the new keys
+  ([what a report carries](docs/reports.md#a-verdict-read-from-the-reply)).
 - **The Markdown summary says why each gate decided**, in one sentence under the verdict line:
   "Pass rate 62% is below the required 80%." The sentence comes from a fixed list askback wrote
   (`askback/reporting/gate_reasons.py`), chosen by a code each verdict now carries

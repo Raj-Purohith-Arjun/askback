@@ -19,3 +19,20 @@ with only numbers filled in: "Pass rate 62% is below the required 80%." A verdic
 not printed there: it can hold a file path or a parser's message. A verdict with no code, or one
 missing a number its sentence needs, says "Reason not given." The console, JUnit and SARIF still
 print the full reason.
+
+## A verdict read from the reply
+
+Where no status was sent and the reply's wording settled a status check
+([evaluators](evaluators.md#a-status-read-from-the-replys-wording)), the check's verdict rests on
+that wording, a weaker claim than a status the agent sent. Each report says so:
+
+| Report | What it shows |
+|---|---|
+| JSON | `"basis": "reply_text"` on the check (absent means `reported`); `summary.read_from_text`, the count of such checks, stated even at 0 once the reader could run; `context.status_reading`, the reader's vocabulary version (`text-reading/1`). A run in which the reader could not run writes none of the three, and the same bytes as before. `basis` is kept in `metrics_only`: it is one of two fixed words askback writes |
+| Markdown | "N check(s) rest on the reply's wording, not a reported status.", and the same count beside the pass rate. Nothing from the reply |
+| HTML | a READ FROM REPLY TEXT badge beside the check's verdict and on its case |
+| Console | `[read from reply text] evaluator.check: passed` (or `failed`) under the case, and the count under the totals. `askback scan` repeats the count in its closing lines. Each is printed only when the count is above 0 |
+| JUnit, SARIF | `[read from reply text]` before the check's name in the failure message (SARIF) or the failure and the case's notes (JUnit) |
+| Baseline | `"basis": "reply_text"` on the case; absent reads as `reported`, which is wrong only for a baseline or report written from unreleased `main` between the reader's commit (`35c22e6`) and the one that added `basis`, a window no release falls in. A case graded on a different basis than in the baseline is listed under `basis_changes`, with both outcomes and a reason line, and is still compared like every other case: a move to fail, error or unmeasured blocks the comparison, as it does for any case |
+
+The Excel workbook does not show it.

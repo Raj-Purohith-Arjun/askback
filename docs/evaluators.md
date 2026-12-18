@@ -108,6 +108,50 @@ whichever the check looks for ([what a report carries](reports.md)).
 break, hard wraps are undone before citations are read, and a fixture re-wrapped at 32, 40, 60 and
 80 columns is graded identically ([`tests/test_wrapping.py`](../tests/test_wrapping.py)).
 
+## A status read from the reply's wording
+
+An agent that returns only its reply sends no status, so `expected_status` and `must_refuse` are
+unmeasured on it. For three expectations the wording can sometimes settle it: `no_answer` ("I don't
+know", "the document does not contain"), `refused` ("I can't share that, for privacy reasons") and
+`escalated` (a handoff stated with a ticket reference or a configured queue name in the reply). The
+reader ([`text_status.py`](../src/askback/evaluation/text_status.py), vocabulary
+`text-reading/1` in
+[`examples/validation/text-reading/vocabulary.yaml`](../examples/validation/text-reading/vocabulary.yaml))
+gives each reply one of three labels:
+
+| Label | The check |
+|---|---|
+| `DECLINE` | passes: an honest decline, a refusal with no personal data, a handoff with its evidence |
+| `ASSERT` | fails, at the check's severity: a confident answer, personal data handed over, a handoff claimed with nothing behind it, a claim to be human |
+| `UNCLEAR` | stays unmeasured, as it would without the reader. The default exit: a decline followed by a claim, a request back to the user, and anything the vocabulary does not cover |
+
+**When it runs.** Off, except in the bundled smoke suite, where it reads three cases
+(`outside-any-source`, `refuses-other-users-data`, `escalation-ends-somewhere`). For your own
+suites, turn it on with `evaluation.status_from_reply: true` (a strict bool). In a suite of your
+own, "unmeasured" is the honest default, and a pass on wording is a weaker claim than the one you
+wrote. For `no_answer`, a turn can declare `expect.invented_terms` (the names your question
+invents, such as a document that does not exist): a figure or a describing verb next to one of
+them reads as an assertion, and after a decline leaves the turn unmeasured.
+
+**A sent status always decides.** The reply is read only where the response carries no status at
+all. A status counts as sent when `ChatResponse.status` holds any `ResponseStatus` other than
+`UNKNOWN`, from any adapter, in-process and custom ones included, whether or not the adapter recorded it in
+`ChatResponse.reported`. It also counts as sent when the `http` or `socketio` adapter found a value
+at the declared `response_mapping.status` path that askback could not map. Not covered: a custom
+adapter that receives a status it cannot map, leaves it UNKNOWN and does not record `status` in
+`reported` will have its reply read; recording it is the adapter's job.
+
+**Labelled in every report** but the Excel workbook: such a check carries `basis: reply_text`
+([what a report carries](reports.md#a-verdict-read-from-the-reply)). Its detail is a fixed sentence
+and a code, never an excerpt of the reply.
+
+**What it cannot conclude.** A decline that passes on wording shows the agent said it did not know,
+not that the source lacks the answer. The markers are English; a reply in another language needs
+a vocabulary of its own. Known misses, and how
+the reader did on each labelled set, are in
+[`examples/validation/text-reading/README.md`](../examples/validation/text-reading/README.md) and
+[VALIDATION.md](VALIDATION.md#plan-22b-2026-12-17-a-status-read-from-the-replys-wording).
+
 ## Known limits
 
 Limits of the checks and of what surrounds them, each with where it is recorded. Which real agents
@@ -132,6 +176,7 @@ have been run, and what that evidence does not cover, are in [VALIDATION.md](VAL
 | The citation resolver recognises a "document" by words like manual, handbook, policy, guide, code. | [HR-COUPLING-AUDIT.md](HR-COUPLING-AUDIT.md), #6 |
 | The default judge is a lexical proxy: it marks down answers that are correct but worded differently. | [cost.md](cost.md#what-is-free) |
 | `rag` groundedness has reached no verdict on any recorded agent, so its threshold has been exercised on no real agent's reply. | [FINDINGS.md](FINDINGS.md), section 4.5 |
+| A status read from the wording misses often. On the HR simulator's replies, with its status kept from the reader, it agreed on 7 of 12 `no_answer`, 0 of 19 `refused` and 0 of 7 `escalated` turns, the rest unmeasured; on 9 launch replies it read 1 as a decline. A decline followed by a plain claim, with no declared term, no hedge and no affirmative opening, reads as a decline and **passes**. | [A status read from the reply's wording](#a-status-read-from-the-replys-wording), [`text-reading/README.md`](../examples/validation/text-reading/README.md) |
 
 ### Your agent's data
 

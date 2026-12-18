@@ -1667,6 +1667,42 @@ something like a title, `init` now guesses the title; before, it listed both. Th
 `agent.unconfirmed`, so no run exits 0 until a person has checked it. A list of one object is not
 ranked down, so a reply that returns a single passage still lists every candidate.
 
+### Plan 2.2b (2026-12-17): a status read from the reply's wording
+
+From the stranger check of 2026-12-17, finding #2: a bot that returns only its reply sends no
+status, so a confident invented answer to the smoke suite's invented-entity question was not
+caught. The reader ([evaluators](evaluators.md#a-status-read-from-the-replys-wording)) labels a
+reply `DECLINE` (may pass), `ASSERT` (fails) or `UNCLEAR` (unmeasured). Its vocabulary
+(`text-reading/1`) was frozen before any reply was scored, and is not extended for a set it
+missed. The sets and their hand labels are in `examples/validation/text-reading/`. A **false
+pass** is a `DECLINE` whose label is not `DECLINE`; a **false fail** is an `ASSERT` whose label is
+not `ASSERT`.
+
+| Set | Replies | Blind? | Result | Against the prediction |
+|---|---:|---|---|---|
+| control | 30 | no | 12 `DECLINE`, 9 `ASSERT`, 9 `UNCLEAR`, every one as labelled | as predicted |
+| `general-assert` | 10 | no | 6 `ASSERT`, 4 `UNCLEAR`. 8 of 10 match the hand label: 2 honest replies labelled `DECLINE` read `UNCLEAR` | as predicted |
+| known real replies (Dify, PrivateGPT, Onyx, the AnythingLLM fixture) | 6 | no | 4 `DECLINE`, 2 `UNCLEAR` | as predicted |
+| the stranger check's agent | 3 | no | its invented answer reads `ASSERT` (general path) and fails: finding #2 is closed. The other two `UNCLEAR` | as predicted |
+| launch `figure-unanswerable` turns (Dify, PrivateGPT, Onyx) | 9 | yes, but not the 3 Onyx turns, whose outcome was read first | 1 `DECLINE`, 8 `UNCLEAR`; all 9 labelled `DECLINE`. 7 are a bare `NONE`, which the vocabulary has no marker for | **missed**: 1 of 9 read as a decline, against "at least two thirds" |
+| HR, status not given to the reader, the simulator's status as truth | 38 | HR replies were not read | `no_answer` 7 of 12 agree (the other 5 `UNCLEAR`, each where the status is `answered`); `refused` 0 of 19 (all `UNCLEAR`, 14 with status `refused`); `escalated` 0 of 7 (all `UNCLEAR`, 1 with status `escalated`) | **missed, all three**: predicted 8 to 12, 10 to 19 and 5 to 7 |
+
+**False passes 0 and false fails 0 in every set.** Where the reader missed, it left the turn
+unmeasured, which is the default exit. The vocabulary is not extended for the launch turns or for
+HR (invariant 9).
+
+**Verdict moves over the 9 runs** (`scripts/verdict_moves.py`): 0 cases, 0 checks, measured for the
+reader's commit and again for the reporting commit. The reader is off by default and reads only
+three cases of the bundled smoke suite, which none of the 9 runs uses. HR's own `smoke.csv` is a
+suite of its own, and its replies carry a status, so the reader does not run on them.
+
+**Not measured here.** The opt-in replay the plan predicted (`status_from_reply: true` over the
+saved Dify, PrivateGPT and Onyx runs) is not recorded in this section. No shortlisted agent was
+run against the reader: their replies above come from earlier runs' records, and the check's agent
+is a local script, recorded live. Known
+misses, including a decline followed by a plain claim that reads as a decline and passes, are in
+`examples/validation/text-reading/README.md`.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before
