@@ -254,6 +254,22 @@ def infer(replies: Sequence[Reply], *, follow_up: Reply | None = None) -> Infere
     return Inference(kind, tuple(found.guesses), tuple(found.gaps))
 
 
+def holds_text(reply: Reply) -> bool:
+    """Whether one whole reply holds a field of several words that is not the question echoed.
+
+    What a 2xx must show before its request body counts as accepted: a body that is answered with
+    no text at all is not evidence that the agent read it.
+    Text inside typed items counts: it is there, even where its mapping must be declared.
+    """
+    if reply.ended not in WHOLE:
+        return False
+    kind = framing(reply.raw)
+    if kind is None:
+        return False
+    parsed = [frames(reply.raw, kind)]
+    return bool(_text_paths(parsed, [reply], _lists(_Found(), parsed)))
+
+
 def _text_paths(
     parsed: Sequence[Sequence[_Frame]], replies: Sequence[Reply], lists: Sequence[str]
 ) -> list[str]:

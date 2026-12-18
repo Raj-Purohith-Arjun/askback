@@ -1,5 +1,10 @@
 """Sending the few messages `askback init` learns from.
 
+A body counts as accepted when a 2xx answers it with text: a field of several words that is not
+the question. A 2xx with none is listed with the refused bodies and the next body is tried: a 2xx
+alone is not evidence that the agent read the body. (In the 2026-12-18 proof run, Open WebUI's
+200 to the first body was taken as acceptance and the `messages` body was never tried.)
+
 Copied from `tools/probe_agent.py`, which stays a single file that imports nothing from here. Every
 request may reach a real assistant, so the most that can be sent is known before the first one, and
 sending stops at the first answer that settles the question or shows that asking again cannot.
@@ -28,7 +33,7 @@ from urllib.parse import urlsplit
 from ..adapters.payload import fill
 from ..core.errors import ConfigError
 from ..core.hints import SCAN, remedy_for
-from .infer import WHOLE, Reply, framing, issued_id
+from .infer import WHOLE, Reply, framing, holds_text, issued_id
 
 #: Two different questions, so a value that merely repeats is easier to tell from one that varies.
 QUESTIONS = ("What can you help me with?", "How do I get started?")
@@ -259,9 +264,14 @@ def probe_http(
             out.problem = f"the agent could not be reached ({answer.error})"
             return out
         if 200 <= answer.status < 300:
+            problem, page = _unusable(reply), is_html_page(answer.content_type, answer.raw)
+            if not problem and not page and not holds_text(reply):
+                # Answered, but with nothing to read: not evidence that this body was taken.
+                refused.append(f"{name} ({answer.status}, no reply text)")
+                continue
             out.replies.append(reply)
-            out.problem, out.next_step = _unusable(reply), ""
-            if is_html_page(answer.content_type, answer.raw):
+            out.problem, out.next_step = problem, ""
+            if page:
                 out.problem, out.next_step = _PAGE, _NEXT_PAGE
             out.template = {**shape, **fields}
             out.evidence = f"{name} was accepted ({answer.status})"

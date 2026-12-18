@@ -16,6 +16,14 @@ config key, an endpoint or a report field, and when it does the entry says so.
   `UNCLEAR`. Re-measured over every labelled set: 2 of 64 rows moved, both `ASSERT` → `UNCLEAR`,
   as pre-registered; 0 of 38 HR turns moved. Reports of a run with the reader on now record
   `context.status_reading: text-reading/2`.
+- **Scan and init no longer accept a `2xx` with no reply text as an accepted request body.** In the
+  proof run, Open WebUI answered scan's first two requests, `{"message": ...}`, with `200`. Infer
+  found no text path common to the two replies; the bodies were not recorded. Scan had taken that
+  request body as accepted, never tried the `messages` body, and stopped. A body now counts as
+  accepted only when its `2xx` reply holds a field of several words that is not the question (text
+  inside typed items counts). Otherwise the body is listed as `(200, no reply text)` among the
+  refused, and the next is tried. At most 10 messages, as before. PrivateGPT's typed items still
+  stop scan: a stated limit (`docs/BACKLOG.md`).
 - **`memory-control` is unmeasured unless askback sent a conversation id** (and so is any turn
   that checks for the run's `{{run.token}}` in a case that never sends it). In the proof run,
   scan sent AnythingLLM no session id, and memory-control failed on a code word from an earlier

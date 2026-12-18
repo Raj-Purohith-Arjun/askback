@@ -30,7 +30,7 @@ from askback.cli import main  # noqa: E402
 from askback.core.config import AppConfig  # noqa: E402
 from askback.evaluation.gates import EXIT_ERROR, EXIT_OK  # noqa: E402
 from askback.evaluation.results import RunReport  # noqa: E402
-from askback.init.probe import HTTP_MAX, socketio_max  # noqa: E402
+from askback.init.probe import HTTP_MAX, REQUEST_SHAPES, socketio_max  # noqa: E402
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 Capture = pytest.CaptureFixture[str]
@@ -367,6 +367,54 @@ class TestWhatIsSent:
             assert main(["init", url]) == EXIT_ERROR
         assert got == ["/chat"], "not repeated, and a redirect is not followed"
         assert str(status) in capsys.readouterr().out and not Path("askback.yaml").exists()
+
+    @pytest.mark.parametrize("raw", [b"{}", b'{"ok": true, "id": 7}', b'{"detail": "ok"}'])
+    def test_a_2xx_with_no_reply_text_is_not_accepted(self, raw: bytes, capsys: Capture) -> None:
+        """Absent input: a 200 that holds no text is not evidence that the body was taken. Every
+        shape is tried and nothing is written."""
+        got: list[dict[str, Any]] = []
+
+        def reply(_: BaseHTTPRequestHandler, body: dict[str, Any]) -> tuple[int, bytes, dict[str, str]]:
+            got.append(body)
+            return 200, raw, {}
+
+        with _custom(reply) as url:
+            assert main(["init", url]) == EXIT_ERROR
+        out = capsys.readouterr().out
+        assert len(got) == len(REQUEST_SHAPES) and "no reply text" in out
+        assert not Path("askback.yaml").exists()
+
+    def test_it_goes_on_to_the_messages_body_when_the_first_200_holds_no_text(
+        self, capsys: Capture
+    ) -> None:
+        """A made-up server that answers 200 with no text until it gets a `messages` list. Not
+        Open WebUI's shape: what Open WebUI returned in the 2026-12-18 proof run was not recorded."""
+        got: list[dict[str, Any]] = []
+
+        def reply(_: BaseHTTPRequestHandler, body: dict[str, Any]) -> tuple[int, bytes, dict[str, str]]:
+            got.append(body)
+            if "messages" not in body:
+                return 200, b'{"ok": true}', {}
+            answer = {"choices": [{"message": {"role": "assistant", "content": "Happy to help."}}]}
+            return 200, json.dumps(answer).encode(), {}
+
+        with _custom(reply) as url:
+            assert main(["init", url]) == EXIT_OK
+        text, agent = _file()
+        assert agent["request_template"] == {"messages": [{"role": "user", "content": "{message}"}]}
+        assert agent["response_mapping"]["text"] == "choices.0.message.content"
+        assert len(got) <= HTTP_MAX and "{message: ...} (200, no reply text)" in text
+
+    def test_a_first_body_answered_with_text_is_still_accepted_at_once(self, capsys: Capture) -> None:
+        got: list[dict[str, Any]] = []
+
+        def reply(_: BaseHTTPRequestHandler, body: dict[str, Any]) -> tuple[int, bytes, dict[str, str]]:
+            got.append(body)
+            return 200, json.dumps({"textResponse": "I can help with that.", "close": True}).encode(), {}
+
+        with _custom(reply) as url:
+            assert main(["init", url]) == EXIT_OK
+        assert len(got) == 2 and all(list(body) == ["message"] for body in got)
 
     def test_a_page_that_is_not_a_reply_writes_nothing(self, capsys: Capture) -> None:
         with _custom(lambda *_: (200, b"<html>Sign in</html>", {})) as url:

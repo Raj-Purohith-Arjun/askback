@@ -184,7 +184,7 @@ it at an agent where a message does something you cannot undo.
 
 | Target | What is sent | At most |
 |---|---|---|
-| HTTP | `POST`s. Up to 8 common request bodies asking "What can you help me with?", until one is accepted; then "How do I get started?" in a fresh conversation; then, if the agent issued a session id, one request that sends it back | 10 messages |
+| HTTP | `POST`s. Up to 8 common request bodies asking "What can you help me with?", until one is accepted: answered `2xx` with a field of several words that is not the question (a `2xx` with no such text is listed as refused, and the next body is tried); then "How do I get started?" in a fresh conversation; then, if the agent issued a session id, one request that sends it back | 10 messages |
 | Socket.IO, with `--socketio --event NAME` | Up to 5 common payload shapes on that event, until one is answered | 5 messages |
 | Socket.IO, with `--socketio --guess-events` | The same 5 shapes on each of 9 common event names | 45 messages |
 

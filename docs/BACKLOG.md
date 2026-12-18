@@ -58,6 +58,17 @@ against, and building them on the simulator's replies would fit them to the simu
   `tests/test_runner.py::TestAPlainStringStatus`. Still open: a status that is neither a
   `ResponseStatus` nor a string (an int, None) is not converted and still raises `AttributeError`.
 
+## Scan reach (the 2026-12-18 proof run)
+
+- **A scan flag that declares `response_mapping.text`.** Since the 2026-12-18 fix, scan no longer
+  accepts a `2xx` with no reply text, and tries the next body. Two agents still stop before the
+  smoke suite for a reason no inference should settle. PrivateGPT puts its text in a list of typed
+  items whose position moves, which needs `{path, select, field, join}`. Open WebUI is predicted
+  to put multi-word text in two fields (`content` and `reasoning_content`), and infer does not
+  choose between fields by name. Both need the person to say where the text is. The
+  flag would be a declaration, not a guess. It waits because it adds to the CLI surface, and the
+  workaround (`askback init`, then edit the file) already exists.
+
 ## Transports
 
 - **Plain WebSocket.** Deferred from plan step 2.0 on 2026-12-02. No agent in
