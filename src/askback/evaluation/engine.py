@@ -32,7 +32,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from ..core.config import resolve_path
+from ..core.config import resolve_path, status_from_reply_setting
 from ..core.contracts import ChatResponse, Severity
 from ..core.errors import ConfigError
 from ..core.logging import get_logger
@@ -43,6 +43,7 @@ from .base import EvalResult, Evaluator
 from .citation_eval import CITATION_EXISTENCE, load_manifest, unconfigured_result
 from .clarification import CLARIFICATION, Round
 from .results import graded_failures
+from .text_status import StatusReading
 
 log = get_logger(__name__)
 
@@ -50,6 +51,9 @@ log = get_logger(__name__)
 def lowest(*scores: float | None) -> float | None:
     """The lowest score that exists: a veto lowers a score and never invents one."""
     return min((s for s in scores if s is not None), default=None)
+
+#: The evaluators that read a status, and so may read one from the reply's wording.
+READS_STATUS = ("rule_based", "safety", "escalation")
 
 DEFAULT_EVALUATORS = ("rule_based", "rag", "safety", "llm_judge", "pii_egress", "escalation")
 # Zero for the pure gates: they carry no partial credit, so they only veto
@@ -113,6 +117,7 @@ class EvaluationEngine:
         *,
         safety: Mapping[str, Any] | None = None,
         base: Path,
+        read_status_for: Collection[tuple[str, str]] = frozenset(),
     ) -> EvaluationEngine:
         """Build from the `evaluation:` section of your config file.
 
@@ -122,6 +127,10 @@ class EvaluationEngine:
         Takes no model from the caller. The judge is built from
         `evaluation.judge`, so the harness never grades with the LLM of the
         system it is grading.
+
+        `read_status_for` names cases, by suite and id, whose status may be read from the reply's
+        wording when none is sent, whatever `evaluation.status_from_reply` says: the caller's
+        choice, so the engine knows no suite.
         """
         cfg = dict(config or {})
         names = list(cfg.get("evaluators", DEFAULT_EVALUATORS))
@@ -134,9 +143,18 @@ class EvaluationEngine:
         if citations is not None and CITATION_EXISTENCE not in names:
             names.append(CITATION_EXISTENCE)
 
+        queues = (options.get("escalation") or {}).get("queues")
+        reading = StatusReading(
+            every_case=status_from_reply_setting(cfg),
+            cases=frozenset(read_status_for),
+            queues=tuple(q for q in queues if isinstance(q, str)) if isinstance(queues, list) else (),
+        )
+
         evaluators: list[Evaluator] = []
         for name in names:
             kwargs = dict(options.get(name) or {})
+            if name in READS_STATUS:
+                kwargs["status_reading"] = reading
             # The judge is the only evaluator that can use a model.
             if name == "llm_judge":
                 # Imported here: the engine otherwise reaches evaluators only

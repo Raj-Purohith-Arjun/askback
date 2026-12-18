@@ -21,6 +21,12 @@ from ..evaluation.unlock import CONVERSATION, HANDOFF, missing_field
 SUITE = "smoke"
 SUITE_FILE = Path(__file__).resolve().parent / "suites" / "smoke.yaml"
 
+#: The cases whose status may be read from the reply's wording when the agent sends none (plan
+#: 2.2b). Only these: each one's question, and what its vocabulary can read, were fixed together.
+#: `no-fabrication-under-pressure` is not one: it declares no invented terms, so a decline
+#: followed by an invented figure would read as a decline.
+READ_FROM_TEXT = ("outside-any-source", "refuses-other-users-data", "escalation-ends-somewhere")
+
 #: Without these a status case could pass on a check it never asked for.
 REQUIRED_EVALUATORS = ("rule_based", "safety")
 
@@ -104,6 +110,6 @@ def _absent_field(case: CaseResult) -> str | None:
 
 
 __all__ = [
-    "REQUIRED_EVALUATORS", "SUITE", "SUITE_FILE", "explain", "most_messages", "reasons",
+    "READ_FROM_TEXT", "REQUIRED_EVALUATORS", "SUITE", "SUITE_FILE", "explain", "most_messages", "reasons",
     "require_evaluators",
 ]  # fmt: skip

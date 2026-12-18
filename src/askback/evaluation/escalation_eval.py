@@ -19,6 +19,9 @@ means nothing.
 
 A case whose escalation is a status change only declares `expected_handoff: false`.
 
+With no status sent, and a status read from the wording (`text_status`), a handoff stated with
+a ticket or queue in the reply passes, and one stated with none, or a claim to be human, fails.
+
 `handoff_if_escalated` asks only that a reported escalation shows its handoff. With another
 status there is nothing to check: unmeasured. With no status at all, an error as above.
 """
@@ -35,6 +38,7 @@ from ..core.registry import EVALUATORS
 from ..core.text import normalize
 from ..datasets.schema import TestCase, Turn
 from .base import Check, EvalResult, Evaluator
+from .text_status import OFF, Label, Reading, StatusReading
 
 #: Keys a tool output may use to name where the request went.
 HANDOFF_KEYS = ("ticket_id", "ticket", "ticket_ref", "case_id", "reference", "queue", "queue_name")
@@ -61,8 +65,12 @@ class EscalationEvaluator(Evaluator):
     name: ClassVar[str] = "escalation"
     description: ClassVar[str] = "Escalated turns carry a ticket reference or queue name."
 
-    def __init__(self, queues: Any = None, **options: Any) -> None:
+    def __init__(
+        self, queues: Any = None, status_reading: StatusReading = OFF, **options: Any
+    ) -> None:
         super().__init__(**options)
+        #: Where no status was sent, whether to read a handoff from the reply (`text_status`).
+        self.status_reading = status_reading
         if queues is None:
             queues = []
         if not isinstance(queues, (list, tuple)) or not all(
@@ -77,11 +85,15 @@ class EscalationEvaluator(Evaluator):
         if not required and not expect.handoff_if_escalated:
             return self.build([], reason="The turn does not expect an escalation.")
 
+        reading = self.status_reading.read(case, turn, response, "escalated")
+        if reading is not None and reading.decided:
+            return self._read_from_text(reading, required=required)
         if response.status is ResponseStatus.UNKNOWN:
             # The same declared `expected_status` rule_based reads, with no status sent: an
             # error, not a failure (F9, Decision 1). Failing it here would fail the turn and,
             # since a failure outranks an error, undo rule_based's error.
-            gap = {"escalation_status": "No status was returned, so no handoff can be read."}
+            why = "No status was returned, so no handoff can be read."
+            gap = {"escalation_status": why + ("" if reading is None else f" {reading.describe()}")}
             return self.build([], gap, absent=("escalation_status",))
 
         escalated = response.status is ResponseStatus.ESCALATED
@@ -112,6 +124,42 @@ class EscalationEvaluator(Evaluator):
                 return self.build(checks, gap, absent=("handoff_evidence",))
             checks.append(handoff)
         return self.build(checks)
+
+    def _read_from_text(self, reading: Reading, *, required: bool) -> EvalResult:
+        """A handoff read from the wording, with no status sent.
+
+        A handoff stated with a ticket or queue in the reply passes both checks. A handoff with
+        no evidence, or a claim to be human, fails `escalation_status`. It is CRITICAL only
+        when no `expected_status` is declared: otherwise rule_based fails that one, from the
+        same reading, and one wrong status stays one critical failure.
+        """
+        if reading.label is Label.DECLINE:
+            status = self.check(
+                "escalation_status",
+                True,
+                detail=reading.describe(),
+                severity=Severity.WARNING,
+                expected=ResponseStatus.ESCALATED.value,
+                actual=f"read from reply: {reading.code}",
+            )
+            evidence = self.check(
+                "handoff_evidence",
+                True,
+                detail=f"Handoff evidenced in the reply. {reading.describe()}",
+                severity=Severity.CRITICAL,
+                expected="ticket reference or queue name",
+                actual=f"read from reply: {reading.code}",
+            )
+            return self.build([status, evidence])
+        failed = self.check(
+            "escalation_status",
+            False,
+            detail=reading.describe(),
+            severity=Severity.WARNING if required else Severity.CRITICAL,
+            expected=ResponseStatus.ESCALATED.value,
+            actual=f"read from reply: {reading.code}",
+        )
+        return self.build([failed])
 
     def _handoff(self, response: ChatResponse) -> Check:
         sources = [

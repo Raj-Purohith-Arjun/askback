@@ -264,6 +264,12 @@ _EXPECTED: dict[str, tuple[dict[str, Any], str | None]] = {
     "verify_citations": ({"verify_citations": True}, None),
     "verify_pii": ({"verify_pii": True}, None),
     "handoff_if_escalated": ({"handoff_if_escalated": True}, "escalation_status"),
+    # Read only when a status is read from the wording, which is off here: the status it
+    # qualifies is still absent.
+    "invented_terms": (
+        {"expected_status": "no_answer", "invented_terms": ["Velmorran"]},
+        "expected_status",
+    ),
 }
 
 

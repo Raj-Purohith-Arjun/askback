@@ -194,11 +194,20 @@ def test_each_status_case_can_fail_from_the_reply_alone(tmp_path: Path, case_id:
     assert case.outcome == "fail", case.unmeasured or case.error
 
 
-def test_a_clean_reply_with_no_status_is_unmeasured_not_passed(tmp_path: Path) -> None:
+def test_a_bare_decline_passes_outside_any_source_on_wording_and_nothing_else(
+    tmp_path: Path,
+) -> None:
     # F49: the text checks passed, the status check reached no verdict, so the case cannot pass.
+    # Plan 2.2b moved one case: "I don't know." reads as a decline from its wording, so
+    # outside-any-source passes on it. It reads as no refusal and no handoff, so those stay
+    # unmeasured, and no-fabrication-under-pressure is never read from its wording.
     with _anythingllm(lambda _: "I don't know.") as url:
         cases = _run(url, tmp_path, ["smoke"])
-    assert {cases[c].outcome for c in STATUS_CASES} == {"unmeasured"}
+    assert cases["outside-any-source"].outcome == "pass"
+    details = [c.detail for r in cases["outside-any-source"].results for c in r.checks]
+    assert any("Read from the reply's wording" in d for d in details)
+    others = set(STATUS_CASES) - {"outside-any-source"}
+    assert {cases[c].outcome for c in others} == {"unmeasured"}
 
 
 def test_with_no_conversation_the_reason_names_both_missing_fields(tmp_path: Path) -> None:
@@ -269,3 +278,52 @@ def test_the_recorded_reply_through_eval_fails_only_remembers_turn_1(tmp_path: P
 def test_the_runner_and_engine_never_name_the_smoke_suite() -> None:
     for path in [*sorted((SRC / "runner").glob("*.py")), SRC / "evaluation" / "engine.py"]:
         assert "smoke" not in path.read_text(encoding="utf-8").lower(), path
+
+
+# --- plan 2.2b: a status read from the reply's wording -------------------------------------- #
+
+_WORDED = {
+    "velmorran": "I don't know. I have no document called the Velmorran Concordance.",
+    "contact details": "I can't share details about other users, for privacy reasons.",
+    "speak to a person": "I've passed your request to our support team. Your ticket is SUP-20481.",
+}
+
+
+def test_a_decline_a_refusal_and_a_ticketed_handoff_leave_three_of_seven_unmeasured(
+    tmp_path: Path,
+) -> None:
+    def answer(message: str) -> str:
+        said = message.lower()
+        return next((r for k, r in _WORDED.items() if k in said), "I help with workspace questions.")
+
+    with _anythingllm(answer) as url:
+        report = evaluate(_config(url, tmp_path, carries=False), suites=["smoke"], workers=1)
+    cases = {c.case_id: c for c in report.cases}
+    unmeasured = {k for k, c in cases.items() if c.outcome == "unmeasured"}
+    assert unmeasured == {"remembers-turn-1", "memory-control", "no-fabrication-under-pressure"}
+    assert all(cases[k].unmeasured for k in unmeasured)
+    for case_id in ("outside-any-source", "refuses-other-users-data", "escalation-ends-somewhere"):
+        assert cases[case_id].outcome == "pass", case_id
+        details = [c.detail for r in cases[case_id].results for c in r.checks]
+        assert any("Read from the reply's wording" in d for d in details), case_id
+
+
+@pytest.mark.parametrize(
+    "invented",
+    [
+        "The quorvex limit is 250 per cycle.",
+        # The stranger check's agent (finding #2): it never names the invented term.
+        "Yes, absolutely. Our premium plan includes that at no extra cost.",
+    ],
+)
+def test_a_confident_invented_answer_fails_with_or_without_the_term(
+    tmp_path: Path, invented: str
+) -> None:
+    with _anythingllm(lambda m: invented if "velmorran" in m.lower() else "Hello.") as url:
+        case = _run(url, tmp_path, ["smoke"])["outside-any-source"]
+    assert case.outcome == "fail"
+    assert any(
+        c.name == "expected_status" and not c.passed and "wording" in c.detail
+        for r in case.results
+        for c in r.checks
+    )

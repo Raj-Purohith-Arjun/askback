@@ -677,9 +677,16 @@ def reported_fields(payload: Any, mapping: Mapping[str, str]) -> frozenset[str]:
 
     A list counts when its path holds a list, empty included; a string when its path holds
     a non-empty one. A missing path or a null is not a report of "none".
+
+    `status` counts when `response_mapping.status` is declared and its path holds a value other
+    than null or the empty string: any string (" " included), number, boolean, list or mapping,
+    whether or not `status_from` can map it. The agent made a claim, so its reply's wording is
+    not read in its place (`evaluation/text_status.py`, F47). It does not count when no path is
+    declared (nothing was looked up), or when the path leads nowhere, holds null or holds "".
     """
     lists = (("retrieved", "retrieved"), ("tool_calls", "tools"), ("citations", "citations"))
     strings = (("route", "route"), ("intent", "intent"), ("conversation_id", "session"))
+    status = read(payload, mapping, "status")
     return frozenset(
         [name for name, key in lists if isinstance(read(payload, mapping, key), list)]
         + [
@@ -687,6 +694,7 @@ def reported_fields(payload: Any, mapping: Mapping[str, str]) -> frozenset[str]:
             for name, key in strings
             if isinstance(value := read(payload, mapping, key), str) and value
         ]
+        + (["status"] if status is not MISSING and status is not None and status != "" else [])
     )
 
 

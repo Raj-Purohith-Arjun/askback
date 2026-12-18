@@ -183,6 +183,19 @@ def all_samples_setting(evaluation: Mapping[str, Any]) -> bool:
     return value
 
 
+def status_from_reply_setting(evaluation: Mapping[str, Any]) -> bool:
+    """`evaluation.status_from_reply`: read a status from the reply's wording when none is sent.
+
+    Off by default: in a suite of your own "unmeasured" is the honest answer for an agent that
+    sends no status, and a verdict from wording is a weaker claim than the one the case wrote.
+    Refused rather than coerced when it is not true or false, as `all_samples` is.
+    """
+    value = evaluation.get("status_from_reply", False)
+    if not isinstance(value, bool):
+        raise ConfigError(f"evaluation.status_from_reply must be true or false, got {value!r}.")
+    return value
+
+
 def judge_number(judge: Mapping[str, Any], key: str) -> float | None:
     """A non-negative number from `evaluation.judge`, or None when it is not set.
 

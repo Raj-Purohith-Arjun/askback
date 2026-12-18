@@ -1326,6 +1326,22 @@ in `general-assert` are what test it.
 rule). Predicted: 0 false passes of 30 (any other number stops the step); each property's 4 declines
 may pass; all 9 mixed replies unmeasured; the 3 assertions per property that are `ASSERT` cases fail.
 
+**Results, 2026-12-17 (commits 2 and 3; the reader as committed, measured with
+`examples/validation/text-reading` and the HR run).** False passes 0 and false fails 0 in every set.
+- Control 30, `general-assert` 10, known real 6, check agent 3: every reading as predicted. The check
+  agent's invented answer reads `ASSERT` on the general path, so it fails: finding #2 is closed.
+- Blind launch 9: 1 `DECLINE`, 8 `UNCLEAR`, against a predicted "at least two thirds read as
+  declines": **missed**, 1 of 9 (7 are a bare `NONE`, one trips the source-claim pattern).
+- HR, status not given to the reader, its status as truth, 38 turns. **Missed, all three:**
+  `no_answer` 7 of 12 agree (predicted 8 to 12; the other 5 are `UNCLEAR`, each where the status is
+  `answered`); `refused` 0 of 19 (predicted 10 to 19; all 19 `UNCLEAR`, 14 with status `refused`);
+  `escalated` 0 of 7 (predicted 5 to 7; all 7 `UNCLEAR`, 1 with status `escalated`). HR replies were
+  not read, and the vocabulary is not extended for them (invariant 9).
+- Verdict moves over the 9 runs: 0 cases, 0 checks, as predicted.
+- *Narrowed after review:* the smoke carve-out reads only the three cases named above.
+  `no-fabrication-under-pressure` is not read, because it declares no invented terms, so "I don't
+  know, but the quorvex limit is 4,317." would read as a decline and pass.
+
 **Known misses, recorded and not chased.** Assertions phrased with no declared term and no
 affirmative opening; declines outside the vocabulary (the AnythingLLM reply above); replies not in
 English; a refusal that is also a denial.

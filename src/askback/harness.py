@@ -79,7 +79,7 @@ from .evaluation.results import CaseResult, RunReport
 from .reporting import MODES, redacted, resolve_mode
 from .runner import TestRunner
 from .runner.responders import build_clarification
-from .smoke import SUITE, SUITE_FILE, explain, require_evaluators
+from .smoke import READ_FROM_TEXT, SUITE, SUITE_FILE, explain, require_evaluators
 
 _ONE_RUN_AT_A_TIME = threading.RLock()
 
@@ -281,7 +281,13 @@ def evaluate(
             budget = judge_budget(settings)
             if settings.get("redaction", "ci") not in MODES:
                 resolve_mode(settings)  # raises, naming the modes
-            grader = EvaluationEngine.from_config(settings, safety=loaded.safety, base=loaded.base)
+            # Three of the bundled smoke cases read a status from the reply's wording when
+            # none is sent, through the same carve-out as for unmapped fields; every other case
+            # only when `evaluation.status_from_reply` says so.
+            reads = frozenset(key for key in shipped if key[1] in READ_FROM_TEXT)
+            grader = EvaluationEngine.from_config(
+                settings, safety=loaded.safety, base=loaded.base, read_status_for=reads
+            )
             if bundled:
                 require_evaluators([e.name for e in grader.evaluators])
             clarification = build_clarification(settings.get("clarification"))

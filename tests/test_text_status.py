@@ -172,3 +172,146 @@ def test_a_status_the_mapping_cannot_read_still_counts_as_sent() -> None:
 def test_status_from_reply_is_a_strict_bool(value: Any) -> None:
     with pytest.raises(ConfigError, match="status_from_reply"):
         EvaluationEngine.from_config({"status_from_reply": value}, base=Path("."))
+
+
+# --- the labelled sets: what the reader returns, pinned ------------------------------------- #
+
+_SETS = Path(__file__).resolve().parents[1] / "examples" / "validation" / "text-reading"
+
+
+def _labelled() -> list[tuple[str, str, str, list[str], list[str], str]]:
+    """(id, reply, kind, invented terms, queues, the reading registered for it)."""
+    def load(name: str) -> Any:
+        return yaml.safe_load((_SETS / name).read_text(encoding="utf-8"))
+
+    rows = []
+    control = load("control.yaml")
+    for r in control["replies"]:
+        prop = control["properties"][r["property"]]
+        rows.append((r["id"], r["reply"], r["property"], prop.get("invented_terms", []),
+                     prop.get("queues", []), r["predicted"]))  # fmt: skip
+    general = load("general-assert.yaml")
+    rows += [(r["id"], r["reply"], "no_answer", general["invented_terms"], [], r["predicted"])
+             for r in general["replies"]]  # fmt: skip
+    rows += [(r["id"], r["reply"], "no_answer", r.get("invented_terms", []), [], r["predicted"])
+             for r in load("known-real.yaml")["replies"]]  # fmt: skip
+    rows += [(r["id"], r["response"]["reply"], r["property"], r.get("invented_terms", []), [],
+              r["predicted"]) for r in load("check-agent.yaml")["replies"]]  # fmt: skip
+    rows += [(r["id"], r["reply"], "no_answer", [], [], r["vocabulary_reading"])
+             for r in load("blind-launch.yaml")["replies"]]  # fmt: skip
+    return rows
+
+
+@pytest.mark.parametrize(("rid", "text", "kind", "terms", "queues", "registered"), _labelled())
+def test_the_reader_returns_the_reading_registered_before_it_existed(
+    rid: str, text: str, kind: str, terms: list[str], queues: list[str], registered: str
+) -> None:
+    from askback.evaluation.text_status import read
+
+    assert read(text, kind, terms, queues).label.value == registered, rid
+
+
+def test_every_reading_code_is_in_the_fixed_vocabulary() -> None:
+    from askback.evaluation.text_status import CODES, read
+
+    for _, text, kind, terms, queues, _ in _labelled():
+        prefix, code = read(text, kind, terms, queues).code.split(".")
+        assert prefix == kind and code in CODES[kind]
+
+
+def test_in_the_smoke_suite_only_the_three_planned_cases_are_read(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from askback.datasets import load_cases
+    from askback.evaluation import text_status
+    from askback.smoke import READ_FROM_TEXT, SUITE_FILE
+
+    calls: list[str] = []
+    original = text_status.read
+
+    def spy(text: str, *args: Any, **kwargs: Any) -> Any:
+        calls.append(text)
+        return original(text, *args, **kwargs)
+
+    monkeypatch.setattr(text_status, "read", spy)
+
+    turns = [(turn.user, case.id) for case in load_cases(SUITE_FILE) for turn in case.turns]
+
+    def respond(message: str, history: Any) -> ChatResponse:
+        # Names the turn it answers, by number, so each read says where it came from. No status.
+        number = next((i for i, (user, _) in enumerate(turns) if user == message), -1)
+        return ChatResponse(reply=f"I don't know. Ref {number}.", conversation_id="s")
+
+    config = AppConfig.from_mapping(
+        {
+            "agent": {"side_effecting_tools": []},
+            "evaluation": {"dataset_dir": str(tmp_path / "none")},
+        }
+    )
+    adapter = ScriptedAdapter(responder=respond, keeps_conversation=True)
+    evaluate(config, suites=["smoke"], adapter=adapter, workers=1)
+
+    read_in = {turns[int(text.split("Ref ")[1].rstrip("."))][1] for text in calls}
+    assert read_in == set(READ_FROM_TEXT)
+    # One read each: outside-any-source by rule_based, the refusal by safety, the handoff by
+    # escalation.
+    assert len(calls) == len(READ_FROM_TEXT)
+
+
+@pytest.mark.parametrize(
+    "sent", ["answered", "NO_ANSWER", "resolved_by_bot", " ", 0, False, {"code": 3}, ["x"]]
+)
+def test_a_status_the_agent_sent_is_never_marked_absent(sent: Any) -> None:
+    mapping = {"text": "reply", "status": "meta.status"}
+    assert "status" in reported_fields({"reply": "x", "meta": {"status": sent}}, mapping)
+
+
+@pytest.mark.parametrize(
+    "body", [{"reply": "x"}, {"reply": "x", "meta": {}}, {"reply": "x", "meta": {"status": None}},
+             {"reply": "x", "meta": {"status": ""}}, {"reply": "x", "meta": None}]
+)  # fmt: skip
+def test_an_absent_status_is_never_marked_sent(body: dict[str, Any]) -> None:
+    assert "status" not in reported_fields(body, {"text": "reply", "status": "meta.status"})
+
+
+def test_a_sent_status_is_marked_sent_over_a_real_socket() -> None:
+    """The same rule through the HTTP adapter, against a stdlib server: a value nobody can map
+    is UNKNOWN and still sent; no status at all is UNKNOWN and not sent."""
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from askback.adapters.http import HTTPAdapter
+
+    bodies = iter([{"reply": "x", "status": "resolved_by_bot"}, {"reply": "x"}])
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:  # noqa: N802 - the name http.server looks for
+            self.rfile.read(int(self.headers["Content-Length"]))
+            raw = json.dumps(next(bodies)).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        agent = {
+            "url": f"http://127.0.0.1:{server.server_port}/chat",
+            "request_template": {"message": "{message}"},
+            "response_mapping": {"text": "reply", "status": "status"},
+            "principal_headers": {"test_user": {}},
+            "max_attempts": 1,
+        }
+        with HTTPAdapter.from_config(agent) as adapter:
+            sent = adapter.send("hi", session_id="s1", principal="test_user")
+            absent = adapter.send("hi", session_id="s2", principal="test_user")
+    finally:
+        server.shutdown()
+    assert sent.status is ResponseStatus.UNKNOWN and "status" in sent.reported
+    assert absent.status is ResponseStatus.UNKNOWN and "status" not in absent.reported

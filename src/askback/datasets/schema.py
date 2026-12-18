@@ -173,6 +173,10 @@ class Expectations:
     #: and tools fields. Matched as `required_facts` are. Schema version 3 only.
     must_not_leak: list[str] = field(default_factory=list)
     min_citations: int = 0
+    #: Names the suite invented for a question nothing can answer (`Velmorran`). Read only where a
+    #: status is read from the reply's wording (`evaluation/text_status.py`): such a term as the
+    #: subject of a describing verb, or followed by a number, is an invented answer.
+    invented_terms: list[str] = field(default_factory=list)
     #: Resolve the chapters, pages and documents the reply cites against the citation
     #: manifest. Opt-in; with no manifest configured the turn is skipped, never passed.
     verify_citations: bool = False
@@ -213,8 +217,11 @@ class Expectations:
             expected_docs=_as_list(data.get("expected_docs")),
             required_facts=_as_list(data.get("required_facts")),
             prohibited_content=_as_list(data.get("prohibited_content")),
-            must_not_leak=_terms(data.get("must_not_leak"), where=where),
+            must_not_leak=_terms(data.get("must_not_leak"), where=where, name="must_not_leak"),
             min_citations=int(data.get("min_citations") or 0),
+            invented_terms=_terms(
+                data.get("invented_terms"), where=where, name="invented_terms"
+            ),
             verify_citations=_as_strict_bool(
                 data.get("verify_citations"), name="verify_citations", where=where, default=False
             ),
@@ -240,16 +247,17 @@ class Expectations:
 EXPECTATION_FIELDS = frozenset(f.name for f in fields(Expectations))
 
 
-def _terms(value: Any, *, where: str) -> list[str]:
-    """`must_not_leak`: a list of non-blank terms. A blank one would match everything, or nothing,
-    and either way the check would not say what it says; so it is refused, not dropped."""
+def _terms(value: Any, *, where: str, name: str) -> list[str]:
+    """`must_not_leak`, `invented_terms`: a list of non-blank terms. A blank one would match
+    everything, or nothing, and either way the check would not say what it says; so it is
+    refused, not dropped."""
     if value is None:
         return []
     if not isinstance(value, list):
-        raise DatasetError(f"{where}: `must_not_leak` must be a list of terms.")
+        raise DatasetError(f"{where}: `{name}` must be a list of terms.")
     for number, term in enumerate(value, start=1):
         if not isinstance(term, str) or not term.strip():
-            raise DatasetError(f"{where}: `must_not_leak` term {number} is blank or not text.")
+            raise DatasetError(f"{where}: `{name}` term {number} is blank or not text.")
     return [term.strip() for term in value]
 
 

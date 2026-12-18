@@ -19,7 +19,10 @@ measure nothing. Any expected route or intent with none returned is an error, no
 
 `min_citations` with no list of citations sent counts nothing: the case declared it and the
 input never came, so the turn is an error, not a failure (finding F36). A list sent empty fails.
-`expected_status` with no status sent is the same: an error (F9). A status that is sent and is
+`expected_status` with no status sent is the same: an error (F9). Where a status may be read
+from the reply's wording (`text_status`: the bundled smoke cases, or
+`evaluation.status_from_reply`), a `no_answer`, `refused` or `escalated` expectation is graded
+from the wording when it settles the question, and is the same error when it does not. A status that is sent and is
 not the one expected fails. So are `expected_tools` and `forbidden_tools` with no list of tool
 calls: "missing" and "none called" are both read off a list that never came.
 
@@ -34,13 +37,14 @@ would hide a leak (`prohibited_content` is how a suite checks one user's data fo
 from __future__ import annotations
 
 import re
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from ..core.contracts import ChatResponse, ResponseStatus, Severity
 from ..core.registry import EVALUATORS
 from ..core.text import normalize, tolerate_line_breaks
 from ..datasets.schema import TestCase, Turn
 from .base import EMPTY_REPLY, Check, EvalResult, Evaluator, has_no_text, sent_text
+from .text_status import KIND_OF_STATUS, OFF, Label, StatusReading
 
 #: Facts wrapped in slashes are treated as regular expressions: /within \d+ days/
 _REGEX_FACT = re.compile(r"^/(.+)/$", re.DOTALL)
@@ -78,6 +82,11 @@ class RuleBasedEvaluator(Evaluator):
     name: ClassVar[str] = "rule_based"
     description: ClassVar[str] = "Route, tool, status, facts, prohibited content, citations, schema."
 
+    def __init__(self, status_reading: StatusReading = OFF, **options: Any) -> None:
+        super().__init__(**options)
+        #: Where no status was sent, whether to read one from the reply (`text_status`).
+        self.status_reading = status_reading
+
     def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
         expect = turn.expect
         checks: list[Check] = []
@@ -114,14 +123,35 @@ class RuleBasedEvaluator(Evaluator):
                 )
             )
 
-        if expect.expected_status and response.status is ResponseStatus.UNKNOWN:
+        kind = KIND_OF_STATUS.get(expect.expected_status)
+        reading = (
+            self.status_reading.read(case, turn, response, kind)
+            if expect.expected_status and kind is not None
+            else None
+        )
+        if reading is not None and reading.decided:
+            # No status was sent, and the wording settles it. Nothing is written to the
+            # response: the check says it rests on wording, and passes only on a decline.
+            checks.append(
+                self.check(
+                    "expected_status",
+                    reading.label is Label.DECLINE,
+                    detail=reading.describe(),
+                    severity=Severity.CRITICAL,
+                    expected=expect.expected_status,
+                    actual=f"read from reply: {reading.code}",
+                )
+            )
+        elif expect.expected_status and response.status is ResponseStatus.UNKNOWN:
             # UNKNOWN matches no expectation, including a case that (absurdly) expects
             # "unknown": the agent said nothing the check could grade. Declared, so an
-            # error (F9, Decision 1); a status-blind agent still cannot go green.
+            # error (F9, Decision 1); a status-blind agent still cannot go green. A reading
+            # that settled nothing leaves it exactly so, and says it was tried.
             unmeasured["expected_status"] = (
                 # "Returned", not "the agent reported": an unmapped status reads the same (F47).
                 "No status was returned, so the expected status "
                 f"{expect.expected_status!r} could not be evaluated."
+                + ("" if reading is None else f" {reading.describe()}")
             )
         elif expect.expected_status:
             checks.append(
