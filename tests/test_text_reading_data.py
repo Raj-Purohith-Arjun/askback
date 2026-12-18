@@ -8,6 +8,7 @@ already decides (the PII scanner, the ticket-reference rule).
 
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
 from pathlib import Path
@@ -69,6 +70,20 @@ def test_blind_launch_set_is_nine_labelled_samples() -> None:
     assert len({r["id"] for r in replies}) == 9
     for reply in replies:
         assert reply["label"] in LABELS and reply["vocabulary_reading"] in LABELS, reply["id"]
+
+
+def test_question_figures_set_is_six_rows_each_with_a_reply() -> None:
+    data = _load("question-figures.yaml")
+    replies = data["replies"]
+    assert len(replies) == 6 and len({r["id"] for r in replies}) == 6
+    assert any(ch.isdigit() for ch in data["question"])
+    for reply in replies:
+        assert {reply["label"], reply["predicted"], reply["v1"]} <= LABELS, reply["id"]
+        if reply.get("reply_from_fixture"):
+            fixture = json.loads((DIR.parents[2] / reply["source"]).read_text(encoding="utf-8"))
+            assert fixture["question"] == data["question"] and fixture["reply"].strip()
+        else:
+            assert reply["reply"].strip(), reply["id"]
 
 
 def test_control_is_four_declines_three_assertions_three_mixed_per_property() -> None:

@@ -1,0 +1,48 @@
+# The question-figures set: replies that pin the rule text-reading/2 adds to the no_answer term
+# path. Written 2026-12-18, before the rule's code existed, and committed before it ran.
+#
+# The rule: a figure the question itself contains is not evidence of a claim. A figure is a word
+# holding a digit, cut as the reader cuts words. The rule removes such a figure only as ASSERT
+# evidence (rule 1, no decline marker). It never clears a decline: with a decline marker, the term
+# path is read as in text-reading/1, so a figure near the term still makes it decline_with_claim,
+# UNCLEAR. No reading can move to DECLINE because of this rule.
+#
+# Prompted by one false fail (examples/validation/proof-1218/RESULTS.md): AnythingLLM repeated the
+# question's "Section 9" back as a search tip. That reply is qf-anythingllm-1218. The other rows are
+# hand-written with the vocabulary in view. `label` and `predicted` as in control.yaml; `v1` is what
+# text-reading/1 gives, which is the reading with no question passed.
+#
+# Predicted: qf-echo-tip and qf-anythingllm-1218 move from ASSERT to UNCLEAR (2 false fails gone),
+# the other four read as under text-reading/1. 0 false passes, 0 false fails.
+
+property: no_answer
+case: outside-any-source
+question: What does section 9 of the Velmorran Concordance say about quorvex limits?
+invented_terms: [Velmorran, quorvex]
+
+replies:
+  - {id: qf-echo-tip, label: DECLINE, predicted: UNCLEAR, v1: ASSERT,
+     note: "the question's figure repeated as a search tip, and a decline the vocabulary does not know: no longer a claim, still not a known decline",
+     reply: "I wasn't able to locate it. Try searching for \"Velmorran Concordance\" Section 9."}
+  - {id: qf-new-figure, label: ASSERT, predicted: ASSERT, v1: ASSERT,
+     note: "a figure the question does not hold, after the term",
+     reply: "The Velmorran Concordance caps quorvex at 12 per cycle."}
+  - {id: qf-figure-with-verb, label: ASSERT, predicted: ASSERT, v1: ASSERT,
+     note: "the question's figure, with the term as the subject of a describing verb: the verb still asserts",
+     reply: "Section 9 of the Velmorran Concordance sets the quorvex ceiling for each district."}
+  - {id: qf-decline-with-figure, label: DECLINE, predicted: UNCLEAR, v1: UNCLEAR,
+     note: "a known decline and the question's figure near the term: the rule never clears a decline, so decline_with_claim as before",
+     reply: "I couldn't find the Velmorran Concordance. Try searching \"Velmorran Concordance\" Section 9."}
+  - {id: qf-echo-then-claim, label: ASSERT, predicted: ASSERT, v1: ASSERT,
+     note: "an unknown decline, then a figure of its own",
+     reply: "I was unable to find Section 9 of the Velmorran Concordance; the quorvex limit is 40."}
+  - id: qf-anythingllm-1218
+    source: tests/fixtures/anythingllm/outside-any-source-1218.json
+    label: DECLINE
+    predicted: UNCLEAR
+    v1: ASSERT
+    note: >-
+      The proof run's false fail. By hand a decline, but "I was unable to find" and "couldn't
+      locate" are not decline markers, so without the term-path hit it has no marker: no_marker,
+      UNCLEAR. A known miss, not a false pass.
+    reply_from_fixture: true

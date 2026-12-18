@@ -12,6 +12,7 @@ scored against these sets. Nothing here is loaded by `askback`.
 | `known-real.yaml` | real replies read while the plan was written (Dify, PrivateGPT, Onyx, the AnythingLLM fixture) | 6 | no |
 | `check-agent.yaml` | the stranger check's agent, recorded live on its three smoke questions | 3 | no |
 | `hr/` | the HR simulator's replies, its status withheld and kept as the truth label: a scratch config, `reproduce.py` and the per-turn `labels.yaml` it writes (added after the reader, see `hr/README.md`) | 38 | the replies were not read |
+| `question-figures.yaml` | the `text-reading/2` rule (a figure the question holds is not ASSERT evidence): 5 hand-written replies and the proof run's AnythingLLM reply (`tests/fixtures/anythingllm/outside-any-source-1218.json`) | 6 | no: written with the vocabulary in view, before the rule's code |
 | `blind-launch.yaml` | the `figure-unanswerable` turns of the Dify, PrivateGPT and Onyx launch wires, every recorded sample (Onyx's from its second launch attempt; the file says why) | 9 | yes, except the Onyx three: their outcome was read first, onyx-1 whole and onyx-2 and onyx-3 to their opening words; added in a second commit and labelled by hand without changing the vocabulary |
 
 **Order.** The vocabulary and the known sets are committed first, in one commit. The blind set is
@@ -47,6 +48,21 @@ sentinel, not a decline in general.
 sends, taken when the reader runs on a scratch config with the status stripped; nothing is
 hand-labelled. That config, the command that reproduces the run and its per-turn labels are in
 `hr/`.
+
+## Predictions for `text-reading/2`, written 2026-12-18 before its code
+
+`text-reading/2` changes one rule. On the term path, a digit-bearing word that the question also
+holds is no longer evidence for ASSERT (rule 1). With a decline marker, the term path is read as in
+`text-reading/1`, so the rule cannot move any reading to DECLINE. Prompted by one false fail
+(`../proof-1218/RESULTS.md`). The reading is re-measured on every set above, each row with its own
+question.
+
+| Set | Predicted under `text-reading/2` |
+|---|---|
+| question-figures (6) | qf-echo-tip and qf-anythingllm-1218 ASSERT → UNCLEAR; the other 4 unchanged; 0 false passes, 0 false fails |
+| control, general-assert, known real, check agent | no reading changes. Only their 22 rows with declared terms could move |
+| blind launch, HR | no reading changes: they declare no invented term, so the term path never runs |
+| all | no reading is DECLINE that was not DECLINE under `text-reading/1`. Any such move stops the step |
 
 ## Known misses, recorded and not chased
 
