@@ -160,6 +160,43 @@ def test_the_reader_never_runs_when_a_status_was_sent(monkeypatch: pytest.Monkey
     assert calls == [DECLINE]
 
 
+def test_an_in_process_answered_status_decides_though_no_adapter_recorded_it() -> None:
+    from askback.adapters.in_process import InProcessAdapter
+    from askback.core.contracts import ChatRequest
+
+    class Engine:
+        def chat(self, request: ChatRequest) -> ChatResponse:
+            return ChatResponse(
+                reply=DECLINE, conversation_id=request.conversation_id,
+                status=ResponseStatus.ANSWERED,
+            )
+
+        def provenance(self) -> dict[str, str]:
+            return {"engine": "fake"}
+
+    with tempfile.TemporaryDirectory() as folder:
+        suite = Path(folder) / "s.yaml"
+        case = {"id": "c", "turns": [{"user": "What does section 9 say?", "expect": NO_ANSWER}]}
+        suite.write_text(yaml.safe_dump({"schema_version": 3, "cases": [case]}), encoding="utf-8")
+        config = AppConfig.from_mapping(
+            {
+                "agent": {"side_effecting_tools": []},
+                "evaluation": {
+                    "dataset_dir": folder,
+                    "evaluators": ["rule_based"],
+                    "status_from_reply": True,
+                },
+            }
+        )
+        report = evaluate(config, adapter=InProcessAdapter(Engine()), workers=1)
+    (result,) = report.cases
+    assert not result.passed
+    graded = found(result.results, "expected_status")
+    assert graded is not None and not graded.passed
+    assert graded.actual == "answered"
+    assert "wording" not in graded.detail
+
+
 def test_a_status_the_mapping_cannot_read_still_counts_as_sent() -> None:
     mapping = {"text": "reply", "status": "status"}
     assert "status" in reported_fields({"reply": "x", "status": "resolved_by_bot"}, mapping)

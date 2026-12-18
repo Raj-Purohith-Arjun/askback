@@ -15,10 +15,14 @@ scored, and are not extended to rescue a case (invariant 9): a phrase added late
 fixture and a recorded count. Their known misses are in that folder's README.
 
 The status is never faked. Nothing here writes `ChatResponse.status`. The reply is read only
-when the response carries no status at all (`StatusReading.applies`): a status read through the
-configured mapping decides, and one that was sent and could not be mapped is not replaced by
+when the response carries no status at all (`StatusReading.applies`). A status counts as sent
+when `ChatResponse.status` holds a value other than UNKNOWN, from any adapter, whether or not
+the adapter recorded it in `reported`, and it decides. It also counts as sent when it is UNKNOWN
+but `status` is in `reported`: one the agent sent and askback could not map is not replaced by
 the wording. With no `response_mapping.status` declared, nothing is looked up, so a status the
-agent may have sent is not known and the reply is read. A reading carries a code from a fixed
+agent may have sent is not known and the reply is read. Not covered: a custom adapter that
+receives a status it cannot map, leaves it UNKNOWN and does not record `status` in `reported`
+will have its reply read; recording it is the adapter's job. A reading carries a code from a fixed
 vocabulary, never an excerpt of the reply, so it adds nothing a report would have to redact
 (invariant 4).
 
@@ -320,8 +324,10 @@ class StatusReading:
     def applies(self, case: TestCase, response: ChatResponse) -> bool:
         """Whether this turn's status may be read: only when none was sent at all.
 
-        A status the agent sent and askback could not map is UNKNOWN too, but it is in
-        `reported`: the agent's own claim is not overridden by its text (F47).
+        Any value but UNKNOWN was sent, whatever `reported` says: an in-process or custom
+        adapter need not record it. A status the agent sent and askback could not map is
+        UNKNOWN too, but it is in `reported`: the agent's own claim is not overridden by its
+        text (F47).
         """
         if response.status is not ResponseStatus.UNKNOWN or "status" in response.reported:
             return False
