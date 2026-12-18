@@ -7,6 +7,24 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-18
+
+### Fixed
+
+- **`askback scan` gives a failure read from the reply's wording its own reason** (`fe9ca6b`).
+  Under a smoke case whose failed checks were all failed by a reading as `ASSERT`, the `why` line,
+  at the case and under the critical gate's offender, is now that code's fixed sentence, one for
+  each of the 5 `ASSERT` codes (`ASSERT_WHY` in `askback/evaluation/text_status.py`). On the
+  `no_answer` general path it reads "Its reply answered confidently about something no source
+  holds." 0.8.0 printed the suite's reason, which names a number or a reported status the reply
+  did not have.
+- **An unclear reading is named on the unmeasured line** (`fe9ca6b`). Where the wording was read
+  and settled nothing, a smoke case's unmeasured reason says "Read from the reply's wording:
+  unclear, so not measured." just before "Missing field: status". `askback scan`'s short line
+  starts with it, and the "What was missing" summary of a run with no verdict keeps it, so it now
+  counts those cases apart from ones whose wording was not read.
+  Both are wording only: they move no verdict in the 9 reference runs.
+
 ## [0.8.0] - 2026-12-18
 
 ### Breaking
