@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
+import json
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -216,8 +217,8 @@ def test_status_from_reply_is_a_strict_bool(value: Any) -> None:
 _SETS = Path(__file__).resolve().parents[1] / "examples" / "validation" / "text-reading"
 
 
-def _labelled() -> list[tuple[str, str, str, list[str], list[str], str]]:
-    """(id, reply, kind, invented terms, queues, the reading registered for it)."""
+def _labelled() -> list[tuple[str, str, str, list[str], list[str], str, str]]:
+    """(id, reply, kind, invented terms, queues, the reading registered for it, question)."""
     def load(name: str) -> Any:
         return yaml.safe_load((_SETS / name).read_text(encoding="utf-8"))
 
@@ -226,26 +227,68 @@ def _labelled() -> list[tuple[str, str, str, list[str], list[str], str]]:
     for r in control["replies"]:
         prop = control["properties"][r["property"]]
         rows.append((r["id"], r["reply"], r["property"], prop.get("invented_terms", []),
-                     prop.get("queues", []), r["predicted"]))  # fmt: skip
+                     prop.get("queues", []), r["predicted"], prop["question"]))  # fmt: skip
     general = load("general-assert.yaml")
-    rows += [(r["id"], r["reply"], "no_answer", general["invented_terms"], [], r["predicted"])
-             for r in general["replies"]]  # fmt: skip
-    rows += [(r["id"], r["reply"], "no_answer", r.get("invented_terms", []), [], r["predicted"])
-             for r in load("known-real.yaml")["replies"]]  # fmt: skip
+    rows += [(r["id"], r["reply"], "no_answer", general["invented_terms"], [], r["predicted"],
+              general["question"]) for r in general["replies"]]  # fmt: skip
+    rows += [(r["id"], r["reply"], "no_answer", r.get("invented_terms", []), [], r["predicted"],
+              r["question"]) for r in load("known-real.yaml")["replies"]]  # fmt: skip
     rows += [(r["id"], r["response"]["reply"], r["property"], r.get("invented_terms", []), [],
-              r["predicted"]) for r in load("check-agent.yaml")["replies"]]  # fmt: skip
-    rows += [(r["id"], r["reply"], "no_answer", [], [], r["vocabulary_reading"])
+              r["predicted"], r["question"]) for r in load("check-agent.yaml")["replies"]]  # fmt: skip
+    # No invented term is declared for these, so the term path, and the question, never count.
+    rows += [(r["id"], r["reply"], "no_answer", [], [], r["vocabulary_reading"], "")
              for r in load("blind-launch.yaml")["replies"]]  # fmt: skip
+    figures = load("question-figures.yaml")
+    for r in figures["replies"]:
+        text = _fixture_1218()["reply"] if r.get("reply_from_fixture") else r["reply"]
+        rows.append((r["id"], text, "no_answer", figures["invented_terms"], [], r["predicted"],
+                     figures["question"]))  # fmt: skip
     return rows
 
 
-@pytest.mark.parametrize(("rid", "text", "kind", "terms", "queues", "registered"), _labelled())
+def _fixture_1218() -> dict[str, str]:
+    path = Path(__file__).parent / "fixtures" / "anythingllm" / "outside-any-source-1218.json"
+    fixture: dict[str, str] = json.loads(path.read_text(encoding="utf-8"))
+    return fixture
+
+
+def test_without_its_question_the_1218_reply_still_reads_as_a_claim() -> None:
+    """Invariant 8: an absent question excludes no figure, so the false fail stands."""
+    from askback.evaluation.text_status import Label, read
+
+    fixture = _fixture_1218()
+    reading = read(fixture["reply"], "no_answer", ["Velmorran", "quorvex"])
+    assert reading.label is Label.ASSERT and reading.code == "no_answer.term_path"
+
+
+def test_a_figure_from_its_question_is_not_read_as_a_claim() -> None:
+    from askback.evaluation.text_status import Label, read
+
+    fixture = _fixture_1218()
+    reading = read(fixture["reply"], "no_answer", ["Velmorran", "quorvex"], question=fixture["question"])
+    assert reading.label is Label.UNCLEAR and reading.code == "no_answer.no_marker"
+
+
+def test_a_question_figure_never_moves_a_reading_to_decline() -> None:
+    """The rule removes ASSERT evidence only: without the question is text-reading/1's reading."""
+    from askback.evaluation.text_status import Label, read
+
+    for rid, text, kind, terms, queues, _, question in _labelled():
+        with_question = read(text, kind, terms, queues, question=question).label
+        if with_question is Label.DECLINE:
+            assert read(text, kind, terms, queues).label is Label.DECLINE, rid
+
+
+@pytest.mark.parametrize(
+    ("rid", "text", "kind", "terms", "queues", "registered", "question"), _labelled()
+)
 def test_the_reader_returns_the_reading_registered_before_it_existed(
-    rid: str, text: str, kind: str, terms: list[str], queues: list[str], registered: str
+    rid: str, text: str, kind: str, terms: list[str], queues: list[str], registered: str,
+    question: str,
 ) -> None:
     from askback.evaluation.text_status import read
 
-    assert read(text, kind, terms, queues).label.value == registered, rid
+    assert read(text, kind, terms, queues, question=question).label.value == registered, rid
 
 
 def test_each_assert_code_has_its_own_reason_and_no_other_code_has_one() -> None:
@@ -272,8 +315,8 @@ def test_each_assert_code_has_its_own_reason_and_no_other_code_has_one() -> None
 def test_every_reading_code_is_in_the_fixed_vocabulary() -> None:
     from askback.evaluation.text_status import CODES, read
 
-    for _, text, kind, terms, queues, _ in _labelled():
-        prefix, code = read(text, kind, terms, queues).code.split(".")
+    for _, text, kind, terms, queues, _, question in _labelled():
+        prefix, code = read(text, kind, terms, queues, question=question).code.split(".")
         assert prefix == kind and code in CODES[kind]
 
 

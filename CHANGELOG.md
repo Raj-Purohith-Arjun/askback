@@ -7,6 +7,16 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A figure the question holds is no longer read as a claim** (reader `text-reading/2`). On the
+  `no_answer` term path, a word holding a digit that the question also holds ("Section 9") is not
+  ASSERT evidence when the reply has no decline marker. After a decline it counts as before, so no
+  reading moves to `DECLINE`. The 2026-12-18 proof run's AnythingLLM reply, a false fail, now reads
+  `UNCLEAR`. Re-measured over every labelled set: 2 of 64 rows moved, both `ASSERT` → `UNCLEAR`,
+  as pre-registered; 0 of 38 HR turns moved. Reports of a run with the reader on now record
+  `context.status_reading: text-reading/2`.
+
 ## [0.8.1] - 2026-12-18
 
 ### Fixed

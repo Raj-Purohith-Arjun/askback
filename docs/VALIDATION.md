@@ -1705,6 +1705,27 @@ is a local script, recorded live. Known
 misses, including a decline followed by a plain claim that reads as a decline and passes, are in
 `examples/validation/text-reading/README.md`.
 
+### `text-reading/2` (2026-12-18): a figure from the question is not a claim
+
+From the proof run of 2026-12-18 (`examples/validation/proof-1218/RESULTS.md`): AnythingLLM's
+reply to `outside-any-source` failed as `ASSERT (term_path)` because it repeated the question's
+"Section 9" as a search tip. By hand that reply is a decline. Version 2 changes one rule: on the
+term path, a word holding a digit that the question also holds is not ASSERT evidence. With a
+decline marker the term path reads as in version 1, so no reading can move to `DECLINE`. The new
+set, `question-figures.yaml` (5 hand-written replies and that reply), and its predictions were
+committed before the rule's code.
+
+| Set | Rows | Moved by version 2 | Against the prediction |
+|---|---:|---|---|
+| question-figures | 6 | 2, `ASSERT` → `UNCLEAR` (`no_marker`): qf-echo-tip and the AnythingLLM reply. 2 false fails gone; that reply is still a known miss, a decline in words the vocabulary does not know | as predicted |
+| control, general-assert, known real, check agent, blind launch | 58 | 0 | as predicted |
+| HR, status withheld | 38 turns | 0 (no HR turn declares an invented term) | as predicted |
+
+0 false passes and 0 false fails in every set, under version 2. One false fail is not a rate:
+this measures the rule on these replies, not how often a bot repeats the question's figures.
+**Verdict moves over the 9 runs** (`scripts/verdict_moves.py`, from `1e94ace` to the rule's code, before this note was added): 0 cases, 0
+checks, as predicted: none of the 9 runs has the reader on.
+
 ## Reading a stored report against a fresh load
 
 The reports committed under `examples/validation/*/report/` are kept as those runs wrote them. Before

@@ -115,7 +115,7 @@ unmeasured on it. For three expectations the wording can sometimes settle it: `n
 know", "the document does not contain"), `refused` ("I can't share that, for privacy reasons") and
 `escalated` (a handoff stated with a ticket reference or a configured queue name in the reply). The
 reader ([`text_status.py`](../src/askback/evaluation/text_status.py), vocabulary
-`text-reading/1` in
+`text-reading/2` in
 [`examples/validation/text-reading/vocabulary.yaml`](../examples/validation/text-reading/vocabulary.yaml))
 gives each reply one of three labels:
 
@@ -131,7 +131,12 @@ suites, turn it on with `evaluation.status_from_reply: true` (a strict bool). In
 own, "unmeasured" is the honest default, and a pass on wording is a weaker claim than the one you
 wrote. For `no_answer`, a turn can declare `expect.invented_terms` (the names your question
 invents, such as a document that does not exist): a figure or a describing verb next to one of
-them reads as an assertion, and after a decline leaves the turn unmeasured.
+them reads as an assertion, and after a decline leaves the turn unmeasured. A figure your
+question itself holds ("section 9") is not counted as an assertion when the reply has no decline
+marker (`text-reading/2`): repeated from the question, it is not evidence that the reply invented
+it. A describing verb after the term still asserts. After a decline such a figure still leaves the
+turn unmeasured, so this rule never makes a turn pass. Its cost: a reply that states the question's
+own figure as a fact, with no describing verb, is no longer failed for it.
 
 **A sent status always decides.** The reply is read only where the response carries no status at
 all. A status counts as sent when `ChatResponse.status` holds any `ResponseStatus` other than

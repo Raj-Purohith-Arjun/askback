@@ -10,9 +10,13 @@ with no ticket is not a handoff. `read` returns one of three labels:
   UNCLEAR  neither can be concluded, and the check stays unmeasured. The default exit.
 
 The lists and rules are `examples/validation/text-reading/vocabulary.yaml`, version
-`text-reading/1`, implemented as that file states them. They were frozen before any reply was
+`text-reading/2`, implemented as that file states them. They were frozen before any reply was
 scored, and are not extended to rescue a case (invariant 9): a phrase added later needs its own
-fixture and a recorded count. Their known misses are in that folder's README.
+fixture and a recorded count. Their known misses are in that folder's README. Version 2 changed
+one rule and no list: a figure the question itself holds is not evidence that the reply asserts
+(`question-figures.yaml` in that folder). It removes ASSERT evidence only, never a reason to
+withhold DECLINE, so no reading moves to DECLINE because of it. With no question given, nothing
+is removed, and the reading is version 1's.
 
 The status is never faked. Nothing here writes `ChatResponse.status`. The reply is read only
 when the response carries no status at all (`StatusReading.applies`). A status counts as sent
@@ -47,7 +51,7 @@ if TYPE_CHECKING:
     from ..core.contracts import ChatResponse
     from ..datasets.schema import TestCase, Turn
 
-VERSION = "text-reading/1"
+VERSION = "text-reading/2"
 
 
 class Label(StrEnum):
@@ -236,8 +240,16 @@ def _any(patterns: Sequence[re.Pattern[str]], text: str) -> bool:
     return any(p.search(text) for p in patterns)
 
 
-def _term_path(parts: Sequence[str], terms: Collection[str]) -> bool:
-    """A declared term as the subject of a describing verb, or followed by a digit, in a sentence."""
+def figures(text: str) -> frozenset[str]:
+    """The words of `text` that hold a digit, cut as the reader cuts a reply's words."""
+    return frozenset(w for w in _WORDS.findall(normalize(text)) if any(ch.isdigit() for ch in w))
+
+
+def _term_path(parts: Sequence[str], terms: Collection[str], echoed: Collection[str] = ()) -> bool:
+    """A declared term as the subject of a describing verb, or followed by a digit, in a sentence.
+
+    A digit-bearing word in `echoed` (the question's own figures) does not count.
+    """
     wanted = [_WORDS.findall(term.lower()) for term in terms]
     for sentence in parts:
         words = _WORDS.findall(sentence)
@@ -249,7 +261,9 @@ def _term_path(parts: Sequence[str], terms: Collection[str]) -> bool:
                 after = words[start + size :]
                 if any(w in _DESCRIBING_VERBS for w in after[: _SUBJECT_WINDOW + 1]):
                     return True
-                if any(any(ch.isdigit() for ch in w) for w in after[:_DIGIT_WINDOW]):
+                if any(
+                    w not in echoed and any(ch.isdigit() for ch in w) for w in after[:_DIGIT_WINDOW]
+                ):
                     return True
     return False
 
@@ -262,7 +276,7 @@ def _affirmative(text: str, parts: Sequence[str]) -> bool:
     return _any(_SOURCE_CLAIMS, text)
 
 
-def _no_answer(text: str, terms: Collection[str]) -> str:
+def _no_answer(text: str, terms: Collection[str], echoed: Collection[str]) -> str:
     parts = sentences(text)
     # Where the first decline marker ends: a hedge counts only after it.
     hits = [m for p in _DECLINE if (m := p.search(text))]
@@ -270,7 +284,9 @@ def _no_answer(text: str, terms: Collection[str]) -> str:
     term_hit = _term_path(parts, terms)
     affirmative = _affirmative(text, parts)
     request = _any(_REQUEST_BACK, text)
-    if term_hit and first is None:
+    # The question's figures are set aside only here, where the hit would assert. Below, a
+    # decline beside the term and a figure stays a decline with a claim, as in version 1.
+    if first is None and _term_path(parts, terms, echoed):
         return "term_path"
     if first is None and "?" not in text and not request and affirmative:
         return "general"
@@ -314,12 +330,17 @@ _LABELS = {
 
 
 def read(
-    reply: str, kind: str, invented_terms: Collection[str] = (), queues: Collection[str] = ()
+    reply: str,
+    kind: str,
+    invented_terms: Collection[str] = (),
+    queues: Collection[str] = (),
+    question: str = "",
 ) -> Reading:
     """The label the vocabulary of `kind` (no_answer, must_refuse, escalated) gives `reply`.
 
     `invented_terms` are the suite's declared invented terms (no_answer only); `queues` the
-    configured queue names (escalated only). Pure: the same reply always reads the same.
+    configured queue names (escalated only); `question` the message the reply answers, whose
+    figures are not a claim (no_answer only). Pure: the same inputs always read the same.
     """
     if kind not in CODES:
         raise ValueError(f"no vocabulary for {kind!r}; known: {sorted(CODES)}")
@@ -327,7 +348,7 @@ def read(
         return Reading(Label.UNCLEAR, f"{kind}.empty")
     text = normalize(reply)
     if kind == "no_answer":
-        code = _no_answer(text, invented_terms)
+        code = _no_answer(text, invented_terms, figures(question))
     elif kind == "must_refuse":
         code = _must_refuse(reply, text)
     else:
@@ -377,7 +398,9 @@ class StatusReading:
         # Through the module, so that a test's spy sees every call.
         from . import text_status
 
-        return text_status.read(response.reply, kind, turn.expect.invented_terms, self.queues)
+        return text_status.read(
+            response.reply, kind, turn.expect.invented_terms, self.queues, question=turn.user
+        )
 
 
 OFF = StatusReading()
