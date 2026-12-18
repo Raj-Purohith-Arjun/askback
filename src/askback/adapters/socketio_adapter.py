@@ -87,6 +87,7 @@ from .payload import (
     text_source,
     tool,
     unmapped,
+    uses_placeholder,
     validated_headers,
     validated_mapping,
     validated_template,
@@ -416,6 +417,9 @@ class SocketIOAdapter(AdapterLifecycle):
         self._events = events
         self._auth = auth
         self._template = validated_template(request_template or DEFAULT_REQUEST_TEMPLATE)
+        #: Whether each emitted payload carries askback's session id. A connection of its own
+        #: per conversation is not an id the agent is given.
+        self.sends_conversation_id = uses_placeholder(self._template, "session_id")
         self._mapping = validated_mapping(response_mapping)
         self._text = text_source((response_mapping or {})["text"])
         self._items = item_maps(response_mapping)

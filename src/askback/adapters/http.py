@@ -108,6 +108,7 @@ from .payload import status_from as _status
 from .payload import text_source as _text_source
 from .payload import tool as _tool
 from .payload import unmapped as _unmapped
+from .payload import uses_placeholder as _uses_placeholder
 from .payload import validated_headers as _validated_headers
 from .payload import validated_mapping as _validated_mapping
 from .payload import validated_template as _validated_template
@@ -194,6 +195,9 @@ class HTTPAdapter(AdapterLifecycle):
         )
         if self._history is not None:
             _check_history_path(self._history, self._template)
+        #: Only the body is filled in, so only a `{session_id}` there is sent. With ids the agent
+        #: issues, a conversation's first request carries none, so that does not count either.
+        self.sends_conversation_id = _uses_placeholder(self._template, "session_id")
         self._text = _text_source((response_mapping or {})["text"])
         self._items = _item_maps(response_mapping)
         #: Keys the config left out, so never read. The runner names them when a declared

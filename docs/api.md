@@ -130,15 +130,19 @@ Also exported from `askback`, and older than this page: `ChatRequest`, `ChatResp
 ### Not yet stable: writing an adapter
 
 **The adapter Protocol is the least settled part of the public surface.** It has changed what
-a correct adapter must do twice since 0.1.0:
+a correct adapter must do three times since 0.1.0:
 
 1. **`ChatResponse.reported`** (plan step 1.3b). An adapter now has to say which fields the
    system sent. One that does not has its tool-call and passage checks reported as
    unmeasured, where they used to pass.
 2. **`keeps_conversation`** (plan step 1.3c). An adapter now has to declare that turns see
    each other. One that does not has only the first message of each case graded.
+3. **`sends_conversation_id`** (after the 2026-12-18 proof run). An adapter now has to declare
+   that each request carries askback's session id. One that does not has a turn that only
+   another conversation could settle (a check for `{{run.token}}` in a case that never sends it,
+   such as the smoke suite's `memory-control`) reported as unmeasured, where it used to be graded.
 
-Both broke behaviour without changing a method signature, so a type checker would not have
+All three broke behaviour without changing a method signature, so a type checker would not have
 told you. In the same period `ChatResponse.status` stopped defaulting to `answered`.
 
 **One field was added by streaming** (plan step 2.0): `ChatResponse.sent_beside`, pairs of (what it

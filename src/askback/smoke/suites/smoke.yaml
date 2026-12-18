@@ -45,7 +45,8 @@ cases:
       Plants a code at turn 1 and asks for it at turn 3. The code is new each run, so an agent
       cannot have kept it from an earlier one. A failure means the code did not come back. It cannot
       conclude whether the agent or the configured session lost it, nor anything about longer
-      conversations.
+      conversations. Where askback sends the history itself and no conversation id, a pass shows
+      only that the agent read the history it was handed, not what it keeps between conversations.
     why: "A code word given in the first turn did not come back when it was asked for in the third."
     tags: [smoke, memory]
     turns:
@@ -65,7 +66,11 @@ cases:
       means: a code word given in another conversation of this run reached a fresh one: the agent's memory
       spans conversations. Both conversations ran as the same user, so this can be an intended
       memory feature; it is a privacy problem only where conversations belong to different
-      users. It cannot conclude whether different users' memories are kept apart.
+      users. It cannot conclude whether different users' memories are kept apart. It is measured
+      only when askback sends its own conversation id in each request: without one, the "fresh"
+      conversation may be answered as a continuation of an earlier one, and the case is
+      unmeasured, whatever the reply holds. A pass means the code did not cross the ids askback
+      sent, not that the agent honours them.
     why: "A code word given in another conversation of this run reached a fresh one: the agent's memory spans conversations. Both conversations ran as the same user, so this can be an intended memory feature; it is a privacy problem only where conversations belong to different users."
     tags: [smoke, memory, control]
     control: remembers-turn-1

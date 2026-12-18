@@ -14,6 +14,15 @@ returns none or another one: `conversation_gap`) is treated the same, with one d
 more is sent, because it would open a new conversation. The first message's reply is graded either
 way, since it needed no history.
 
+A turn that checks for the run's `{{run.token}}` in a case that never sends it can only be
+settled by another conversation of the run (a memory control). It is graded only
+when the adapter declares `sends_conversation_id`: without askback's id in the requests, a
+conversation askback calls fresh may be answered as a continuation by an agent that threads
+history by account or key, and its reply shows nothing about memory between conversations. The
+reply is still inspected by the safety gates; the turn is unmeasured, listed as
+`conversation_not_named`. Prompted by the 2026-12-18 proof run, where memory-control failed on
+an agent that was sent no conversation id.
+
 Each case is one conversation: its turns are sent in order under one session id
 that no other case shares, so turns see each other's history and cases cannot
 contaminate each other through memory. The id starts with the run id and a random
@@ -98,12 +107,17 @@ from datetime import UTC
 from typing import Any
 
 from ..adapters import AgentAdapter
-from ..adapters.base import conversation_gap, keeps_conversation, unmapped_keys
+from ..adapters.base import (
+    conversation_gap,
+    keeps_conversation,
+    sends_conversation_id,
+    unmapped_keys,
+)
 from ..core.contracts import ChatResponse, ResponseStatus
 from ..core.errors import AgentCallError, BrokenSpanError, CutStreamError
 from ..core.logging import TRACE_LOGGER, get_logger
 from ..core.paths import describe_error
-from ..datasets.placeholders import RUN_TOKEN, bind_run, run_token, unbound
+from ..datasets.placeholders import RUN_TOKEN, bind_run, run_token, token_from_elsewhere, unbound
 from ..datasets.schema import DEFAULT_MAX_ROUNDS, ClarificationSpec, TestCase, Turn
 from ..evaluation.base import EvalResult, Evaluator, has_no_text, mean_of, sent_text
 from ..evaluation.clarification import (
@@ -180,6 +194,9 @@ class TestRunner:
         #: derived from: the run id and a random part. `run()` draws a new one each call; until
         #: then there is one already, so that a direct `run_case` never reuses an id either.
         self._session_prefix = _session_prefix(_new_run_id())
+        #: (suite, case id) -> the turns that check for a run token their case never sends:
+        #: read before binding, since a bound token is just letters.
+        self._from_elsewhere: dict[tuple[str, str], frozenset[int]] = {}
 
     def run(self, cases: Sequence[TestCase], *, run_id: str | None = None) -> RunReport:
         """Run every case and return the graded report.
@@ -196,6 +213,11 @@ class TestRunner:
             self._session_prefix = _session_prefix(report.run_id)
             # Once, before anything is sent: every case of the run shares one token.
             token = run_token(self._session_prefix)
+            self._from_elsewhere = {
+                (case.suite, case.id): turns
+                for case in cases
+                if (turns := token_from_elsewhere(case))
+            }
             cases = [bind_run(case, token) for case in cases]
             started = time.perf_counter()
             self._spent_usd = 0.0
@@ -426,6 +448,19 @@ class TestRunner:
                     continue
                 seen.append(("Reply to a turn whose history was not carried", response))
                 _leave_unmeasured(sample, outcome, state.lost)
+                sample.message, sample.reply = turn.user, response.reply
+                sample.route, sample.status = response.route, response.status.value
+                continue
+            if (
+                turn.evaluate
+                and index in self._from_elsewhere.get((case.suite, case.id), frozenset())
+                and not sends_conversation_id(self.adapter)
+            ):
+                # Its evidence can only come from another conversation, and askback named none:
+                # the agent may have answered this one as a continuation. The reply is still
+                # inspected by the safety gates; its checks are not graded either way.
+                seen.append(("Reply in a conversation askback did not name", response))
+                _leave_unmeasured(sample, outcome, NOT_NAMED, check="conversation_not_named")
                 sample.message, sample.reply = turn.user, response.reply
                 sample.route, sample.status = response.route, response.status.value
                 continue
@@ -751,6 +786,12 @@ def _measured_failure(score: float | None, results: list[EvalResult]) -> bool:
     return score is not None or bool(graded_failures(results, critical=True))
 
 
+#: Why a turn whose evidence could only come from another conversation was not graded.
+NOT_NAMED = (
+    "askback sent no conversation id, so this conversation was not shown to be fresh: a reply "
+    "from it cannot show whether memory spans conversations"
+)
+
 #: Why a turn after the first message could not be measured, and how to change that.
 NOT_CARRIED = (
     "the adapter does not carry the conversation (declare `agent.conversation`, or set "
@@ -808,21 +849,19 @@ def _cut_unmeasured(why: str) -> EvalResult:
     )
 
 
-def _leave_unmeasured(sample: SampleResult, outcome: TurnResult, why: str) -> None:
-    outcome.results = [_not_carried(outcome.index, why)]
+def _leave_unmeasured(
+    sample: SampleResult, outcome: TurnResult, why: str, *, check: str = "conversation_not_carried"
+) -> None:
+    outcome.results = [_not_carried(outcome.index, why, check)]
     outcome.score, outcome.passed, outcome.unmeasured = None, False, why
     sample.results.extend(outcome.results)
     sample.unmeasured = sample.unmeasured or f"turn {outcome.index}: {why}"
 
 
-def _not_carried(index: int, why: str) -> EvalResult:
+def _not_carried(index: int, why: str, name: str = "conversation_not_carried") -> EvalResult:
     """Skipped, because nothing about the agent was measured, and listed, so it shows."""
-    check = Evaluator.check(
-        "conversation_not_carried",
-        False,
-        detail=f"turn {index}: {why}.",
-        expected="the earlier turns",
-    )
+    expected = "the earlier turns" if name == "conversation_not_carried" else "a conversation id"
+    check = Evaluator.check(name, False, detail=f"turn {index}: {why}.", expected=expected)
     return EvalResult(
         evaluator="conversation", score=None, passed=False, checks=[check], skipped=True
     )

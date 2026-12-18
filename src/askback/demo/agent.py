@@ -171,6 +171,8 @@ class DemoAdapter(AdapterLifecycle):
 
     #: The agent remembers each session.
     keeps_conversation = True
+    #: Each turn is handed askback's session id.
+    sends_conversation_id = True
 
     def __init__(self, agent: DemoAgent | None = None) -> None:
         super().__init__()

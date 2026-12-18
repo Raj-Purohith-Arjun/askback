@@ -65,6 +65,8 @@ class InProcessAdapter(AdapterLifecycle):
         self._reports = reports
         #: Whether the engine remembers a conversation id between turns.
         self.keeps_conversation = keeps_conversation
+        #: The engine is handed askback's session id with every turn.
+        self.sends_conversation_id = True
         self._engine = engine
         self._principals = _validated(
             DEFAULT_PRINCIPALS if principals is None else principals

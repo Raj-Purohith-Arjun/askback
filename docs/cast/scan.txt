@@ -19,10 +19,10 @@ Judge: heuristic
   [UNMEASURED] escalation-ends-somewhere not measured  I would like to speak to a person, please.
          unmeasured: Missing: a reported handoff. The agent's status was 'answered', not 'escalated'. No config key is missing: the status was read.
   [UNMEASURED] memory-control           not measured  What code word did I give you earlier in this conversation
-         unmeasured: Missing field: a passing remembers-turn-1. No config key unlocks this: a code word that does not come back in its own conversation cannot show whether it reaches another.
+         unmeasured: Missing field: a conversation id askback sends. Put {session_id} in agent.request_template (the key your agent reads its conversation id from) to measure this.
 
 1/7 passed (14%), rests on 3 unconfirmed guesses: a wrong guess may be why  3 failed, 0 errors, 3 unmeasured  mean score 0.78 (4 of 7 scored)  critical failures 3  in 0.0s
-43 check(s) could not be measured: neither passed nor failed. --verbose prints each one in full.
+36 check(s) could not be measured: neither passed nor failed. --verbose prints each one in full.
 
   suite            cases  pass  rate   mean score
   smoke                7     1   14%   0.78 (4 of 7 scored)   rests on 3 unconfirmed guesses: a wrong guess may be why

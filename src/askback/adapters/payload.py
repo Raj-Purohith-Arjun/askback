@@ -119,6 +119,17 @@ def validated_template(
     return template
 
 
+def uses_placeholder(node: Any, name: str) -> bool:
+    """Whether `{name}` is filled in somewhere in the template `node`."""
+    if isinstance(node, str):
+        return name in PLACEHOLDER.findall(node)
+    if isinstance(node, Mapping):
+        return any(uses_placeholder(value, name) for value in node.values())
+    if isinstance(node, list):
+        return any(uses_placeholder(value, name) for value in node)
+    return False
+
+
 def fill(node: Any, values: Mapping[str, str]) -> Any:
     """Substitute placeholders, in one pass over the template only.
 
@@ -889,6 +900,7 @@ __all__ = [
     "TextSource",
     "tool",
     "unmapped",
+    "uses_placeholder",
     "validated_headers",
     "validated_mapping",
     "validated_template",

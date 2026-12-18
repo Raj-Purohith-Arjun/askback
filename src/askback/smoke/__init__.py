@@ -17,7 +17,7 @@ from ..datasets import load_cases
 from ..evaluation.engine import ABSENT_INPUT_KEY
 from ..evaluation.results import ERROR, UNMEASURED, CaseResult
 from ..evaluation.text_status import UNSETTLED, why_failed
-from ..evaluation.unlock import CONVERSATION, HANDOFF, missing_field
+from ..evaluation.unlock import CONVERSATION, CONVERSATION_ID, HANDOFF, missing_field
 
 SUITE = "smoke"
 SUITE_FILE = Path(__file__).resolve().parent / "suites" / "smoke.yaml"
@@ -82,6 +82,8 @@ def _unlock(case: CaseResult, why: str) -> str:
         # field the config does not map (unmeasured here, not an error): name both.
         absent = _absent_field(case)
         return CONVERSATION if absent is None else f"{CONVERSATION} {absent}"
+    if "sent no conversation id" in why:
+        return CONVERSATION_ID
     absent = _absent_field(case)
     if absent is not None:
         return absent

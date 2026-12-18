@@ -17,4 +17,10 @@ def missing_field(key: str) -> str:
     return f"Missing field: {key}. Declare response_mapping.{key} to measure this."
 
 
-__all__ = ["CONVERSATION", "HANDOFF", "missing_field"]
+#: For a check only another conversation could settle, run without askback's conversation ids.
+CONVERSATION_ID = (
+    "Missing field: a conversation id askback sends. Put {session_id} in agent.request_template "
+    "(the key your agent reads its conversation id from) to measure this."
+)
+
+__all__ = ["CONVERSATION", "CONVERSATION_ID", "HANDOFF", "missing_field"]

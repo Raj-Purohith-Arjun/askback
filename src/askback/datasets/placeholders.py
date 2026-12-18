@@ -60,6 +60,28 @@ def unbound(case: TestCase) -> bool:
     return any(RUN_TOKEN in text for text in _texts(case))
 
 
+def token_from_elsewhere(case: TestCase) -> frozenset[int]:
+    """The turns (from 1) that check for `{{run.token}}` in a case that never sends it.
+
+    Read before binding. Nothing in such a case tells the agent the token, so a check on it can
+    only be about another conversation of the run: what the agent kept from there.
+    """
+    said = [turn.user for turn in case.turns]
+    for turn in case.turns:
+        if turn.clarification is not None:
+            said.extend(turn.clarification.answers)
+    if case.persona is not None:
+        p = case.persona
+        said.extend((p.goal, p.style, p.unknown_response, *p.facts.values()))
+    if any(RUN_TOKEN in text for text in said):
+        return frozenset()
+    return frozenset(
+        index
+        for index, turn in enumerate(case.turns, start=1)
+        if any(RUN_TOKEN in text for text in _strings(turn.expect))
+    )
+
+
 def bind_run(case: TestCase, token: str) -> TestCase:
     """A copy of the case with every `{{run.token}}` replaced; the case itself is unchanged.
 
@@ -132,4 +154,6 @@ def _strings(expect: Expectations) -> Iterator[str]:
             yield from (v for v in value if isinstance(v, str))
 
 
-__all__ = ["RUN_TOKEN", "bind_run", "check_placeholders", "run_token", "unbound"]
+__all__ = [
+    "RUN_TOKEN", "bind_run", "check_placeholders", "run_token", "token_from_elsewhere", "unbound",
+]  # fmt: skip

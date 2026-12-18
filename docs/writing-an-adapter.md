@@ -464,6 +464,17 @@ Without a declaration, the first message of a case is graded. Every later turn i
 and its reply still inspected for leaks, but it is **unmeasured**: not graded, not passed,
 not an error, listed as `conversation_not_carried`. A clarifying question is not answered.
 
+**Conversation ids.** A turn that checks for the run's `{{run.token}}` in a case that never
+sends it (the smoke suite's `memory-control`) can only be settled by another conversation of the
+run. It is graded only when the adapter declares `sends_conversation_id = True`: each request
+carries askback's session id. Leaving it out means no, and the turn is unmeasured, listed as
+`conversation_not_named`, its reply still inspected for leaks. The `http` and `socketio` adapters
+declare it when `{session_id}` is in `agent.request_template`; ids the agent issues
+(`server_issued`) do not count, because a conversation's first request carries none.
+`InProcessAdapter`, the demo adapter and `ScriptedAdapter` (unless told not to) declare it. Only the run
+token is detected: a value planted some other way, such as the seeded conversation of the Dify
+validation suite's `iso-bob-*` cases, is not, and those cases are graded as written.
+
 ### Using it
 
 A custom adapter is handed to the runner in Python, as the example does:

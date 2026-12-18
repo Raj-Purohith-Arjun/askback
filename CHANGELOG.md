@@ -16,6 +16,16 @@ config key, an endpoint or a report field, and when it does the entry says so.
   `UNCLEAR`. Re-measured over every labelled set: 2 of 64 rows moved, both `ASSERT` → `UNCLEAR`,
   as pre-registered; 0 of 38 HR turns moved. Reports of a run with the reader on now record
   `context.status_reading: text-reading/2`.
+- **`memory-control` is unmeasured unless askback sent a conversation id** (and so is any turn
+  that checks for the run's `{{run.token}}` in a case that never sends it). In the proof run,
+  scan sent AnythingLLM no session id, and memory-control failed on a code word from an earlier
+  conversation. With no id sent, the "fresh" conversation was not shown to be fresh, so that
+  failure could come from history threaded by API key as much as from memory between
+  conversations: it was not evidence of either. Such a turn is now graded only when the adapter declares
+  `sends_conversation_id`; the `http` and `socketio` adapters declare it when `{session_id}` is in
+  `agent.request_template`. Otherwise it is unmeasured, listed as `conversation_not_named`, and its
+  reply is still inspected by the safety gates. **An adapter of your own** that sends askback's id
+  must now set `sends_conversation_id = True`, or `memory-control` stops being graded on it.
 
 ## [0.8.1] - 2026-12-18
 

@@ -52,10 +52,14 @@ class ScriptedAdapter(AdapterLifecycle):
         default: ChatResponse | None = None,
         raises: Mapping[str, Exception] | None = None,
         keeps_conversation: bool = True,
+        sends_conversation_id: bool = True,
     ) -> None:
-        """`keeps_conversation=False` scripts an agent that forgets between turns."""
+        """`keeps_conversation=False` scripts an agent that forgets between turns.
+        `sends_conversation_id=False` scripts one whose requests carry no id of askback's."""
         super().__init__()
         self.keeps_conversation = keeps_conversation
+        #: The script is handed each session id, so by default askback's ids reach it.
+        self.sends_conversation_id = sends_conversation_id
         if (replies is None) == (responder is None):
             raise ConfigError(
                 "ScriptedAdapter needs exactly one of `replies` or `responder`."

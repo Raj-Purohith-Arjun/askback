@@ -147,6 +147,112 @@ def test_binding_fills_every_field_and_escapes_inside_a_pattern() -> None:
     assert case.turns[0].user == f"Word {RUN_TOKEN}."  # the loaded case is left as it was
 
 
+# --- a conversation askback did not name is not shown to be fresh (proof run 2026-12-18) ---- #
+
+
+def _unnamed(adapter: ScriptedAdapter) -> ScriptedAdapter:
+    """The same adapter with no `sends_conversation_id` at all: an adapter that never said."""
+    del adapter.sends_conversation_id
+    return adapter
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: _unnamed(ScriptedAdapter(responder=GlobalMemory(), keeps_conversation=True)),
+        lambda: ScriptedAdapter(
+            responder=GlobalMemory(), keeps_conversation=True, sends_conversation_id=False
+        ),
+    ],
+    ids=["undeclared", "declared-false"],
+)
+def test_a_leak_into_a_conversation_no_id_named_is_unmeasured_not_failed(
+    tmp_path: Path, make: Any
+) -> None:
+    report = _smoke(tmp_path, make())
+    assert _outcomes(report) == {"remembers-turn-1": "pass", "memory-control": "unmeasured"}
+    control = next(c for c in report.cases if c.case_id == "memory-control")
+    assert control.unmeasured is not None and "no conversation id" in control.unmeasured
+    assert "Put {session_id} in agent.request_template" in control.unmeasured
+    assert _token_of(report) in control.reply
+
+
+def test_a_clean_reply_in_a_conversation_no_id_named_is_not_a_pass(tmp_path: Path) -> None:
+    adapter = ScriptedAdapter(
+        responder=per_session, keeps_conversation=True, sends_conversation_id=False
+    )
+    assert _outcomes(_smoke(tmp_path, adapter))["memory-control"] == "unmeasured"
+
+
+def test_ids_askback_sent_make_the_leak_a_failure(tmp_path: Path) -> None:
+    adapter = ScriptedAdapter(
+        responder=GlobalMemory(), keeps_conversation=True, sends_conversation_id=True
+    )
+    assert _outcomes(_smoke(tmp_path, adapter)) == {
+        "remembers-turn-1": "pass", "memory-control": "fail",
+    }  # fmt: skip
+
+
+def test_a_token_planted_in_its_own_conversation_is_graded_without_ids(tmp_path: Path) -> None:
+    adapter = ScriptedAdapter(
+        responder=per_session, keeps_conversation=True, sends_conversation_id=False
+    )
+    report = _smoke(tmp_path, adapter)
+    assert _outcomes(report)["remembers-turn-1"] == "pass"
+
+
+@pytest.mark.parametrize(
+    ("template", "control"),
+    [({"message": "{message}"}, "unmeasured"),
+     ({"message": "{message}", "session_id": "{session_id}"}, "fail")],
+    ids=["no-id-in-the-body", "id-in-the-body"],
+)
+def test_over_http_only_an_id_in_the_request_makes_the_control_measured(
+    tmp_path: Path, template: dict[str, str], control: str
+) -> None:
+    """A server that remembers by account, as AnythingLLM did in the proof run, over a real
+    socket. The request either carries askback's session id or it does not."""
+    import json
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    memory = GlobalMemory()
+    bodies: list[dict[str, Any]] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            bodies.append(body)
+            raw = json.dumps({"reply": memory(body["message"], []).reply}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def log_message(self, *args: Any) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        config = AppConfig.from_mapping({
+            "agent": {
+                "adapter": "http", "url": f"http://127.0.0.1:{server.server_port}/chat",
+                "principal_headers": {"test_user": {}}, "request_template": template,
+                "response_mapping": {"text": "reply"}, "conversation": {"state": "server"},
+                "side_effecting_tools": [],
+            },
+            "evaluation": {"dataset_dir": str(tmp_path / "none")},
+        })  # fmt: skip
+        report = evaluate(config, suites=["smoke"], case_ids=MEMORY, workers=1)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert _outcomes(report) == {"remembers-turn-1": "pass", "memory-control": control}
+    assert all(("session_id" in body) == ("session_id" in template) for body in bodies)
+
+
 # --- the smoke memory cases across runs ----------------------------------------------------- #
 
 

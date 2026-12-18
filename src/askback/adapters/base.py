@@ -147,6 +147,18 @@ def keeps_conversation(adapter: object) -> bool:
     return getattr(adapter, "keeps_conversation", False) is True
 
 
+def sends_conversation_id(adapter: object) -> bool:
+    """Whether `adapter` declares that each conversation's requests carry askback's session id.
+
+    Optional, like `keeps_conversation`, and absent means no. Without it, a conversation askback
+    calls new was not shown to be new to the agent: one that threads history by account or key
+    answers it as the old one. So a check that only another conversation could fail or pass is
+    unmeasured there. It says the id was sent, not that the agent used it.
+    """
+    # `is True`: a truthy placeholder is not a declaration.
+    return getattr(adapter, "sends_conversation_id", False) is True
+
+
 def conversation_gap(adapter: object, *, session_id: str, principal: str) -> str | None:
     """Why `adapter` cannot go on with this conversation, in words for a report, or None.
 
