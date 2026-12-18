@@ -69,7 +69,12 @@ from .evaluation.gates import (
     evaluate_gates,
     unmeasured_gate,
 )
-from .evaluation.regression import RegressionComparator, RegressionReport, load_baseline
+from .evaluation.regression import (
+    BaselineError,
+    RegressionComparator,
+    RegressionReport,
+    load_baseline,
+)
 from .evaluation.results import CaseResult, RunReport
 from .reporting import MODES, redacted, resolve_mode
 from .runner import TestRunner
@@ -113,6 +118,9 @@ class Decision:
     #: Why a comparison that was asked for was not made. The run then cannot pass.
     regression_skipped: str | None = None
     baseline_path: Path | None = None
+    #: The same, as a code from `askback.reporting.gate_reasons`: `regression_skipped` can
+    #: hold a path or a parser's message, which a public summary does not quote.
+    regression_skipped_code: str = ""
 
     @property
     def passed(self) -> bool:
@@ -124,11 +132,34 @@ class Decision:
         one was asked for. What a report writer takes."""
         if self.regression is not None:
             ok = self.regression.passed
+            moved = {
+                "newly_failing": len(self.regression.newly_failing),
+                "newly_errored": len(self.regression.newly_errored),
+                "newly_unmeasured": len(self.regression.newly_unmeasured),
+            }
+            # Without a case that moved, a failed comparison failed on the mean score alone.
+            dropped = -(self.regression.mean_delta or 0.0)
             comparison = GateVerdict(
                 gate=BASELINE,
                 passed=ok,
                 exit_code=EXIT_OK if ok else EXIT_REGRESSION,
                 reason=" ".join(self.regression.reasons),
+                reason_code=(
+                    # A comparison can pass with no mean when either run scored no case: that
+                    # mean was not compared, so it is not said to have held (invariant 8).
+                    "baseline_met_no_mean"
+                    if ok and self.regression.mean_delta is None
+                    else "baseline_met"
+                    if ok
+                    else "baseline_regressed"
+                    if any(moved.values())
+                    else "baseline_mean_dropped"
+                ),
+                figures=(
+                    moved
+                    if ok or any(moved.values())
+                    else {"drop": dropped, "tolerance": self.regression.tolerance}
+                ),
                 # Each offender named by where it went: an unmeasured case did not fail (F51).
                 offenders=tuple(
                     Offender(d.case_id, d.suite, label, f"was {d.baseline_outcome}")
@@ -146,6 +177,7 @@ class Decision:
                 passed=False,
                 exit_code=EXIT_ERROR,
                 reason=f"the comparison asked for could not be made: {self.regression_skipped}",
+                reason_code=self.regression_skipped_code,
             )
         else:
             return self.gates.gates
@@ -334,6 +366,7 @@ def gate(
 
     comparison: RegressionReport | None = None
     skipped: str | None = None
+    skipped_code = ""
     path: Path | None = None
     if compare_baseline and report.incomplete is None:
         path = (
@@ -345,6 +378,8 @@ def gate(
             before = load_baseline(path)
         except AskbackError as exc:
             skipped = str(exc)
+            # Any other error has no code, and renders as "reason not given".
+            skipped_code = exc.code if isinstance(exc, BaselineError) else ""
             exit_code = max(exit_code, EXIT_ERROR)
         else:
             comparator = RegressionComparator(
@@ -356,6 +391,7 @@ def gate(
     elif compare_baseline:
         # The incomplete gate has already made this exit 3.
         skipped = "the run is incomplete, so there is nothing to compare"
+        skipped_code = "comparison_incomplete"
 
     return Decision(
         exit_code=exit_code,
@@ -367,6 +403,7 @@ def gate(
         regression=comparison,
         regression_skipped=skipped,
         baseline_path=path,
+        regression_skipped_code=skipped_code,
     )
 
 

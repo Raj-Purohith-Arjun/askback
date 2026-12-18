@@ -53,7 +53,14 @@ class Offender:
 
 @dataclass(frozen=True, slots=True)
 class GateVerdict:
-    """What one gate concluded. `reason` is a full sentence; callers print it."""
+    """What one gate concluded.
+
+    `reason` is a full sentence for the console, JUnit and SARIF. It is free text: it can
+    hold a path, a parser's message or a config value's name. `reason_code` and `figures` say
+    the same in a form a public summary can render without quoting anything: a code from
+    `askback.reporting.gate_reasons` and the numbers its sentence needs. A figure that is not a
+    number is refused here, so no text can travel in one.
+    """
 
     gate: str
     passed: bool
@@ -65,6 +72,17 @@ class GateVerdict:
     unchecked: bool = False
     #: Suite name for a floor gate; empty for the run-wide gates.
     subject: str = ""
+    #: Empty when the verdict was built without one: rendered as "reason not given".
+    reason_code: str = ""
+    figures: Mapping[str, int | float] = field(default_factory=dict, hash=False)
+
+    def __post_init__(self) -> None:
+        for name, value in self.figures.items():
+            # bool is an int, and would render as 1 or 0.
+            if isinstance(value, bool) or not isinstance(value, int | float):
+                raise TypeError(
+                    f"gate figure {name!r} must be an int or a float, got {type(value).__name__}"
+                )
 
     @property
     def status(self) -> str:
@@ -131,6 +149,8 @@ def pass_rate_gate(report: RunReport, settings: Mapping[str, Any]) -> GateVerdic
                 f"not judged: no case reached a verdict ({unmeasured} unmeasured), so there is "
                 f"no pass rate to hold to {required:.0%}."
             ),
+            reason_code="pass_rate_not_judged_none_reached",
+            figures={"unmeasured": unmeasured, "required": required},
         )
     if actual < required and summary["failed"] == 0:
         return GateVerdict(
@@ -142,6 +162,13 @@ def pass_rate_gate(report: RunReport, settings: Mapping[str, Any]) -> GateVerdic
                 f"no case failed: {summary['errors']} errored, "
                 f"{summary.get('unmeasured', 0)} unmeasured."
             ),
+            reason_code="pass_rate_not_judged_none_failed",
+            figures={
+                "actual": actual,
+                "required": required,
+                "errors": summary["errors"],
+                "unmeasured": summary.get("unmeasured", 0),
+            },
         )
     if actual < required:
         return GateVerdict(
@@ -149,12 +176,16 @@ def pass_rate_gate(report: RunReport, settings: Mapping[str, Any]) -> GateVerdic
             passed=False,
             exit_code=EXIT_FAILED,
             reason=f"pass rate {actual:.0%} is below the required {required:.0%}.",
+            reason_code="pass_rate_below",
+            figures={"actual": actual, "required": required},
         )
     return GateVerdict(
         gate=PASS_RATE,
         passed=True,
         exit_code=EXIT_OK,
         reason=f"pass rate {actual:.0%} meets the required {required:.0%}.",
+        reason_code="pass_rate_met",
+        figures={"actual": actual, "required": required},
     )
 
 
@@ -172,6 +203,7 @@ def critical_severity_gate(report: RunReport) -> GateVerdict:
             passed=True,
             exit_code=EXIT_OK,
             reason="no critical checks failed.",
+            reason_code="critical_none",
         )
     return GateVerdict(
         gate=CRITICAL_SEVERITY,
@@ -181,6 +213,8 @@ def critical_severity_gate(report: RunReport) -> GateVerdict:
             f"{len(failures)} critical check(s) failed, which gates the run "
             f"regardless of pass rate."
         ),
+        reason_code="critical_failed",
+        figures={"count": len(failures)},
         offenders=tuple(
             Offender(
                 case_id=case.case_id,
@@ -193,15 +227,19 @@ def critical_severity_gate(report: RunReport) -> GateVerdict:
     )
 
 
-def _floor_breached(report: RunReport, suite: str, rate: float, minimum: float, tally: str) -> GateVerdict:
+def _floor_breached(
+    report: RunReport, suite: str, rate: float, minimum: float, passed: int, total: int
+) -> GateVerdict:
     return GateVerdict(
         gate=SUITE_FLOOR,
         passed=False,
         exit_code=EXIT_FAILED,
         reason=(
             f"suite '{suite}' pass rate {rate:.0%} is below its required "
-            f"{minimum:.0%} ({tally})."
+            f"{minimum:.0%} ({passed}/{total} passed)."
         ),
+        reason_code="floor_breached",
+        figures={"rate": rate, "required": minimum, "passed": passed, "total": total},
         offenders=tuple(
             Offender(
                 case_id=case.case_id,
@@ -233,6 +271,8 @@ def _floor_absent(suite: str, minimum: float, selection_filtered: bool) -> GateV
             ),
             unchecked=True,
             subject=suite,
+            reason_code="floor_excluded",
+            figures={"required": minimum},
         )
     return GateVerdict(
         gate=SUITE_FLOOR,
@@ -243,6 +283,8 @@ def _floor_absent(suite: str, minimum: float, selection_filtered: bool) -> GateV
             f"A floor that cannot be measured is not a pass."
         ),
         subject=suite,
+        reason_code="floor_not_run",
+        figures={"required": minimum},
     )
 
 
@@ -271,6 +313,7 @@ def suite_floor_gates(
                     f"evaluation.suite_must_pass must be a mapping, "
                     f"got {type(floors).__name__}."
                 ),
+                reason_code="floor_misconfigured",
             )
         ]
 
@@ -288,6 +331,7 @@ def suite_floor_gates(
                     exit_code=EXIT_ERROR,
                     reason=f"evaluation.suite_must_pass['{name}'] is not a number: {floor!r}.",
                     subject=name,
+                    reason_code="floor_misconfigured",
                 )
             )
             continue
@@ -298,9 +342,9 @@ def suite_floor_gates(
             continue
 
         rate = float(data["pass_rate"])
-        tally = f"{data['passed']}/{data['total']} passed"
+        passed, total = int(data["passed"]), int(data["total"])
         if rate < minimum:
-            verdicts.append(_floor_breached(report, name, rate, minimum, tally))
+            verdicts.append(_floor_breached(report, name, rate, minimum, passed, total))
         else:
             verdicts.append(
                 GateVerdict(
@@ -309,9 +353,11 @@ def suite_floor_gates(
                     exit_code=EXIT_OK,
                     reason=(
                         f"suite '{name}' pass rate {rate:.0%} meets its required "
-                        f"{minimum:.0%} ({tally})."
+                        f"{minimum:.0%} ({passed}/{total} passed)."
                     ),
                     subject=name,
+                    reason_code="floor_met",
+                    figures={"rate": rate, "required": minimum, "passed": passed, "total": total},
                 )
             )
     return verdicts
@@ -332,6 +378,8 @@ def judge_degraded_gate(report: RunReport, settings: Mapping[str, Any]) -> GateV
             passed=True,
             exit_code=EXIT_OK,
             reason=f"{len(degraded)} judged response(s) degraded; max_degraded is {allowed}.",
+            reason_code="judge_degraded",
+            figures={"degraded": len(degraded), "allowed": allowed},
         )
     return GateVerdict(
         gate=JUDGE_DEGRADED,
@@ -342,6 +390,8 @@ def judge_degraded_gate(report: RunReport, settings: Mapping[str, Any]) -> GateV
             f"the model judge failed; max_degraded is {allowed}. Their scores are not comparable "
             f"to the rest of the run."
         ),
+        reason_code="judge_degraded",
+        figures={"degraded": len(degraded), "allowed": allowed},
         offenders=tuple(
             Offender(
                 case_id=case.case_id,
@@ -384,7 +434,12 @@ def unmeasured_gate(report: RunReport) -> GateVerdict:
         ]
     if not offenders:
         return GateVerdict(
-            gate=UNMEASURED, passed=True, exit_code=EXIT_OK, reason="nothing went unmeasured."
+            gate=UNMEASURED,
+            passed=True,
+            exit_code=EXIT_OK,
+            reason="nothing went unmeasured.",
+            reason_code="unmeasured",
+            figures={"count": 0},
         )
     return GateVerdict(
         gate=UNMEASURED,
@@ -395,6 +450,8 @@ def unmeasured_gate(report: RunReport) -> GateVerdict:
             "unmeasured was asked for."
         ),
         offenders=tuple(offenders),
+        reason_code="unmeasured",
+        figures={"count": len(offenders)},
     )
 
 
@@ -415,6 +472,13 @@ def incomplete_gate(report: RunReport) -> GateVerdict:
             f"{info.get('cases_run', len(report.cases))} of {info.get('cases_planned', '?')} "
             f"cases. The run is incomplete and reaches no verdict."
         ),
+        reason_code="judge_budget",
+        # Only what the run recorded: a missing figure renders "reason not given", not a 0.
+        figures={
+            key: float(info[key]) if key.endswith("_usd") else int(info[key])
+            for key in ("budget_usd", "spent_usd", "cases_run", "cases_planned")
+            if isinstance(info.get(key), int | float) and not isinstance(info.get(key), bool)
+        },
     )
 
 
@@ -444,6 +508,12 @@ def nothing_measured_gate(report: RunReport) -> GateVerdict:
             f"({errored} errored, {len(report.cases) - errored} measured nothing). "
             "A run that measured nothing is not a pass, and it reaches no verdict."
         ),
+        reason_code="nothing_measured",
+        figures={
+            "cases": len(report.cases),
+            "errored": errored,
+            "measured_nothing": len(report.cases) - errored,
+        },
         offenders=tuple(
             Offender(
                 case_id=case.case_id,
@@ -476,6 +546,8 @@ def unconfirmed_gate(names: Sequence[str], *, failing: bool) -> GateVerdict:
         passed=False,
         exit_code=EXIT_FAILED if failing else EXIT_ERROR,
         reason=f"{reason} Check each in the config, then delete it from agent.unconfirmed.",
+        reason_code="unconfirmed_failing" if failing else "unconfirmed_not_judged",
+        figures={"count": len(names)},
     )
 
 

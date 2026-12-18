@@ -7,6 +7,19 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Added
+
+- **The Markdown summary says why each gate decided**, in one sentence under the verdict line:
+  "Pass rate 62% is below the required 80%." The sentence comes from a fixed list askback wrote
+  (`askback/reporting/gate_reasons.py`), chosen by a code each verdict now carries
+  (`GateVerdict.reason_code`), with only the verdict's numbers filled in (`GateVerdict.figures`,
+  which refuses anything but an int or a float). `GateVerdict.reason` is still not rendered there,
+  in any mode; the console, JUnit and SARIF still print it. A verdict with no code, or one missing
+  a number its sentence needs, renders "Reason not given." A baseline that could not be read
+  raises `BaselineError`, a `DatasetError` with a code, and `Decision.regression_skipped_code`
+  carries it. It moves no verdict. Not shown yet: the `askback-action` leak job reads the summary
+  of a released askback, so it sees these lines only after a release.
+
 ### Changed
 
 - The README's GitHub Actions example says `pr-comment` keeps one comment, updated on each run,

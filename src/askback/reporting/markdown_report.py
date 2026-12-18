@@ -5,11 +5,12 @@ pass rate, critical failures, what the judge cost - and names each failing
 critical check by case. It quotes no reply and no check detail in any mode, so
 it can be posted where the report itself would not be.
 
-Each gate verdict is listed by status and gate (and suite, for a floor), with its offenders'
-cases and check names. A verdict's `reason` and an offender's `detail` are not rendered, in
-any mode: the detail can be a check's detail or a case's error, either of which can quote a
-reply, and the reason is free text. Leaving both out keeps reply text out of this summary
-whatever the redaction pass missed.
+Each gate verdict is listed by status and gate (and suite, for a floor), then why, then its
+offenders' cases and check names. Why is the sentence `gate_reasons` holds for the verdict's
+code, with numbers in its slots. A verdict's `reason` and an offender's `detail` are not
+rendered, in any mode: the detail can be a check's detail or a case's error, either of which can
+quote a reply, and the reason is free text. Leaving both out keeps reply text out of this
+summary whatever the redaction pass missed.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from typing import Any
 from ..core.logging import get_logger
 from ..evaluation.gates import BASELINE, GateVerdict, not_judged, shown_unconfirmed
 from ..evaluation.results import RunReport, shown_mean, shown_not_passed
+from .gate_reasons import gate_sentence
 from .redaction import DEFAULT_MODE, redacted
 
 log = get_logger(__name__)
@@ -129,7 +131,7 @@ def _gate_lines(gates: Sequence[GateVerdict] | None) -> list[str]:
     lines: list[str] = []
     for verdict in gates:
         suite = f" (suite `{verdict.subject}`)" if verdict.subject else ""
-        lines.append(f"- **{verdict.status}** `{verdict.gate}`{suite}")
+        lines += [f"- **{verdict.status}** `{verdict.gate}`{suite}", f"  - {gate_sentence(verdict)}"]
         if verdict.gate == BASELINE:
             # The baseline gate's check field says where the case went: newly failing, say.
             groups: dict[str, list[str]] = {}

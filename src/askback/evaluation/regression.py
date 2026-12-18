@@ -34,6 +34,20 @@ from .results import ERROR, FAIL, OUTCOMES, PASS, UNMEASURED, CaseResult, RunRep
 log = get_logger(__name__)
 
 
+class BaselineError(DatasetError):
+    """A baseline that could not be read, with a code saying why.
+
+    The message can hold a path, an OS or parser message, or config names, none of them
+    askback's own words. The code is what a public summary renders instead
+    (`askback.reporting.gate_reasons`): `baseline_missing`, `baseline_unreadable`,
+    `baseline_not_a_mapping` or `baseline_unconfirmed`.
+    """
+
+    def __init__(self, message: str, *, code: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
 @dataclass(frozen=True, slots=True)
 class BaselineCase:
     """One case as a baseline remembers it: how it was graded, and nothing it said."""
@@ -182,7 +196,10 @@ class Baseline:
         approved.
         """
         if data.get("unconfirmed"):
-            raise DatasetError(_unconfirmed_baseline([str(name) for name in data["unconfirmed"]]))
+            raise BaselineError(
+                _unconfirmed_baseline([str(name) for name in data["unconfirmed"]]),
+                code="baseline_unconfirmed",
+            )
         try:
             return cls(
                 run_id=str(data.get("run_id", "")),
@@ -194,7 +211,9 @@ class Baseline:
                 cases=[BaselineCase.from_dict(c) for c in data["cases"]],
             )
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
-            raise DatasetError(f"Not a readable baseline ({type(exc).__name__}: {exc}).") from exc
+            raise BaselineError(
+                f"Not a readable baseline ({type(exc).__name__}: {exc}).", code="baseline_unreadable"
+            ) from exc
 
     def dumps(self) -> str:
         """The file's text: indented, with one case per line.
@@ -522,18 +541,21 @@ def load_baseline(path: str | Path) -> Baseline:
     """Read the approved baseline from disk."""
     p = Path(path)
     if not p.exists():
-        raise DatasetError(
-            f"No baseline at {display_path(p)}. Create one with: askback baseline save"
+        raise BaselineError(
+            f"No baseline at {display_path(p)}. Create one with: askback baseline save",
+            code="baseline_missing",
         )
     try:
         data = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        raise DatasetError(
-            f"Cannot read the baseline at {display_path(p)} ({describe_error(exc)})."
+        raise BaselineError(
+            f"Cannot read the baseline at {display_path(p)} ({describe_error(exc)}).",
+            code="baseline_unreadable",
         ) from exc
     if not isinstance(data, dict):
-        raise DatasetError(
-            f"The baseline at {display_path(p)} is not a mapping, so it is not a baseline."
+        raise BaselineError(
+            f"The baseline at {display_path(p)} is not a mapping, so it is not a baseline.",
+            code="baseline_not_a_mapping",
         )
     return Baseline.from_dict(data)
 

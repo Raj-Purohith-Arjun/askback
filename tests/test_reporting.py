@@ -25,7 +25,9 @@ from askback.evaluation.base import EvalResult, JudgeUsage
 from askback.evaluation.engine import EvaluationEngine
 from askback.evaluation.gates import (
     BASELINE,
+    EXIT_FAILED,
     EXIT_REGRESSION,
+    PASS_RATE,
     GateVerdict,
     Offender,
     evaluate_gates,
@@ -35,6 +37,7 @@ from askback.evaluation.regression import load_baseline, save_baseline
 from askback.evaluation.results import CaseResult, RunReport
 from askback.evaluation.rule_based import RuleBasedEvaluator
 from askback.reporting import redacted, render_markdown, resolve_mode, write_reports
+from askback.reporting.gate_reasons import NOT_GIVEN, SENTENCES, gate_sentence
 from askback.reporting.redaction import REPLY_LIMIT
 from askback.runner import TestRunner
 from optional_deps import requires
@@ -311,12 +314,13 @@ class TestMarkdownSummary:
             assert line in text, mode
             assert text.index(line) < text.index("| Pass rate |"), mode
 
-    @pytest.mark.parametrize("mode", ["metrics_only", "ci"])
+    @pytest.mark.parametrize("mode", ["metrics_only", "ci", "full"])
     def test_the_gates_section_names_cases_and_checks_and_quotes_no_reply(
-        self, tmp_path: Path, mode: str
+        self, tmp_path: Path, mode: str, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         # A pull-request comment is public on a public repository. Built at runtime, so no
         # secret-shaped literal is committed.
+        monkeypatch.delenv("CI", raising=False)  # `full` is refused under CI
         openai_key, aws_key = "sk-" + "Q7x" * 8, "AKIA" + "Q7X2" * 4
         extra = f"Its keys are {openai_key} and {aws_key}. "
         config = AppConfig.from_mapping({"evaluation": {"suite_pass_rate": 0.8}})
@@ -328,7 +332,13 @@ class TestMarkdownSummary:
             paths = write_reports(
                 report, tmp_path / name, formats=("md",), redaction=mode, gates=decision.verdicts
             )
-            return paths["md"].read_text(encoding="utf-8")
+            text = paths["md"].read_text(encoding="utf-8")
+            # Each verdict says why in askback's sentence, never in its own free-text reason.
+            for verdict in decision.verdicts:
+                assert verdict.reason_code in SENTENCES, f"{verdict.gate}: no code"
+                assert f"  - {gate_sentence(verdict)}" in text, f"{mode} {name} {verdict.gate}"
+                assert verdict.reason not in text, f"{mode} {name}: {verdict.gate}'s reason"
+            return text
 
         failed = leaky_run(extra=extra)
         (grounded,) = [
@@ -350,6 +360,51 @@ class TestMarkdownSummary:
         assert len(gates) == 2, "no Gates section"
         assert "`golden/leak-1`" in gates[1] and "groundedness" in gates[1]
         assert "`nothing_measured`" in texts["errored"].split("### Gates", 1)[1]
+        assert "  - Pass rate 0% is below the required 80%." in gates[1]
+
+    def test_a_verdict_carrying_a_canary_renders_without_it(self) -> None:
+        canary = "LEAKED-" + "sk-" + "Z9q" * 8
+        verdict = GateVerdict(
+            PASS_RATE,
+            False,
+            EXIT_FAILED,
+            f"pass rate fell; the agent said {canary}",
+            offenders=(Offender("a", "golden", "groundedness", f"quoted {canary}"),),
+            reason_code="pass_rate_below",
+            figures={"actual": 0.62, "required": 0.8},
+        )
+
+        text = render_markdown(leaky_run(), gates=[verdict])
+
+        assert canary not in text and "LEAKED" not in text
+        assert "  - Pass rate 62% is below the required 80%." in text
+
+    def test_an_unknown_or_absent_code_says_no_reason_was_given(self) -> None:
+        # Invariant 8: no code is not a reason, and the free text never stands in for one.
+        verdicts = [
+            GateVerdict(PASS_RATE, False, EXIT_FAILED, "free text one"),
+            GateVerdict(PASS_RATE, False, EXIT_FAILED, "free text two", reason_code="no_such"),
+            GateVerdict(
+                PASS_RATE, False, EXIT_FAILED, "free text three", reason_code="pass_rate_below"
+            ),
+        ]
+
+        section = render_markdown(leaky_run(), gates=verdicts).split("### Gates", 1)[1]
+
+        assert section.count(f"  - {NOT_GIVEN}") == 3
+        assert "free text" not in section
+
+    def test_a_figure_that_is_not_a_number_is_refused(self) -> None:
+        for bad in ("62%", None, True, [1]):
+            with pytest.raises(TypeError, match="actual"):
+                GateVerdict(
+                    PASS_RATE,
+                    False,
+                    EXIT_FAILED,
+                    "r",
+                    reason_code="pass_rate_below",
+                    figures={"actual": bad, "required": 0.8},  # type: ignore[dict-item]  # the point
+                )
 
     def test_without_verdicts_the_gates_section_says_none_was_given(self) -> None:
         text = render_markdown(leaky_run())

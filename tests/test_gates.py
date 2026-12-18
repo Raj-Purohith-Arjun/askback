@@ -397,3 +397,164 @@ class TestPassRateWithNoFailedCase:
         assert gate_for(verdict, SUITE_FLOOR, "hallucination").exit_code == EXIT_ERROR
         assert gate_for(verdict, UNCONFIRMED).exit_code == EXIT_FAILED
         assert verdict.exit_code == EXIT_ERROR
+
+
+class TestReasonVocabulary:
+    """Each verdict names its reason by a code from askback's own vocabulary (plan 3.6b).
+
+    The Markdown summary is posted where a reply must not go, so it renders the code's sentence,
+    never `reason`. A code no sentence covers would render "reason not given"; these tests keep
+    every code a gate can emit covered, and keep the sentences free of anything but numbers.
+    """
+
+    SOURCES = ("evaluation/gates.py", "evaluation/regression.py", "harness.py")
+    #: Reserved for plan step 2.2b, which emits it; nothing emits it yet.
+    RESERVED = frozenset({"read_from_text"})
+
+    @classmethod
+    def emitted(cls) -> set[str]:
+        """Every code a `GateVerdict(...)` or a `BaselineError(...)` in the sources can carry.
+
+        Read from the source, so a constructor added without a code, or with one computed in a
+        way this cannot read, fails here instead of rendering "reason not given".
+        """
+        import ast
+        from pathlib import Path
+
+        import askback
+
+        root = Path(askback.__file__).parent
+        codes: set[str] = set()
+        for name in cls.SOURCES:
+            tree = ast.parse((root / name).read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                # A code held in a variable first: `skipped_code = "comparison_incomplete"`.
+                if (
+                    isinstance(node, ast.Assign)
+                    and any(isinstance(t, ast.Name) and t.id.endswith("_code") for t in node.targets)
+                    and isinstance(node.value, ast.Constant)
+                    and isinstance(node.value.value, str)
+                    and node.value.value  # "" is the absence of a code, not one
+                ):
+                    codes.add(node.value.value)
+                if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)):
+                    continue
+                keyword = {"GateVerdict": "reason_code", "BaselineError": "code"}.get(node.func.id)
+                if keyword is None:
+                    continue
+                (value,) = [k.value for k in node.keywords if k.arg == keyword] or [None]
+                assert value is not None, f"{name}:{node.lineno} sets no {keyword}"
+                if isinstance(value, ast.Attribute) and value.attr.endswith("code"):
+                    continue  # carried from where it was set, and collected there
+                literals = [
+                    n.value
+                    for n in ast.walk(value)
+                    if isinstance(n, ast.Constant) and isinstance(n.value, str)
+                ]
+                assert literals, f"{name}:{node.lineno}: {keyword} is not a literal"
+                codes.update(literals)
+        return codes
+
+    def test_every_code_a_gate_can_emit_has_a_sentence_and_no_sentence_is_dead(self) -> None:
+        from askback.reporting.gate_reasons import SENTENCES
+
+        emitted = self.emitted()
+
+        assert emitted - set(SENTENCES) == set()
+        assert set(SENTENCES) - emitted == self.RESERVED
+
+    def test_each_sentence_holds_only_numeric_slots(self) -> None:
+        import string
+
+        from askback.reporting.gate_reasons import NUMERIC_SPECS, SENTENCES, sentence
+
+        for code, template in SENTENCES.items():
+            literal, figures = [], {}
+            for text, field, spec, conversion in string.Formatter().parse(template):
+                literal.append(text)
+                if field is None:
+                    continue
+                assert field.isidentifier(), f"{code}: {field!r} is not a plain name"
+                assert conversion is None and spec in NUMERIC_SPECS, f"{code}: {{{field}:{spec}}}"
+                figures[field] = 7 if spec == "d" else 0.123
+            rendered = sentence(code, figures)
+            # With every slot taken out, what is left is the template's own words.
+            for sentinel in ("7", "12%", "0.1230", "0.123"):
+                rendered = rendered.replace(sentinel, "")
+            assert rendered == "".join(literal), code
+            assert rendered.endswith("."), code
+
+    def test_a_missing_figure_or_an_unknown_code_is_no_reason(self) -> None:
+        from askback.reporting.gate_reasons import NOT_GIVEN, sentence
+
+        assert sentence("pass_rate_below", {"actual": 0.62, "required": 0.8}) == (
+            "Pass rate 62% is below the required 80%."
+        )
+        assert sentence("pass_rate_below", {"actual": 0.62}) == NOT_GIVEN
+        assert sentence("critical_failed", {"count": 1.5}) == NOT_GIVEN
+        assert sentence("no_such_code", {}) == NOT_GIVEN
+        assert sentence("", {}) == NOT_GIVEN
+
+    def test_the_gates_set_the_code_their_reason_describes(self) -> None:
+        run = report(
+            *floors_met(case("c1", "golden", critical="expected_status")),
+            *(case(f"f{i}", "golden", passed=False) for i in range(20)),
+        )
+
+        verdict = evaluate_gates(run, SETTINGS)
+
+        rate = gate_for(verdict, PASS_RATE)
+        assert (rate.reason_code, dict(rate.figures)) == (
+            "pass_rate_below",
+            {"actual": run.summary()["pass_rate"], "required": 0.8},
+        )
+        critical = gate_for(verdict, CRITICAL_SEVERITY)
+        assert (critical.reason_code, dict(critical.figures)) == ("critical_failed", {"count": 1})
+        floor = gate_for(verdict, SUITE_FLOOR, "hallucination")
+        assert floor.reason_code == "floor_met"
+        assert dict(floor.figures) == {"rate": 1.0, "required": 0.9, "passed": 10, "total": 10}
+
+    def test_a_comparison_without_a_mean_does_not_say_the_mean_held(self) -> None:
+        # Invariant 8: a comparison can pass with no mean when either run scored no case
+        # (`mean_delta` is None). "The mean score held" would claim what was not measured.
+        from askback.evaluation.regression import RegressionReport
+        from askback.harness import Decision
+        from askback.reporting.gate_reasons import gate_sentence
+
+        run = report(*floors_met())
+        for baseline_mean, candidate_mean in ((None, 0.9), (0.9, None)):
+            decision = Decision(
+                exit_code=EXIT_OK,
+                gates=evaluate_gates(run, SETTINGS),
+                selection={},
+                critical_failures=0,
+                unmeasured_cases=0,
+                unmeasured_checks=0,
+                regression=RegressionReport(
+                    passed=True, baseline_mean=baseline_mean, candidate_mean=candidate_mean
+                ),
+            )
+            (comparison,) = [g for g in decision.verdicts if g.gate == "baseline"]
+
+            assert comparison.passed
+            assert comparison.reason_code == "baseline_met_no_mean"
+            said = gate_sentence(comparison)
+            assert said.endswith(
+                "0 newly unmeasured; the mean score was not compared: no scored case to compare."
+            ), said
+            assert "held" not in said
+
+    def test_a_baseline_that_is_not_there_says_so_by_code(self, tmp_path: Any) -> None:
+        from askback import gate
+        from askback.core.config import AppConfig
+
+        run = report(case("p1", "golden"))
+        run.selection = {}
+        config = AppConfig.from_mapping({"evaluation": {"suite_pass_rate": 0.8}})
+
+        decision = gate(run, config, compare_baseline=True, baseline=tmp_path / "none.json")
+        (comparison,) = [g for g in decision.verdicts if g.gate == "baseline"]
+
+        assert comparison.exit_code == EXIT_ERROR
+        assert comparison.reason_code == "baseline_missing"
+        assert "none.json" in comparison.reason  # the console keeps the path
