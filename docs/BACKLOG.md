@@ -175,3 +175,12 @@ against, and building them on the simulator's replies would fit them to the simu
   Python 3.14 (`coverage run --source=askback -m pytest --strict-env && coverage report
   --precision=2`) with the old pin and with the new one, on the same commit, and record both
   in that commit. `fail_under` is a separate decision (`pyproject.toml`). Issue #9.
+- **`test_the_two_adapters_agree_on_every_case` failed once, and the cause is not known
+  (2026-12-17).** In `scripts/gate.sh` on the first attempt at plan step 3.6b, one case,
+  `gold-human-handoff`, failed over HTTP and passed in-process, with the same score, route and
+  status on both sides. Which check failed was not recorded: the assertion prints only the
+  compared fields. It was not reproduced in 60 runs of the test on its own (on the tree before
+  the step and on the step's tree, with the machine idle and under load), nor in 3 runs of the
+  whole test suite. It waits because nothing yet says what to fix. Next time, run the gate with a
+  pytest plugin, kept outside the tree and loaded through `PYTEST_ADDOPTS=-p`, that writes both
+  adapters' full per-check results for each disagreeing case when this test fails.
