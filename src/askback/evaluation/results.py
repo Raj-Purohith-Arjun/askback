@@ -18,7 +18,7 @@ from typing import Any
 
 from ..core.contracts import ChatResponse, Severity
 from ..core.errors import DatasetError
-from .base import Check, EvalResult, JudgeUsage, mean_of
+from .base import REPLY_TEXT, REPORTED, Check, EvalResult, JudgeUsage, mean_of
 from .clarification import Detection, PersonaUsage, Round
 
 #: What a case came to (`CaseResult.outcome`). Only PASS is a pass, and only FAIL is a
@@ -435,6 +435,19 @@ class CaseResult:
         return [c for _, c in graded_failures(self.results, critical=True)]
 
     @property
+    def basis(self) -> str:
+        """`reply_text` when any check of the case rests on the reply's wording."""
+        return REPLY_TEXT if self.read_from_text_checks else REPORTED
+
+    @property
+    def read_from_text_checks(self) -> list[tuple[str, Check]]:
+        """(evaluator, check) for each check graded from the reply's wording (`Check.basis`),
+        passed or failed."""
+        return [
+            (r.evaluator, c) for r in self.results if not r.skipped for c in r.checks if c.read_from_text
+        ]
+
+    @property
     def beyond_gate_critical_checks(self) -> list[Check]:
         """Failed CRITICAL checks in the samples beyond the gate. Never also in `critical_checks`:
         those samples' results are not in `results`."""
@@ -693,6 +706,11 @@ class RunReport:
         return sum(len(r.unmeasured) for c in self.cases for r in c.results)
 
     @property
+    def read_from_text(self) -> int:
+        """Checks whose verdict rests on the reply's wording, not a status the agent sent."""
+        return sum(len(c.read_from_text_checks) for c in self.cases)
+
+    @property
     def judge_usage(self) -> JudgeUsage | None:
         """The judge's total spend across the run; None when no metered judge ran."""
         usages = [u for c in self.cases if (u := c.judge_usage) is not None]
@@ -748,6 +766,10 @@ class RunReport:
                 sum(c.latency_ms for c in self.cases) / total, 2
             ) if total else 0.0,
         }
+        # Stated even at zero once the reader could run, and absent from a run where it could
+        # not, so a default run's summary is what it always was.
+        if "status_reading" in self.context or self.read_from_text:
+            summary["read_from_text"] = self.read_from_text
         if (persona := self.persona_usage) is not None:
             summary.update(
                 persona_calls=persona.calls,

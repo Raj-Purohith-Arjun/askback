@@ -11,8 +11,8 @@ where the sentence wants a whole number, renders `NOT_GIVEN`. The free-text reas
 be filled with whatever text was at hand.
 
 The vocabulary was fixed with plan step 3.6b. `tests/test_gates.py` holds it to what the gates
-emit: no code without a sentence, and no sentence without a code, except `read_from_text`,
-reserved for plan step 2.2b.
+emit: no code without a sentence, and no sentence without a code, except `read_from_text`, which
+no gate emits: the summary and the console say it beside the pass rate (plan 2.2b).
 """
 
 from __future__ import annotations
@@ -26,6 +26,10 @@ if TYPE_CHECKING:
     from ..evaluation.gates import GateVerdict
 
 NOT_GIVEN = "Reason not given."
+
+#: Not a gate's code: the count of checks that rest on the reply's wording (plan 2.2b), said
+#: beside the pass rate by the summary and the console.
+READ_FROM_TEXT = "read_from_text"
 
 #: The format specs a slot may use: each formats a number, and nothing else.
 NUMERIC_SPECS = frozenset({"d", ".0%", ".3f", ".4f"})

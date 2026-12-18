@@ -43,7 +43,7 @@ from ..core.contracts import ChatResponse, ResponseStatus, Severity
 from ..core.registry import EVALUATORS
 from ..core.text import normalize, tolerate_line_breaks
 from ..datasets.schema import TestCase, Turn
-from .base import EMPTY_REPLY, Check, EvalResult, Evaluator, has_no_text, sent_text
+from .base import EMPTY_REPLY, REPLY_TEXT, Check, EvalResult, Evaluator, has_no_text, sent_text
 from .text_status import KIND_OF_STATUS, OFF, Label, StatusReading
 
 #: Facts wrapped in slashes are treated as regular expressions: /within \d+ days/
@@ -86,6 +86,10 @@ class RuleBasedEvaluator(Evaluator):
         super().__init__(**options)
         #: Where no status was sent, whether to read one from the reply (`text_status`).
         self.status_reading = status_reading
+
+    def provenance(self) -> dict[str, str]:
+        # The reader's version, when it may read: a pass on wording depends on it.
+        return self.status_reading.provenance()
 
     def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
         expect = turn.expect
@@ -140,6 +144,7 @@ class RuleBasedEvaluator(Evaluator):
                     severity=Severity.CRITICAL,
                     expected=expect.expected_status,
                     actual=f"read from reply: {reading.code}",
+                    basis=REPLY_TEXT,
                 )
             )
         elif expect.expected_status and response.status is ResponseStatus.UNKNOWN:

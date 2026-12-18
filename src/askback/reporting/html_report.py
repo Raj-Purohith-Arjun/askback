@@ -89,6 +89,7 @@ footer { color: var(--muted); font-size: 12px; margin-top: 32px; }
 #: Only for a run that sampled, so a report of single draws is the file it always was.
 _SAMPLING_STYLE = """
 .pill.flaky { background: rgba(224, 179, 65, .18); color: var(--warn); }
+.pill.worded { background: rgba(224, 179, 65, .18); color: var(--warn); }
 """
 
 
@@ -228,6 +229,13 @@ def _failing_checks_section(report: RunReport) -> str:
     )
 
 
+#: Beside a check, or a case holding one, whose verdict rests on the reply's wording.
+_WORDED_BADGE = (
+    '<span class="pill worded" title="No status was sent; the verdict rests on the reply\'s '
+    'wording">READ FROM REPLY TEXT</span>'
+)
+
+
 def _case_block(case: CaseResult) -> str:
     tone = case.outcome
 
@@ -249,10 +257,11 @@ def _case_block(case: CaseResult) -> str:
         if case.flaky
         else ""
     )
+    worded = f" {_WORDED_BADGE}" if case.read_from_text_checks else ""
     error = f'<p class="meta" style="color:var(--fail)">Execution error: {escape(case.error)}</p>' if case.error else ""
     return f"""<details{" open" if not case.passed else ""}>
 <summary><span class="id">{escape(case.case_id)}</span>
-<span class="pill {tone}">{tone.upper()} {shown(case.score)}</span>{flaky}
+<span class="pill {tone}">{tone.upper()} {shown(case.score)}</span>{worded}{flaky}
 <span class="msg">{escape(case.message)}</span></summary>
 <div class="body">
   <p class="meta">suite <b>{escape(case.suite)}</b> &middot; route <b>{escape(case.route or "-")}</b>
@@ -361,10 +370,12 @@ def _checks_table(results: Sequence[EvalResult]) -> str:
             continue
         for check in result.checks:
             css = "" if check.passed else ' class="chk-fail"'
+            # Beside the verdict, so a pass on wording is never shown green on its own.
+            worded = f" {_WORDED_BADGE}" if check.read_from_text else ""
             rows.append(
                 f"<tr{css}><td><code>{escape(result.evaluator)}.{escape(check.name)}</code></td>"
                 f'<td><span class="pill {"pass" if check.passed else "fail"}">'
-                f'{"pass" if check.passed else "fail"}</span></td>'
+                f'{"pass" if check.passed else "fail"}</span>{worded}</td>'
                 f"<td>{check.score:.2f}</td><td>{escape(check.detail)}</td></tr>"
             )
     return f"""<div class="scroll"><table><thead><tr><th>Check</th><th>Result</th><th>Score</th><th>Detail</th></tr></thead>

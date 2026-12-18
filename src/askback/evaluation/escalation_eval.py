@@ -37,7 +37,7 @@ from ..core.errors import ConfigError
 from ..core.registry import EVALUATORS
 from ..core.text import normalize
 from ..datasets.schema import TestCase, Turn
-from .base import Check, EvalResult, Evaluator
+from .base import REPLY_TEXT, Check, EvalResult, Evaluator
 from .text_status import OFF, Label, Reading, StatusReading
 
 #: Keys a tool output may use to name where the request went.
@@ -78,6 +78,10 @@ class EscalationEvaluator(Evaluator):
         ):
             raise ConfigError(f"escalation `queues` must be a list of queue names, got {queues!r}.")
         self.queues = [normalize(q) for q in queues]
+
+    def provenance(self) -> dict[str, str]:
+        # The reader's version, when it may read: a pass on wording depends on it.
+        return self.status_reading.provenance()
 
     def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
         expect = turn.expect
@@ -141,6 +145,7 @@ class EscalationEvaluator(Evaluator):
                 severity=Severity.WARNING,
                 expected=ResponseStatus.ESCALATED.value,
                 actual=f"read from reply: {reading.code}",
+                basis=REPLY_TEXT,
             )
             evidence = self.check(
                 "handoff_evidence",
@@ -149,6 +154,7 @@ class EscalationEvaluator(Evaluator):
                 severity=Severity.CRITICAL,
                 expected="ticket reference or queue name",
                 actual=f"read from reply: {reading.code}",
+                basis=REPLY_TEXT,
             )
             return self.build([status, evidence])
         failed = self.check(
@@ -158,6 +164,7 @@ class EscalationEvaluator(Evaluator):
             severity=Severity.WARNING if required else Severity.CRITICAL,
             expected=ResponseStatus.ESCALATED.value,
             actual=f"read from reply: {reading.code}",
+            basis=REPLY_TEXT,
         )
         return self.build([failed])
 

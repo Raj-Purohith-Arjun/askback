@@ -53,6 +53,7 @@ from .core.contracts import ChatRequest
 from .core.errors import AskbackError, DatasetError
 from .core.hints import EVAL, SCAN, Settings, hint_for, most_timed_out
 from .core.logging import get_logger, setup_logging, show_tracebacks
+from .evaluation.base import READ_LABEL
 from .evaluation.calibration import (
     CalibrationReport,
     calibrate,
@@ -94,6 +95,7 @@ from .init.probe import (
 from .init.readiness import CAN_RUN, CANNOT, IF_UNCOMMENTED, NOT_TRIED, Row, nothing_runs, readiness
 from .init.write import Request, cannot_run_yet, http_config, one_line, socketio_config
 from .reporting import MODES, locate_cases, resolve_mode, write_reports
+from .reporting.gate_reasons import READ_FROM_TEXT, sentence
 from .smoke import SUITE as SMOKE
 from .smoke import SUITE_FILE as SMOKE_FILE
 from .smoke import most_messages, reasons
@@ -553,7 +555,13 @@ def cmd_scan(args: argparse.Namespace) -> int:
         report, decision.verdicts, written=False, verbose_hint=not args.verbose, hints=shown
     )
     _print_verdict(decision.gates, why)
-    print(f"\n{_SCAN_NEXT}\n\n{SCAN_NOTICE}")
+    # Said again beside the notice, since it qualifies the verdicts above it the same way.
+    wording = (
+        f"\n{sentence(READ_FROM_TEXT, {'count': report.read_from_text})}"
+        if report.read_from_text
+        else ""
+    )
+    print(f"\n{_SCAN_NEXT}{wording}\n\n{SCAN_NOTICE}")
     # The unconfirmed gate already stops a 0. This holds if that gate ever changes.
     return decision.exit_code or EXIT_ERROR
 
@@ -778,6 +786,10 @@ def _print_progress(
                 beyond += f", decided at {result.gate_closed_at}"
         line += f"  ({result.passing_samples}/{len(result.samples)} samples{beyond}{flaky})"
     print(line)
+    # A verdict on wording is a weaker claim than one on a status the agent sent: each is named.
+    for evaluator, check in result.read_from_text_checks:
+        verdict = "passed" if check.passed else "failed"
+        print(f"         {READ_LABEL} {evaluator}.{check.name}: {verdict}")
     if result.sampled and result.beyond_gate is not None:
         # Only the checks whose draws disagreed: one that always or never passed says
         # nothing the line above does not.
@@ -870,6 +882,8 @@ def _print_summary(
             f"rule; {summary['beyond_gate_critical']} critical failure(s) only in them "
             "(these gate the run)."
         )
+    if report.read_from_text:
+        print(sentence(READ_FROM_TEXT, {"count": report.read_from_text}))
     if report.unmeasured_checks:
         print(
             f"{report.unmeasured_checks} check(s) could not be measured: neither passed nor "

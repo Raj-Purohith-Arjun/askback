@@ -408,8 +408,14 @@ class TestReasonVocabulary:
     """
 
     SOURCES = ("evaluation/gates.py", "evaluation/regression.py", "harness.py")
-    #: Reserved for plan step 2.2b, which emits it; nothing emits it yet.
+    #: Codes no gate emits: the summary and the console say them beside the pass rate (2.2b).
     RESERVED = frozenset({"read_from_text"})
+
+    def test_the_codes_no_gate_emits_are_rendered_beside_the_pass_rate(self) -> None:
+        from askback.reporting import gate_reasons, markdown_report
+
+        assert gate_reasons.READ_FROM_TEXT in self.RESERVED
+        assert markdown_report.READ_FROM_TEXT is gate_reasons.READ_FROM_TEXT
 
     @classmethod
     def emitted(cls) -> set[str]:

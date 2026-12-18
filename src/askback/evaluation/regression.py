@@ -29,6 +29,7 @@ from typing import Any
 from ..core.errors import DatasetError
 from ..core.logging import get_logger
 from ..core.paths import describe_error, display_path
+from .base import REPORTED
 from .results import ERROR, FAIL, OUTCOMES, PASS, UNMEASURED, CaseResult, RunReport, rounded
 
 log = get_logger(__name__)
@@ -68,6 +69,13 @@ class BaselineCase:
     #: recorded: such a case is known to be a pass or not, and nothing more. A non-pass
     #: is then never assumed to be a fail (invariant 8).
     outcome: str | None = None
+    #: `reply_text` when a check of the case rests on the reply's wording, else `reported`.
+    #: Absent from a file reads as `reported`. That is wrong only for a file written from
+    #: unreleased main between `35c22e6`, which added the reader, and the commit that added
+    #: this key: such a file can hold a pass on wording with no key to say so. No release is in
+    #: that window (0.7.0 predates it). A file written since writes the key for every case
+    #: that rests on wording.
+    basis: str = REPORTED
 
     @classmethod
     def from_case(cls, case: CaseResult) -> BaselineCase:
@@ -82,6 +90,7 @@ class BaselineCase:
             passing_samples=case.passing_samples if case.sampled else None,
             samples_planned=case.samples_planned if case.sampled else None,
             flaky=case.flaky if case.sampled else None,
+            basis=case.basis,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -95,6 +104,9 @@ class BaselineCase:
         }
         if self.outcome is not None:
             data["outcome"] = self.outcome
+        # Only when it is not the default, so a baseline that read nothing is the file it was.
+        if self.basis != REPORTED:
+            data["basis"] = self.basis
         if self.samples_planned is not None:
             data.update(
                 passing_samples=self.passing_samples,
@@ -122,6 +134,7 @@ class BaselineCase:
             samples_planned=data.get("samples_planned"),
             flaky=data.get("flaky"),
             outcome=outcome,
+            basis=str(data.get("basis", REPORTED)),
         )
 
     @property
@@ -244,6 +257,10 @@ class CaseDelta:
     #: regressed | improved | unchanged | unmeasured | error. The last two say the case
     #: moved to that outcome: not a failure, and not a score anybody can compare.
     verdict: str = "unchanged"
+    #: What each side's verdict rested on (`Check.basis`). A delta whose two differ is also in
+    #: `RegressionReport.basis_changes`.
+    baseline_basis: str = REPORTED
+    candidate_basis: str = REPORTED
 
     @property
     def delta(self) -> float | None:
@@ -263,6 +280,12 @@ class CaseDelta:
             "baseline_outcome": self.baseline_outcome,
             "candidate_outcome": self.candidate_outcome,
             "verdict": self.verdict,
+            # Only on a basis change, so every other delta serialises as it always did.
+            **(
+                {"baseline_basis": self.baseline_basis, "candidate_basis": self.candidate_basis}
+                if self.baseline_basis != self.candidate_basis
+                else {}
+            ),
         }
 
 
@@ -358,6 +381,11 @@ class RegressionReport:
     suites: list[SuiteDelta] = field(default_factory=list)
     new_cases: list[str] = field(default_factory=list)
     missing_cases: list[str] = field(default_factory=list)
+    #: Cases graded on a different basis on each side (`Check.basis`): a reported status on
+    #: one, the reply's wording on the other. Listed with both outcomes, since the two rest on
+    #: different evidence. Each is also compared like any other case, so a move to fail, error
+    #: or unmeasured is in the list for it too, and blocks.
+    basis_changes: list[CaseDelta] = field(default_factory=list)
     #: Populated when the two runs used different providers or thresholds.
     context_warnings: list[str] = field(default_factory=list)
     reasons: list[str] = field(default_factory=list)
@@ -392,6 +420,12 @@ class RegressionReport:
             "missing_cases": self.missing_cases,
             "context_warnings": self.context_warnings,
             "reasons": self.reasons,
+            # Only when there is one, so a comparison with none writes what it always did.
+            **(
+                {"basis_changes": [d.to_dict() for d in self.basis_changes]}
+                if self.basis_changes
+                else {}
+            ),
         }
 
 
@@ -439,7 +473,15 @@ class RegressionComparator:
                 candidate_passed=cand.passed,
                 baseline_outcome=was,
                 candidate_outcome=now,
+                baseline_basis=base.basis,
+                candidate_basis=cand.basis,
             )
+            if base.basis != cand.basis:
+                # A pass on a reported status and one on wording are different claims, so the
+                # change is listed. The case is still compared below: a move to fail, error or
+                # unmeasured blocks whatever the basis, or a reader that stopped settling a
+                # case would hide the case going unmeasured (invariant 1).
+                report.basis_changes.append(delta)
             # An unrecorded non-pass may already have been `now`: no move is claimed.
             moved = was is not None and was != now
             if now == PASS and not base.passed:
@@ -508,6 +550,16 @@ class RegressionComparator:
             report.reasons.append(
                 f"Mean score dropped by {abs(report.mean_delta):.3f}, "
                 f"beyond the {self.tolerance:.3f} tolerance."
+            )
+
+        if report.basis_changes:
+            changed = ", ".join(
+                f"{d.case_id} ({d.baseline_basis} -> {d.candidate_basis})"
+                for d in report.basis_changes[:10]
+            )
+            report.reasons.append(
+                f"{len(report.basis_changes)} case(s) graded on a different basis (a reported "
+                f"status on one side, the reply's wording on the other): {changed}"
             )
 
         if report.missing_cases:

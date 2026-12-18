@@ -22,7 +22,7 @@ from typing import Any
 from ..core.logging import get_logger
 from ..evaluation.gates import BASELINE, GateVerdict, not_judged, shown_unconfirmed
 from ..evaluation.results import RunReport, shown_mean, shown_not_passed
-from .gate_reasons import gate_sentence
+from .gate_reasons import READ_FROM_TEXT, gate_sentence, sentence
 from .redaction import DEFAULT_MODE, redacted
 
 log = get_logger(__name__)
@@ -74,13 +74,21 @@ def render_markdown(report: RunReport, *, gates: Sequence[GateVerdict] | None = 
             "",
         ]
 
+    # A pass on wording is a weaker claim than one on a reported status, so it is said, and
+    # said again beside the pass rate, which gets copied without the lines around it.
+    if report.read_from_text:
+        lines += [sentence(READ_FROM_TEXT, {"count": report.read_from_text}), ""]
+
     guessed = shown_unconfirmed(report.unconfirmed, gates)
     note = f", {guessed}" if guessed else ""
+    worded = (
+        f", {report.read_from_text} check(s) read from reply text" if report.read_from_text else ""
+    )
     rate = f"**{summary['pass_rate']:.0%}** ({summary['passed']} of {summary['total']})"
     lines += [
         "| | |",
         "|---|---|",
-        f"| Pass rate | {rate}{note} |",
+        f"| Pass rate | {rate}{note}{worded} |",
         f"| Not passed | {shown_not_passed(summary)} |",
         f"| Critical failures | **{summary['critical_failures']}** |",
         f"| Mean score | {shown_mean(summary['mean_score'], summary['scored'], summary['total'])} |",

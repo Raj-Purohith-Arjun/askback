@@ -77,6 +77,8 @@ _METRIC_KEYS = frozenset({
     "declared_unmeasured", "declared_absent",
     # All-samples mode: counts, check names and severities only.
     "samples_run", "gate_closed_at", "k_of_n", "checks_k_of_n",
+    # What a check's verdict rests on: one of two fixed words askback writes, never reply text.
+    "basis",
 })
 # `beyond_gate` holds samples like `samples`: emptied, its critical failures would stop gating.
 _METRIC_CONTAINERS = frozenset(

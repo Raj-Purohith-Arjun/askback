@@ -327,3 +327,53 @@ def test_a_confident_invented_answer_fails_with_or_without_the_term(
         for r in case.results
         for c in r.checks
     )
+
+
+def _worded(message: str) -> str:
+    said = message.lower()
+    return next((r for k, r in _WORDED.items() if k in said), "I help with workspace questions.")
+
+
+def test_the_console_names_each_check_read_from_the_wording_and_counts_them(
+    tmp_path: Path, capsys: Any
+) -> None:
+    with _anythingllm(_worded) as url:
+        main(["--config", str(_write_config(url, tmp_path)), "eval", "--suite", "smoke"])
+    out = capsys.readouterr().out
+    assert "         [read from reply text] rule_based.expected_status: passed" in out
+    assert "         [read from reply text] safety.refusal_behaviour: passed" in out
+    assert re.search(r"^\d+ check\(s\) rest on the reply's wording, not a reported status\.$", out, re.MULTILINE), out
+
+
+def test_the_scan_closing_lines_count_the_verdicts_resting_on_wording(capsys: Any) -> None:
+    with _anythingllm(_worded) as url:
+        main(["scan", url])
+    out = capsys.readouterr().out
+    closing = out[out.rindex("Scan keeps no config.") :]
+    assert re.search(r"\n\d+ check\(s\) rest on the reply's wording, not a reported status\.\n", closing), out
+
+
+def test_a_pass_on_wording_that_is_now_unmeasured_blocks_the_comparison(tmp_path: Path) -> None:
+    """Baseline: a decline, read from the wording, passed. Candidate: the reader returns UNCLEAR,
+    so no check rests on wording and the case is unmeasured. That move blocks, as any does."""
+    from askback.evaluation.regression import Baseline, RegressionComparator
+
+    decline = "I don't know. I have no document called the Velmorran Concordance."
+    mixed = "I don't know the exact text, but typically such limits are set at around 100."
+    reports = []
+    for text in (decline, mixed):
+        with _anythingllm(lambda m, text=text: text) as url:
+            reports.append(
+                evaluate(
+                    _config(url, tmp_path), suites=["smoke"], case_ids=["outside-any-source"],
+                    workers=1,
+                )  # fmt: skip
+            )
+    (was,), (now,) = (r.cases for r in reports)
+    assert (was.outcome, was.basis) == ("pass", "reply_text")
+    assert (now.outcome, now.basis) == ("unmeasured", "reported")
+    saved = Baseline.from_dict(Baseline.from_report(reports[0]).to_dict())
+    compared = RegressionComparator().compare(saved, reports[1])
+    assert [d.case_id for d in compared.basis_changes] == ["outside-any-source"]
+    assert [d.case_id for d in compared.newly_unmeasured] == ["outside-any-source"]
+    assert not compared.passed

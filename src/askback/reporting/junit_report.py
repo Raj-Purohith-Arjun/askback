@@ -51,6 +51,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..core.logging import get_logger
+from ..evaluation.base import READ_LABEL, Check
 from ..evaluation.gates import GateVerdict
 from ..evaluation.results import CaseResult, RunReport, graded_failures
 from .redaction import DEFAULT_MODE, redacted
@@ -198,7 +199,7 @@ def _verdict(case: CaseResult) -> _Entry:
     graded = [r for r in case.results if not r.skipped]
     failed = [(r.evaluator, c) for r, c in graded_failures(case.results)]
     critical = [(r.evaluator, c) for r, c in graded_failures(case.results, critical=True)]
-    named = ", ".join(dict.fromkeys(f"{e}.{c.name}" for e, c in critical or failed))
+    named = ", ".join(dict.fromkeys(_named(e, c) for e, c in critical or failed))
     if case.error is not None:
         outcome, message = "error", case.error
     elif critical:
@@ -215,7 +216,7 @@ def _verdict(case: CaseResult) -> _Entry:
         outcome, message = None, ""
 
     lines = [
-        f"[{c.severity.value}] {r.evaluator}.{c.name}: {c.detail}"
+        f"[{c.severity.value}] {_named(r.evaluator, c)}: {c.detail}"
         for r, c in graded_failures(case.results)
     ]
     if case.unmeasured is not None and outcome != "skipped":
@@ -228,6 +229,10 @@ def _verdict(case: CaseResult) -> _Entry:
             f"{case.min_passing_samples} needed."
         )
         notes += [f"sample {s.index} error: {s.error}" for s in case.samples if s.error]
+    # A failure says so in its own line above; a pass on wording is said here.
+    notes += [
+        f"{_named(e, c)} passed" for e, c in case.read_from_text_checks if c.passed
+    ]
     # A pass has no body to put its non-gating failures in.
     if outcome is None:
         notes += lines
@@ -239,6 +244,12 @@ def _verdict(case: CaseResult) -> _Entry:
         case.latency_ms / 1000,
         "\n".join(dict.fromkeys(notes)),
     )
+
+
+def _named(evaluator: str, check: Check) -> str:
+    """`evaluator.check`, prefixed when the verdict rests on the reply's wording."""
+    prefix = f"{READ_LABEL} " if check.read_from_text else ""
+    return f"{prefix}{evaluator}.{check.name}"
 
 
 def _unmeasured(case: CaseResult) -> list[_Entry]:

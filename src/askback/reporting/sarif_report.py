@@ -90,6 +90,7 @@ from ..core.contracts import Severity
 from ..core.errors import AskbackError
 from ..core.logging import get_logger
 from ..datasets.loader import SUPPORTED_SUFFIXES, load_cases
+from ..evaluation.base import READ_LABEL
 from ..evaluation.gates import GateVerdict
 from ..evaluation.results import CaseResult, RunReport, graded_failures
 from .redaction import DEFAULT_MODE, redacted
@@ -418,10 +419,13 @@ def _case_findings(case: CaseResult, location: Location) -> list[_Finding]:
         # `_LEVELS` lists the severities worst first.
         worst = min(checks, key=lambda c: list(_LEVELS).index(c.severity))
         times = f" ({len(checks)} times)" if len(checks) > 1 else ""
+        # The rule id stays the check's, so a finding on wording groups with the same check's
+        # others; the message says what the verdict rests on.
+        prefix = f"{READ_LABEL} " if any(c.read_from_text for c in checks) else ""
         add(
             f"{evaluator}.{name}",
             _LEVELS[worst.severity],
-            f"{evaluator}.{name} failed{times}. {worst.detail}".rstrip(),
+            f"{prefix}{evaluator}.{name} failed{times}. {worst.detail}".rstrip(),
         )
 
     if case.error is not None:

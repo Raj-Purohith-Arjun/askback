@@ -321,6 +321,16 @@ class StatusReading:
     cases: frozenset[tuple[str, str]] = frozenset()
     queues: tuple[str, ...] = ()
 
+    @property
+    def on(self) -> bool:
+        """Whether any turn of the run may be read."""
+        return self.every_case or bool(self.cases)
+
+    def provenance(self) -> dict[str, str]:
+        """The reader's version for the run context, only when reading is on: a default run's
+        context is what it always was."""
+        return {"status_reading": VERSION} if self.on else {}
+
     def applies(self, case: TestCase, response: ChatResponse) -> bool:
         """Whether this turn's status may be read: only when none was sent at all.
 

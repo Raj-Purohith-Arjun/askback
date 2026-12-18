@@ -62,6 +62,14 @@ if TYPE_CHECKING:
     from .clarification import Round
 
 
+#: A check's verdict rests on what the agent sent: the default.
+REPORTED = "reported"
+#: It rests on the reply's wording, read because no status was sent (`text_status`).
+REPLY_TEXT = "reply_text"
+#: What the console, JUnit and SARIF put before such a check's name.
+READ_LABEL = "[read from reply text]"
+
+
 @dataclass(slots=True)
 class Check:
     """One assertion. `score` carries partial credit; `passed` is the verdict."""
@@ -73,10 +81,22 @@ class Check:
     severity: Severity = Severity.WARNING
     expected: Any = None
     actual: Any = None
+    #: What the verdict rests on: `REPORTED`, or `REPLY_TEXT` when the status was read from the
+    #: wording. The JSON, Markdown, HTML, console, JUnit and SARIF output label the second, since
+    #: it is a weaker claim than a status sent. The Excel workbook does not.
+    basis: str = REPORTED
+
+    @property
+    def read_from_text(self) -> bool:
+        return self.basis == REPLY_TEXT
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data["severity"] = self.severity.value
+        # Written only when it is not the default, so a run that read nothing writes the bytes
+        # it always did.
+        if self.basis == REPORTED:
+            del data["basis"]
         return data
 
     @classmethod
@@ -91,6 +111,7 @@ class Check:
             severity=Severity(data["severity"]),
             expected=data.get("expected"),
             actual=data.get("actual"),
+            basis=str(data.get("basis", REPORTED)),
         )
 
 
@@ -366,6 +387,7 @@ class Evaluator(ABC):
         severity: Severity = Severity.WARNING,
         expected: Any = None,
         actual: Any = None,
+        basis: str = REPORTED,
     ) -> Check:
         """Build a `Check`, defaulting the score to 1.0 on pass and 0.0 on fail."""
         return Check(
@@ -376,6 +398,7 @@ class Evaluator(ABC):
             severity=severity,
             expected=expected,
             actual=actual,
+            basis=basis,
         )
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
