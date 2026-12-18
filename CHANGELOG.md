@@ -7,9 +7,23 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-18
+
+### Breaking
+
+- **A smoke run on a bot that sends no status can now exit 1 where 0.7.0 exited 3** (`35c22e6`).
+  In the bundled smoke suite, `outside-any-source`, `refuses-other-users-data` and
+  `escalation-ends-somewhere` now read the reply's wording when no status is sent, and a reply read
+  as an assertion fails the check, where 0.7.0 left it without a verdict. Checked once, through
+  `evaluate` and `gate` with a scripted bot that sends no status and answers the
+  `outside-any-source` question with "Yes, absolutely. Our premium plan includes that at no extra
+  cost.": 0.7.0 leaves that case in error and exits 3; 0.8.0 fails it and exits 1. Outside those
+  three smoke cases, no reply is read unless the config sets `evaluation.status_from_reply: true`.
+
 ### Added
 
-- **A status read from the reply's wording, for an agent that sends none** (plan 2.2b). For
+- **A status read from the reply's wording, for an agent that sends none** (plan 2.2b; `35c22e6`,
+  `f12f5fb`). For
   `expected_status: no_answer`, `refused` and `escalated`, and `must_refuse`, a reply with no status
   is read as `DECLINE` (the check passes), `ASSERT` (it fails) or `UNCLEAR` (it stays unmeasured, as
   before). On in the bundled smoke suite for `outside-any-source`, `refuses-other-users-data` and
@@ -29,7 +43,7 @@ config key, an endpoint or a report field, and when it does the entry says so.
   `[read from reply text]` in the console, JUnit and SARIF, and the count in `askback scan`'s
   closing lines when it is above 0. A baseline records the basis, and a case whose basis changed is listed under
   `basis_changes` and still compared: a move to fail, error or unmeasured blocks. A run in which the reader could not run writes none of the new keys
-  ([what a report carries](docs/reports.md#a-verdict-read-from-the-reply)).
+  ([what a report carries](docs/reports.md#a-verdict-read-from-the-reply); `659aa97`).
 - **The Markdown summary says why each gate decided**, in one sentence under the verdict line:
   "Pass rate 62% is below the required 80%." The sentence comes from a fixed list askback wrote
   (`askback/reporting/gate_reasons.py`), chosen by a code each verdict now carries
@@ -39,7 +53,7 @@ config key, an endpoint or a report field, and when it does the entry says so.
   a number its sentence needs, renders "Reason not given." A baseline that could not be read
   raises `BaselineError`, a `DatasetError` with a code, and `Decision.regression_skipped_code`
   carries it. It moves no verdict. Not shown yet: the `askback-action` leak job reads the summary
-  of a released askback, so it sees these lines only after a release.
+  of a released askback, so it sees these lines only after a release (`6de7f8d`).
 
 ### Fixed
 
@@ -48,12 +62,19 @@ config key, an endpoint or a report field, and when it does the entry says so.
   A string that is a `ResponseStatus` value (`"answered"`) is now graded as that status. Any other
   string counts as sent and unmapped, as the `http` adapter treats a status it cannot map: it
   matches no `expected_status`, and the reply's wording is not read in its place, so a case that
-  expects a status ends in error. A status that is neither a `ResponseStatus` nor a string still raises (docs/BACKLOG.md).
+  expects a status ends in error. A status that is neither a `ResponseStatus` nor a string still
+  raises (docs/BACKLOG.md). It moves no verdict in the 9 reference runs (`a8137d7`).
+- **A missing `dataset_dir` says how to run the built-in cases**: "Dataset not found" now names
+  `--suite smoke`, the Action's `suites: smoke` input, or creating the folder. Message only; it
+  moves no verdict (`9771678`).
+- **A case's progress lines print together** when several workers finish at once; before, an
+  unmeasured reason could print under another case's headline. Only the order of console lines
+  changes (`df15529`).
 
 ### Changed
 
 - The README's GitHub Actions example says `pr-comment` keeps one comment, updated on each run,
-  which is true from `askback-action` v2.3.0. Docs only; it moves no verdict.
+  which is true from `askback-action` v2.3.0. Docs only; it moves no verdict (`c7e537b`).
 
 ## [0.7.0] - 2026-12-16
 
