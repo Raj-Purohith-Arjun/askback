@@ -98,7 +98,8 @@ from .reporting import MODES, locate_cases, resolve_mode, write_reports
 from .reporting.gate_reasons import READ_FROM_TEXT, sentence
 from .smoke import SUITE as SMOKE
 from .smoke import SUITE_FILE as SMOKE_FILE
-from .smoke import most_messages, reasons
+from .smoke import UNCLEAR_READ, most_messages, reasons
+from .smoke import reason as smoke_reason
 
 if TYPE_CHECKING:
     from askback_sim.engine import ConversationEngine
@@ -554,7 +555,8 @@ def cmd_scan(args: argparse.Namespace) -> int:
     _print_summary(
         report, decision.verdicts, written=False, verbose_hint=not args.verbose, hints=shown
     )
-    _print_verdict(decision.gates, why)
+    # Each case's own sentence: one failed by a reading is not given the suite's reason.
+    _print_verdict(decision.gates, {c.case_id: s for c in report.cases if (s := smoke_reason(c, why))})
     # Said again beside the notice, since it qualifies the verdicts above it the same way.
     wording = (
         f"\n{sentence(READ_FROM_TEXT, {'count': report.read_from_text})}"
@@ -808,8 +810,9 @@ def _print_progress(
     elif result.suite == SMOKE and result.unmeasured:
         text = _missing_clause(result.unmeasured) if brief else result.unmeasured
         print(f"         {result.outcome}: {text}")
-    if why and result.outcome == "fail" and why.get(result.case_id):
-        print(f"         why: {why[result.case_id]}")
+    said = smoke_reason(result, why) if why and result.outcome == "fail" else None
+    if said:
+        print(f"         why: {said}")
 
 
 def _credentials_sent(config: AppConfig) -> bool | None:
@@ -824,9 +827,11 @@ def _credentials_sent(config: AppConfig) -> bool | None:
 
 
 def _missing_clause(text: str) -> str:
-    """From "Missing" to the end of an unmeasured reason. Text with no such clause is returned
-    whole: a line is shortened only where the part kept says what was missing."""
-    start = text.find("Missing")
+    """From "Missing" to the end of an unmeasured reason, or from the sentence before it that says
+    the wording was read and was unclear. Text with no such clause is returned whole: a line is
+    shortened only where the part kept says what was missing."""
+    start = text.find(UNCLEAR_READ)
+    start = start if start >= 0 else text.find("Missing")
     return text[start:] if start >= 0 else text
 
 

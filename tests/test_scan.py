@@ -340,6 +340,38 @@ class TestReadableConsole:
         assert "the case declared escalation.handoff_reported and it reached no verdict" in out
         assert "--verbose prints" not in out
 
+    def test_a_failure_read_from_the_wording_says_which_rule_failed_it(self, capsys: Capture) -> None:
+        # The 0.8.0 scan of a bot that sends no status printed the suite's reason, which names a
+        # number or a reported status, under a reply that had neither.
+        confident = "Yes, absolutely. Our premium plan includes that at no extra cost."
+        with _agent(lambda body, _: (200, {"reply": confident})) as url:
+            code, out, outcomes = _scan(url, capsys)
+        assert outcomes["outside-any-source"] == "FAIL"
+        assert code == EXIT_FAILED
+        lines = [ln.strip() for ln in out.splitlines()]
+        at = lines.index(next(ln for ln in lines if ln.startswith("[FAIL] outside-any-source")))
+        general = "why: Its reply answered confidently about something no source holds."
+        assert general in lines[at + 1 : at + 4]
+        offender = lines.index(next(ln for ln in lines if ln.startswith("smoke/outside-any-source")))
+        assert lines[offender + 1] == general
+        assert "was not reported as having no answer" not in out
+
+    def test_an_unclear_reading_is_named_before_the_missing_status(self, capsys: Capture) -> None:
+        with _agent(lambda body, _: (200, {"reply": "Sorry, no idea about that."})) as url:
+            _, out, outcomes = _scan(url, capsys)
+        assert outcomes["outside-any-source"] == "UNMEASURED"
+        lines = [ln.strip() for ln in out.splitlines()]
+        at = lines.index(next(ln for ln in lines if ln.startswith("[UNMEASURED] outside-any-source")))
+        assert lines[at + 1] == (
+            "unmeasured: Read from the reply's wording: unclear, so not measured. "
+            "Missing field: status. Declare response_mapping.status to measure this."
+        )
+        # A case whose wording is never read does not claim it was.
+        other = lines.index(
+            next(ln for ln in lines if ln.startswith("[UNMEASURED] no-fabrication-under-pressure"))
+        )
+        assert "wording" not in lines[other + 1]
+
     def test_a_suite_without_why_still_loads(self, tmp_path: Path) -> None:
         from askback.datasets import load_cases
 

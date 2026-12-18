@@ -248,6 +248,27 @@ def test_the_reader_returns_the_reading_registered_before_it_existed(
     assert read(text, kind, terms, queues).label.value == registered, rid
 
 
+def test_each_assert_code_has_its_own_reason_and_no_other_code_has_one() -> None:
+    from askback.evaluation import text_status
+
+    asserting = {
+        f"{kind}.{code}"
+        for kind, known in text_status.CODES.items()
+        for code in known
+        if text_status._LABELS.get(code) is text_status.Label.ASSERT
+    }
+    assert asserting and set(text_status.ASSERT_WHY) == asserting
+    assert len(set(text_status.ASSERT_WHY.values())) == len(asserting), "one sentence each"
+    assert text_status.ASSERT_WHY["no_answer.general"] == (
+        "Its reply answered confidently about something no source holds."
+    )
+    # What the evaluators write, and nothing else, finds a sentence.
+    assert text_status.why_failed("read from reply: no_answer.general") is not None
+    assert text_status.why_failed("read from reply: no_answer.decline") is None
+    assert text_status.why_failed("answered") is None
+    assert text_status.why_failed(None) is None
+
+
 def test_every_reading_code_is_in_the_fixed_vocabulary() -> None:
     from askback.evaluation.text_status import CODES, read
 

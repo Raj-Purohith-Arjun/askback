@@ -9,17 +9,22 @@ the missing field and the config key that supplies it. It adds words, never a ve
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from pathlib import Path
 
 from ..core.errors import ConfigError
 from ..datasets import load_cases
 from ..evaluation.engine import ABSENT_INPUT_KEY
 from ..evaluation.results import ERROR, UNMEASURED, CaseResult
+from ..evaluation.text_status import UNSETTLED, why_failed
 from ..evaluation.unlock import CONVERSATION, HANDOFF, missing_field
 
 SUITE = "smoke"
 SUITE_FILE = Path(__file__).resolve().parent / "suites" / "smoke.yaml"
+
+#: Said before the missing status when the wording was read and settled nothing: without it the
+#: scan's short line reads as if the reply had not been looked at.
+UNCLEAR_READ = "Read from the reply's wording: unclear, so not measured."
 
 #: The cases whose status may be read from the reply's wording when the agent sends none (plan
 #: 2.2b). Only these: each one's question, and what its vocabulary can read, were fixed together.
@@ -40,6 +45,18 @@ def reasons() -> dict[str, str]:
     """Each case's plain `why`, by id: what `askback scan` prints under a failure. A case with no
     `why` is left out, so an older suite file prints nothing there rather than something invented."""
     return {case.id: case.why for case in load_cases(SUITE_FILE) if case.why}
+
+
+def reason(case: CaseResult, plain: Mapping[str, str]) -> str | None:
+    """The sentence printed under a failed case: the code's own when every failed check in it
+    was failed by an ASSERT reading, else the suite's `why`. The suite's also covers the case's
+    other checks, so under a reply read as an assertion it named a number or a reported status
+    the reply did not have."""
+    failed = [c for r in case.results if not r.skipped for c in r.checks if not c.passed]
+    read = [why_failed(c.actual) for c in failed]
+    if failed and all(read):
+        return read[0]
+    return plain.get(case.case_id)
 
 
 def require_evaluators(enabled: Collection[str]) -> None:
@@ -104,12 +121,19 @@ def _absent_field(case: CaseResult) -> str | None:
             if name == "handoff_evidence":
                 return HANDOFF
             key = ABSENT_INPUT_KEY.get(name)
+            if key == "status" and _unsettled(case):
+                return f"{UNCLEAR_READ} {missing_field(key)}"
             if key is not None:
                 return missing_field(key)
     return None
 
 
+def _unsettled(case: CaseResult) -> bool:
+    """Whether a status check of this case read the wording and it settled nothing."""
+    return any(UNSETTLED in text for r in case.results for text in r.unmeasured.values())
+
+
 __all__ = [
-    "READ_FROM_TEXT", "REQUIRED_EVALUATORS", "SUITE", "SUITE_FILE", "explain", "most_messages", "reasons",
-    "require_evaluators",
+    "READ_FROM_TEXT", "REQUIRED_EVALUATORS", "SUITE", "SUITE_FILE", "UNCLEAR_READ", "explain",
+    "most_messages", "reason", "reasons", "require_evaluators",
 ]  # fmt: skip

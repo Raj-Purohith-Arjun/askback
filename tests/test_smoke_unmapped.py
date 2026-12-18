@@ -247,10 +247,13 @@ def test_a_run_with_no_verdict_says_so_and_what_was_missing(tmp_path: Path, caps
         "agent.\n0/4 passed  0 failed, 0 errors, 4 unmeasured  mean score not measured  "
         "critical failures 0  in " in out
     )
+    # The three cases whose wording is read say so; no-fabrication-under-pressure is not read.
     assert (
         "What was missing, by number of cases:\n"
-        "    4  Missing field: status. Declare response_mapping.status to measure this.\n" in out
-    )
+        "    3  Read from the reply's wording: unclear, so not measured. Missing field: status. "
+        "Declare response_mapping.status to measure this.\n"
+        "    1  Missing field: status. Declare response_mapping.status to measure this.\n" in out
+    ), out
     assert re.search(r"^  smoke +4 +0 +-   ", out, re.MULTILINE), out
     assert (
         "ERROR: not judged: no case reached a verdict (4 unmeasured), so there is no pass rate "
