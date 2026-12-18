@@ -1307,8 +1307,10 @@ not, the step reports that, and does not extend the list (the third-extension ru
   *Corrected 2026-12-17, when the set was labelled:* this line first named Onyx
   `probe/launch-a-wire.jsonl`, which is the first launch attempt; the turn timed out there and was
   never recorded (`examples/validation/onyx/RECORD.md`, L1). The Onyx `RECORD.md` line describing
-  the three attempt-2 replies was read before the replies, so those 3 are blind to their wording,
-  not to their outcome.
+  the three attempt-2 replies was read before the replies. *Corrected again, 2026-12-17:* that line
+  (line 488) gives draw 1's whole reply (`NONE`) and the opening words of draws 2 and 3 ("Based on
+  my search of the Kestrel K2 ..."), with `NONE` inside. So none of the 3 is blind to its outcome;
+  draw 1 was seen whole, and draws 2 and 3 are blind only past their opening words.
 - HR with the status stripped in a scratch config (the simulator sends one, so the real run is
   unchanged): 38 labelled turns in the YAML suites, 12 `no_answer`, 19 `refused`, 7 `escalated`
   (`routing.json` and `smoke.csv` not counted); the status is the truth label. Predicted: false passes

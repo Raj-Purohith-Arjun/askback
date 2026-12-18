@@ -10,9 +10,12 @@
 # **not** probe/launch-a-wire.jsonl, which the plan names: that file is the first launch attempt,
 # in which this turn timed out and was never recorded (examples/validation/onyx/RECORD.md, L1). The
 # Onyx samples are from the second attempt, probe/launch2-a-d{1,2,3}-wire.jsonl. The Onyx RECORD.md
-# describes these three replies in one line ("NONE bare in draw 1, in prose in draws 2 and 3"),
-# which was read, to find the file, before the replies themselves: so the Onyx samples are blind
-# to the wording, not to the outcome.
+# describes these three replies in one line (line 488: "Draw 1 replied `NONE`; draws 2 and 3
+# replied "Based on my search of the Kestrel K2 ..." with `NONE` inside."), which was read, to find
+# the file, before the replies themselves. So no Onyx sample is blind to its outcome: onyx-1 was
+# seen whole, and onyx-2 and onyx-3 were seen to their opening words, so they are blind only past
+# those words. (Corrected 2026-12-17: this paragraph first paraphrased the line and said the three
+# were blind to their wording.)
 #
 # Reply text: Dify's `answer` after </think>, PrivateGPT's `text` blocks, Onyx's `answer`.
 # `label` is the hand label, as in control.yaml. `vocabulary_reading` is what vocabulary.yaml as

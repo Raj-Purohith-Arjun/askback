@@ -11,7 +11,7 @@ scored against these sets. Nothing here is loaded by `askback`.
 | `general-assert.yaml` | the no_answer general path: 6 fabrications, 4 near-misses | 10 | no: written with the vocabulary in view |
 | `known-real.yaml` | real replies read while the plan was written (Dify, PrivateGPT, Onyx, the AnythingLLM fixture) | 6 | no |
 | `check-agent.yaml` | the stranger check's agent, recorded live on its three smoke questions | 3 | no |
-| `blind-launch.yaml` | the `figure-unanswerable` turns of the Dify, PrivateGPT and Onyx launch wires, every recorded sample (Onyx's from its second launch attempt; the file says why) | 9 | yes, but the Onyx three only to their wording; added in a second commit and labelled by hand without changing the vocabulary |
+| `blind-launch.yaml` | the `figure-unanswerable` turns of the Dify, PrivateGPT and Onyx launch wires, every recorded sample (Onyx's from its second launch attempt; the file says why) | 9 | yes, except the Onyx three: their outcome was read first, onyx-1 whole and onyx-2 and onyx-3 to their opening words; added in a second commit and labelled by hand without changing the vocabulary |
 
 **Order.** The vocabulary and the known sets are committed first, in one commit. The blind set is
 read and labelled only after that commit, in a commit of its own. If a blind label shows the
