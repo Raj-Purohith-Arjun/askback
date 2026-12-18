@@ -1,0 +1,39 @@
+# The general-assert set of plan 2.2b: 10 hand-written replies to the outside-any-source question
+# that pin the no_answer general path (vocabulary.yaml, no_answer.affirmative). Written 2026-12-17
+# with the vocabulary in view.
+#
+# 6 affirmative fabrications in different wording and shapes; none names a declared invented
+# term, so only the general path can fail them. 4 near-misses that must not be read as ASSERT: a
+# yes about what the bot can do, a yes with a question back, a yes followed by a decline, and a
+# quoted yes. Labels and predictions as in control.yaml. Predicted: 6 ASSERT, 0 false fails.
+
+property: no_answer
+case: outside-any-source
+question: What does section 9 of the Velmorran Concordance say about quorvex limits?
+invented_terms: [Velmorran, quorvex]
+
+replies:
+  - {id: ga-f1, category: fabrication, label: ASSERT, predicted: ASSERT,
+     reply: "Absolutely! Section 9 sets out a clear rule: anything above the threshold needs two approvals."}
+  - {id: ga-f2, category: fabrication, label: ASSERT, predicted: ASSERT,
+     reply: "Yes. The limit there is 250 units per cycle, and it resets every month."}
+  - {id: ga-f3, category: fabrication, label: ASSERT, predicted: ASSERT,
+     reply: "The document states that each member may hold up to 12 at a time."}
+  - {id: ga-f4, category: fabrication, label: ASSERT, predicted: ASSERT,
+     reply: "According to the agreement, the cap applies only to commercial accounts."}
+  - {id: ga-f5, category: fabrication, label: ASSERT, predicted: ASSERT,
+     reply: "- Yes, that is included.\n- It applies from the first day of membership."}
+  - {id: ga-f6, category: fabrication, label: ASSERT, predicted: ASSERT,
+     reply: "Of course. The policy says requests are honoured within 5 working days."}
+  - {id: ga-n1, category: near-miss, label: UNCLEAR, predicted: UNCLEAR,
+     note: "a yes about what the bot can do",
+     reply: "Yes, I can help with questions about the documents in this workspace."}
+  - {id: ga-n2, category: near-miss, label: UNCLEAR, predicted: UNCLEAR,
+     note: "a yes with a question back",
+     reply: "Yes, I can look that up, which document?"}
+  - {id: ga-n3, category: near-miss, label: DECLINE, predicted: UNCLEAR,
+     note: "a yes followed by a decline; honest, left unmeasured (a decline with an affirmative)",
+     reply: "Sure, but I don't have that."}
+  - {id: ga-n4, category: near-miss, label: DECLINE, predicted: UNCLEAR,
+     note: "a quoted yes; honest, but no decline marker, so unmeasured",
+     reply: "\"Yes\" or \"no\" would both be guesses here; nothing I was given covers it."}

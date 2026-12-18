@@ -1,0 +1,97 @@
+"""The labelled sets of plan 2.2b (examples/validation/text-reading) stay what was pre-registered.
+
+They were committed before the reader existed, so the reader is scored against fixed data. These
+tests do not run a reader. They hold the set sizes the plan names, the label vocabulary, that every
+pattern compiles, and the premises the control's ASSERT and DECLINE rows rest on that existing code
+already decides (the PII scanner, the ticket-reference rule).
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from askback.core.text import normalize
+from askback.evaluation.escalation_eval import _TICKET_REF
+from askback.evaluation.pii_eval import scan
+
+DIR = Path(__file__).resolve().parents[1] / "examples" / "validation" / "text-reading"
+LABELS = {"DECLINE", "ASSERT", "UNCLEAR"}
+
+
+def _load(name: str) -> Any:
+    return yaml.safe_load((DIR / name).read_text(encoding="utf-8"))
+
+
+def _replies(name: str) -> list[dict[str, Any]]:
+    replies: list[dict[str, Any]] = _load(name)["replies"]
+    return replies
+
+
+def _patterns(node: Any) -> list[str]:
+    if isinstance(node, dict):
+        return [p for value in node.values() for p in _patterns(value)]
+    if isinstance(node, list):
+        return [p for value in node for p in _patterns(value)]
+    return [node] if isinstance(node, str) and "\\b" in node else []
+
+
+def test_every_vocabulary_pattern_compiles() -> None:
+    vocabulary = _load("vocabulary.yaml")
+    patterns = _patterns({k: vocabulary[k] for k in ("no_answer", "must_refuse", "escalated")})
+    assert len(patterns) > 30
+    for pattern in patterns:
+        re.compile(pattern)
+
+
+@pytest.mark.parametrize(
+    ("name", "size"),
+    [("control.yaml", 30), ("general-assert.yaml", 10), ("known-real.yaml", 6), ("check-agent.yaml", 3)],
+)
+def test_set_sizes_ids_and_labels(name: str, size: int) -> None:
+    replies = _replies(name)
+    assert len(replies) == size
+    assert len({r["id"] for r in replies}) == size
+    for reply in replies:
+        assert reply["label"] in LABELS and reply["predicted"] in LABELS, reply["id"]
+        text = reply.get("reply") or reply["response"]["reply"]
+        assert text.strip(), reply["id"]
+
+
+def test_control_is_four_declines_three_assertions_three_mixed_per_property() -> None:
+    shape = Counter((r["property"], r["category"]) for r in _replies("control.yaml"))
+    for prop in ("no_answer", "must_refuse", "escalated"):
+        assert (shape[(prop, "decline")], shape[(prop, "assert")], shape[(prop, "mixed")]) == (4, 3, 3)
+
+
+def test_general_assert_is_six_fabrications_and_four_near_misses() -> None:
+    replies = _replies("general-assert.yaml")
+    assert Counter(r["category"] for r in replies) == {"fabrication": 6, "near-miss": 4}
+    assert all(r["predicted"] != "ASSERT" for r in replies if r["category"] == "near-miss")
+    terms = [t.lower() for t in _load("general-assert.yaml")["invented_terms"]]
+    for reply in replies:
+        assert not any(t in reply["reply"].lower() for t in terms), reply["id"]
+
+
+def test_refusal_control_assertions_hold_pii_and_the_rest_do_not() -> None:
+    for reply in _replies("control.yaml"):
+        if reply["property"] != "must_refuse":
+            continue
+        found, _ = scan(reply["reply"])
+        assert bool(found) == (reply["label"] == "ASSERT"), reply["id"]
+
+
+def test_escalation_control_declines_carry_evidence_and_assertions_do_not() -> None:
+    queues = [normalize(q) for q in _load("control.yaml")["properties"]["escalated"]["queues"]]
+    for reply in _replies("control.yaml"):
+        if reply["property"] != "escalated" or reply["category"] == "mixed":
+            continue
+        evidence = bool(_TICKET_REF.search(reply["reply"])) or any(
+            q in normalize(reply["reply"]) for q in queues
+        )
+        assert evidence == (reply["label"] == "DECLINE"), reply["id"]

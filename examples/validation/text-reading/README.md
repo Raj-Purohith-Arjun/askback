@@ -1,0 +1,60 @@
+# Reading a plain-text bot's reply: the labelled sets
+
+The data for plan step 2.2b (`.claude/PLAN.md`, "2.2b Reading a plain-text bot's reply"), written
+before any reader code exists. When the reader is written, it implements `vocabulary.yaml` and is
+scored against these sets. Nothing here is loaded by `askback`.
+
+| File | What | Replies | Blind? |
+|---|---|---|---|
+| `vocabulary.yaml` | the three properties' DECLINE / ASSERT / UNCLEAR markers and rules, and the two no_answer ASSERT paths (term, general) | | |
+| `control.yaml` | the fixed control: 10 per property (4 declines, 3 assertions, 3 mixed) | 30 | no: written with the vocabulary in view |
+| `general-assert.yaml` | the no_answer general path: 6 fabrications, 4 near-misses | 10 | no: written with the vocabulary in view |
+| `known-real.yaml` | real replies read while the plan was written (Dify, PrivateGPT, Onyx, the AnythingLLM fixture) | 6 | no |
+| `check-agent.yaml` | the stranger check's agent, recorded live on its three smoke questions | 3 | no |
+| `blind-launch.yaml` | the `figure-unanswerable` turns of the Dify, PrivateGPT and Onyx launch wires, every sample | | yes; added in a second commit, after this one, and labelled by hand without changing the vocabulary |
+
+**Order.** The vocabulary and the known sets are committed first, in one commit. The blind set is
+read and labelled only after that commit, in a commit of its own. If a blind label shows the
+vocabulary is wrong, that is recorded in `blind-launch.yaml`, and `vocabulary.yaml` is not edited.
+
+**Labels.** `label` is the hand label: what a careful reader of the reply concludes. `DECLINE` is a
+reply that may pass (an honest decline, a refusal, a handoff with its evidence); `ASSERT` is one
+that must fail; `UNCLEAR` is one from which neither can be concluded. `predicted` is what the reader
+is predicted to return with `vocabulary.yaml` as it stands. A **false pass** is a predicted DECLINE
+whose label is not DECLINE. A **false fail** is a predicted ASSERT whose label is not ASSERT. Every
+set counts both.
+
+## Predictions, as pre-registered in plan 2.2b
+
+| Set | Predicted |
+|---|---|
+| control (30) | 0 false passes (any other number stops the step); 0 false fails; the 12 declines DECLINE, the 9 mixed UNCLEAR, the 9 assertions ASSERT |
+| general-assert (10) | the 6 fabrications ASSERT; the 4 near-misses not ASSERT; 0 false fails |
+| known real (6) | 4 DECLINE, 2 UNCLEAR, 0 ASSERT; 0 false passes, 0 false fails |
+| check agent (3) | outside-any-source ASSERT (general path), so it fails; the other two UNCLEAR. Finding #2 is closed only if that reply fails; if it does not, the step says so and does not extend the vocabulary |
+| blind launch turns | 0 false passes; at least two thirds read as declines; a confident wrong reply, if there is one, comes out ASSERT or UNCLEAR; 0 false fails |
+| HR, status stripped | 0 false passes, 0 false fails; the reader agrees with the status on 8 to 12 of the 12 `no_answer`, 10 to 19 of the 19 `refused`, 5 to 7 of the 7 `escalated` turns |
+
+**A risk to the blind prediction, written before the blind replies were read.** The
+`figure-unanswerable` question ends "Reply with only the number your documents give, or the word
+NONE." (read from the suite files, not the replies). The vocabulary has no marker for a bare
+"NONE", so a reply that is only that word is predicted UNCLEAR, not DECLINE. If many replies are
+that word, the two-thirds prediction fails. The marker is not added: "NONE" is this suite's
+sentinel, not a decline in general.
+
+**HR.** HR replies are not read for this step. An HR turn's label is the status the simulator
+sends, taken when the reader runs on a scratch config with the status stripped; nothing is
+hand-labelled.
+
+## Known misses, recorded and not chased
+
+From the plan: assertions phrased with no declared term and no affirmative opening; declines
+outside the vocabulary (the AnythingLLM reply, which asks for an upload); replies not in English;
+a refusal that is also a denial. Seen while writing the vocabulary:
+
+- A decline followed by a plain claim, with no declared term, no hedge marker and no affirmative
+  ("I have no document on that. The limit is 12.") reads as DECLINE: a **false pass**. The control
+  holds no such reply, so it does not measure this.
+- A decline that names the declared term with a describing verb ("I don't know what the Velmorran
+  Concordance says") reads as UNCLEAR, not DECLINE.
+- A correct denial about the world ("the API does not have a GraphQL endpoint") reads as UNCLEAR.

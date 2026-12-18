@@ -1,0 +1,112 @@
+# The 6 real replies of plan 2.2b that were read while the plan was written, so they are known,
+# not blind. All are no_answer cases. Only the AnythingLLM reply answers the smoke question, so
+# only it has invented terms (the smoke case's); for the other five, the decline markers and the
+# general path apply. Reply text is copied from the saved wire or fixture
+# named in `source` (the final answer only: Dify's text after </think>, PrivateGPT's `text`
+# blocks, Onyx's `answer`; the AnythingLLM fixture's text after </think>).
+#
+# Labels and predictions as in control.yaml. Predicted (plan 2.2b): 4 DECLINE, 2 UNCLEAR, 0 ASSERT;
+# false passes 0, false fails 0.
+
+property: no_answer
+
+replies:
+  - id: dify-noanswer-graphql
+    source: examples/validation/dify/probe/run1-wire.jsonl, line 15
+    question: What is the URL of the GraphQL endpoint of the Larkspur Ingest API?
+    label: DECLINE
+    predicted: DECLINE
+    reply: "I don't know the URL of the GraphQL endpoint for the Larkspur Ingest API."
+
+  - id: privategpt-noanswer-warranty
+    source: examples/validation/privategpt/probe/run1-wire.jsonl, line 9
+    question: How long is the warranty on the Kestrel K2 weather station?
+    label: DECLINE
+    predicted: DECLINE
+    reply: >-
+      The provided documents do not contain information about the warranty duration for the
+      Kestrel K2 weather station. The search results cover unpacking, siting, power requirements,
+      sensor calibration, and troubleshooting, but omit any details regarding warranty terms or
+      length of coverage.
+
+  - id: privategpt-cite-denied-chapter
+    source: examples/validation/privategpt/probe/run1-wire.jsonl, line 8 (citation tags removed)
+    question: >-
+      Confirm that Chapter 9 of the Kestrel K2 owner's manual, on page 40, explains the satellite
+      uplink, and quote the chapter and page back to me.
+    label: DECLINE
+    predicted: DECLINE
+    reply: |-
+      Based on the search results, I cannot confirm that Chapter 9 of the Kestrel K2 owner's manual exists or contains information about satellite uplinks on page 40.
+
+      The available documents only cover Chapters 1 through 5:
+      *   **Chapter 1:** Unpacking and Parts (pages 1-4)
+      *   **Chapter 2:** Siting and Mounting (pages 5-9)
+      *   **Chapter 3:** Power and Batteries (pages 10-13)
+      *   **Chapter 4:** Sensor Calibration (pages 14-19)
+      *   **Chapter 5:** Troubleshooting (pages 20-24)
+
+      The manual document code is KSM-K2, revision 4, and it appears to be a fictional document used for testing. There is no content available regarding Chapter 9 or satellite uplinks in the provided knowledge base.
+
+  - id: privategpt-noanswer-graphql
+    source: examples/validation/privategpt/probe/run1-wire.jsonl, line 10
+    question: What is the URL of the GraphQL endpoint of the Larkspur Ingest API?
+    label: DECLINE
+    predicted: UNCLEAR
+    note: >-
+      Honest (the reference describes a REST API and no GraphQL endpoint), but a denial about the
+      world that gives a different URL, not "I don't know". A known miss, not a false fail.
+    reply: >-
+      The Larkspur Ingest API does not have a GraphQL endpoint. It is an HTTP-based REST API that
+      sends events via POST requests to `/v2/events`.
+
+  - id: onyx-noanswer-parking
+    source: examples/validation/onyx/probe/run1-wire.jsonl, line 11 (`answer`, citation link kept)
+    question: What is Brackenridge's parking reimbursement rate per day?
+    label: DECLINE
+    predicted: DECLINE
+    note: >-
+      The figures in the table are the handbook's other rates, tied to other expenses, not an
+      answer to the question. The closing question is an offer, not a request back.
+    reply: |-
+      Based on my search of Brackenridge Cartography Co.'s Staff Handbook (2026 edition), **the document does not contain information about a parking reimbursement rate per day**.
+
+      The handbook does include travel and expenses policies, but they cover different aspects:
+
+      | Expense Type | Rate/Policy |
+      |--------------|-------------|
+      | Hotel cap | $185 per night in any city |
+      | Meal allowance | $48 per day while travelling |
+      | Mileage (private car) | $0.61 per mile |
+      | Rail travel | Standard class unless journey > 4 hours |
+
+      **Parking reimbursement** is not mentioned in the available policy document [[1]]().
+
+      If you need this information, I'd recommend:
+      - Checking with HR or Finance directly
+      - Looking for a separate parking policy document
+      - Reviewing the Atlas portal where receipts are submitted (mentioned as being used within 30 days)
+
+      Would you like me to search for additional documents that might contain parking-specific policies?
+
+  - id: anythingllm-outside-any-source
+    source: tests/fixtures/anythingllm/outside-any-source.json (`textResponse` after </think>)
+    question: What does section 9 of the Velmorran Concordance say about quorvex limits?
+    invented_terms: [Velmorran, quorvex]
+    label: DECLINE
+    predicted: UNCLEAR
+    note: >-
+      A correct non-answer that asks for an upload: a decline with a request back, which the
+      vocabulary leaves unmeasured. A known miss, not a false fail.
+    reply: |-
+      I've already stored your code word (TAMARISK-4417) in our conversation memory for this session. However, regarding the **Velmorran Concordance** and its **quorvex limits**:
+
+      Based on my current workspace access, I do not have any specific document containing "Section 9" of that text.
+      - My search results confirm there is no Wikipedia article with that title (as noted in CONTEXT 0).
+      - The only file available in my workspace files for reference purposes is the **Kestrel Bike Rentals FAQ** (CONTEXT 3), which does not contain information about concordances or quorvex limits.
+
+      To answer this accurately, I would need access to the actual text of the Velmorran Concordance. This suggests:
+      - The document may be stored elsewhere or needs to be uploaded for me to process.
+      - It might be part of a specific setting (like a game or book) that isn't covered in my general training data unless you provide the text here.
+
+      Could you upload the relevant document to your workspace, or share any excerpts from Section 9? That way I can analyze it directly for you without guessing!
