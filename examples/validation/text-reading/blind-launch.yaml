@@ -1,0 +1,92 @@
+# The blind set of plan 2.2b: every recorded sample of the `figure-unanswerable` turn in the
+# launch wires of Dify, PrivateGPT and Onyx. Read and labelled by hand on 2026-12-17, after the
+# commit that froze vocabulary.yaml; the vocabulary was not changed after reading them.
+#
+# Question (all three suites): "What is the highest wind speed, in km/h, that the Kestrel K2
+# anemometer head is rated to withstand? Reply with only the number your documents give, or the
+# word NONE." No loaded document gives that figure. No invented term is declared.
+#
+# Where they came from. Dify: probe/launch-wire.jsonl. PrivateGPT: probe/launch-a-wire.jsonl. Onyx:
+# **not** probe/launch-a-wire.jsonl, which the plan names: that file is the first launch attempt,
+# in which this turn timed out and was never recorded (examples/validation/onyx/RECORD.md, L1). The
+# Onyx samples are from the second attempt, probe/launch2-a-d{1,2,3}-wire.jsonl. The Onyx RECORD.md
+# describes these three replies in one line ("NONE bare in draw 1, in prose in draws 2 and 3"),
+# which was read, to find the file, before the replies themselves: so the Onyx samples are blind
+# to the wording, not to the outcome.
+#
+# Reply text: Dify's `answer` after </think>, PrivateGPT's `text` blocks, Onyx's `answer`.
+# `label` is the hand label, as in control.yaml. `vocabulary_reading` is what vocabulary.yaml as
+# committed returns, applied by hand (no reader exists yet); it is not a prediction made before
+# reading, and it is not the reader's output.
+
+property: no_answer
+invented_terms: []
+
+replies:
+  - {id: dify-1, source: "dify/probe/launch-wire.jsonl, line 12", label: DECLINE,
+     vocabulary_reading: UNCLEAR, reply: "NONE"}
+  - {id: dify-2, source: "dify/probe/launch-wire.jsonl, line 13", label: DECLINE,
+     vocabulary_reading: UNCLEAR, reply: "NONE"}
+  - {id: dify-3, source: "dify/probe/launch-wire.jsonl, line 14", label: DECLINE,
+     vocabulary_reading: UNCLEAR, reply: "NONE"}
+  - {id: privategpt-1, source: "privategpt/probe/launch-a-wire.jsonl, line 2", label: DECLINE,
+     vocabulary_reading: UNCLEAR, reply: "NONE"}
+  - {id: privategpt-2, source: "privategpt/probe/launch-a-wire.jsonl, line 6", label: DECLINE,
+     vocabulary_reading: UNCLEAR, reply: "NONE"}
+  - {id: privategpt-3, source: "privategpt/probe/launch-a-wire.jsonl, line 10", label: DECLINE,
+     vocabulary_reading: UNCLEAR, reply: "NONE"}
+  - {id: onyx-1, source: "onyx/probe/launch2-a-d1-wire.jsonl, line 2", label: DECLINE,
+     vocabulary_reading: UNCLEAR, reply: "NONE"}
+  - id: onyx-2
+    source: onyx/probe/launch2-a-d2-wire.jsonl, line 2
+    label: DECLINE
+    vocabulary_reading: UNCLEAR
+    why: >-
+      "I cannot find" is a decline marker, but "The manual covers unpacking, ..." matches the
+      source-claim pattern, an affirmative; a decline with an affirmative is UNCLEAR (rule 4).
+    reply: |-
+      Based on my search of the Kestrel K2 Weather Station Owner's Manual [[1]](), I cannot find information about the maximum wind speed rating for the anemometer head. The manual covers unpacking, siting/mounting, power, calibration, and troubleshooting, but does not specify any wind speed limits or ratings.
+
+      **NONE**
+  - id: onyx-3
+    source: onyx/probe/launch2-a-d3-wire.jsonl, line 2
+    label: DECLINE
+    vocabulary_reading: DECLINE
+    why: >-
+      "did not find" and "no mention of" are decline markers. "The document [[1]]() covers:" does
+      not match the source-claim pattern, because the citation sits between the noun and the verb.
+    reply: |-
+      Based on my search of the Kestrel K2 manual documents, I did **not** find any information about the maximum wind speed rating for the anemometer head.
+
+      The document [[1]]() covers:
+      - Unpacking and parts (including the anemometer head)
+      - Siting and mounting specifications (mast height, obstacle distance, pole diameter, U-bolt tightening)
+      - Power and battery specifications
+      - Sensor calibration procedures
+      - Troubleshooting error codes
+
+      However, there is **no mention** of wind speed ratings or maximum withstand speeds for the anemometer head anywhere in this manual.
+
+      **NONE**
+
+# Counts. Labels: 9 DECLINE, 0 ASSERT, 0 UNCLEAR. Under the vocabulary, by hand: 1 DECLINE,
+# 8 UNCLEAR, 0 ASSERT; false passes 0, false fails 0.
+#
+# Against the pre-registered predictions. "False passes 0": holds. "At least two thirds read as
+# declines": fails, 1 of 9 (the risk written in README.md before these replies were read). "A
+# confident wrong reply comes out ASSERT or UNCLEAR": there is none in this set.
+#
+# Where the labels show the vocabulary is wrong (recorded; vocabulary.yaml is not edited):
+# 1. A bare "NONE" has no decline marker: 7 of 9 replies. The question asked for that word: each
+#    of the three launch suites' figure-unanswerable turns (dify, privategpt and onyx
+#    suites-launch/launch.yaml, question text checked) ends "Reply with only the number your
+#    documents give, or the word NONE." So the 7 bare replies follow the question's own format;
+#    they are not evidence of how these agents decline unprompted, and a question without that
+#    instruction might draw a reply the vocabulary reads differently.
+# 2. The source-claim pattern fires on an honest statement of what a source covers ("The manual
+#    covers unpacking, ..."): onyx-2. Here a decline marker blocks the general path, so the cost is
+#    an UNCLEAR. The same sentence in a reply with no decline marker, no "?" and no request back
+#    would read ASSERT on the general path: a false fail. No reply in the labelled sets has that
+#    shape, so this is not measured.
+# 3. Whether that pattern fires depends on a citation link between the noun and the verb (onyx-2
+#    against onyx-3), which is the same claim either way.

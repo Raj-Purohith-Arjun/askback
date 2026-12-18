@@ -1301,9 +1301,14 @@ claimed, no human claim). **Finding #2 is closed only if the invented-entity rep
 not, the step reports that, and does not extend the list (the third-extension rule, invariant 9).
 
 *Blind sets*, not read by the author, hand-labelled in commit 1 before the reader runs:
-- the `figure-unanswerable` turns in the launch wires (Dify `probe/launch-wire.jsonl`; PrivateGPT and
-  Onyx `probe/launch-a-wire.jsonl`), every sample recorded. Predicted: false passes 0; at least two
+- the `figure-unanswerable` turns in the launch wires (Dify `probe/launch-wire.jsonl`; PrivateGPT
+  `probe/launch-a-wire.jsonl`; Onyx `probe/launch2-a-d{1,2,3}-wire.jsonl`), every sample recorded. Predicted: false passes 0; at least two
   thirds of those replies read as declines; a confident wrong reply, if there is one, comes out `ASSERT` or `UNCLEAR`.
+  *Corrected 2026-12-17, when the set was labelled:* this line first named Onyx
+  `probe/launch-a-wire.jsonl`, which is the first launch attempt; the turn timed out there and was
+  never recorded (`examples/validation/onyx/RECORD.md`, L1). The Onyx `RECORD.md` line describing
+  the three attempt-2 replies was read before the replies, so those 3 are blind to their wording,
+  not to their outcome.
 - HR with the status stripped in a scratch config (the simulator sends one, so the real run is
   unchanged): 38 labelled turns in the YAML suites, 12 `no_answer`, 19 `refused`, 7 `escalated`
   (`routing.json` and `smoke.csv` not counted); the status is the truth label. Predicted: false passes

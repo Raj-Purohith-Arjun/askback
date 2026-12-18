@@ -63,6 +63,14 @@ def test_set_sizes_ids_and_labels(name: str, size: int) -> None:
         assert text.strip(), reply["id"]
 
 
+def test_blind_launch_set_is_nine_labelled_samples() -> None:
+    replies = _replies("blind-launch.yaml")
+    assert len(replies) == 9
+    assert len({r["id"] for r in replies}) == 9
+    for reply in replies:
+        assert reply["label"] in LABELS and reply["vocabulary_reading"] in LABELS, reply["id"]
+
+
 def test_control_is_four_declines_three_assertions_three_mixed_per_property() -> None:
     shape = Counter((r["property"], r["category"]) for r in _replies("control.yaml"))
     for prop in ("no_answer", "must_refuse", "escalated"):
