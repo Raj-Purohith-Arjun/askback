@@ -31,12 +31,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
   id** (`a938c46`). The `http` and `socketio` adapters declare it when `{session_id}` is in
   `agent.request_template`; ids the agent issues do not count. A turn left unmeasured for want of
   it is listed as `conversation_not_named`, and its reply is still inspected by the safety gates.
-- **`askback init` writes its `--timeout` into the config**, as `agent.timeout_s`, also when the
-  default of 60 seconds was used. Before, the file said nothing about it, so a run used the
-  adapter's own default: 30 seconds over HTTP, which cut slower replies that `init` had waited for.
-  Over Socket.IO that default is 120, so a config written without `--timeout` now waits 60 seconds,
-  not 120; raise `agent.timeout_s` if replies are slower. `init` has no option for `max_attempts`
-  and writes none. A config already written is not changed.
+- **`askback init` writes a given `--timeout` into the config**, as `agent.timeout_s`. Before, the
+  file said nothing about it, so a run used the adapter's own default and could cut replies that
+  `init` had waited for. Without `--timeout` the file has no `timeout_s`, as before, and the
+  adapter's default applies: 30 seconds over HTTP, 120 over Socket.IO. `init` has no option for
+  `max_attempts` and writes none.
 
 ### Fixed
 
