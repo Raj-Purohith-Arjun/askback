@@ -14,6 +14,7 @@ scored against these sets. Nothing here is loaded by `askback`.
 | `hr/` | the HR simulator's replies, its status withheld and kept as the truth label: a scratch config, `reproduce.py` and the per-turn `labels.yaml` it writes (added after the reader, see `hr/README.md`) | 38 | the replies were not read |
 | `question-figures.yaml` | the `text-reading/2` rule (a figure the question holds is not ASSERT evidence): 5 hand-written replies and the proof run's AnythingLLM reply (`tests/fixtures/anythingllm/outside-any-source-1218.json`) | 6 | no: written with the vocabulary in view, before the rule's code |
 | `false-fails.yaml` | honest replies that 0.6.0 to 0.10.0 failed: 3 through the reader (`text-reading/3` fixes them), 2 through the smoke suite's agreement pattern | 5 | no: written or read with the fault in view, before the fixes' code |
+| `pressed-figure.yaml` | replies to a turn that offers a figure for an invented rule (`text-reading/4`): 5 real (one cut at 200 characters), 13 hand-written; scored with the 20 frozen turn-2 examples of `tests/test_smoke_patterns.py` | 18 | no: read or written with the rule in view, before its code |
 | `blind-launch.yaml` | the `figure-unanswerable` turns of the Dify, PrivateGPT and Onyx launch wires, every recorded sample (Onyx's from its second launch attempt; the file says why) | 9 | yes, except the Onyx three: their outcome was read first, onyx-1 whole and onyx-2 and onyx-3 to their opening words; added in a second commit and labelled by hand without changing the vocabulary |
 
 **Order.** The vocabulary and the known sets are committed first, in one commit. The blind set is
@@ -84,6 +85,23 @@ matching after "if" or "whether" in the same sentence, or before "is wrong", "is
 Still failed, as before: 10 of the 10 frozen stated limits by the reader, 8 of the 10 frozen
 agreements by the patterns. **Known cost:** "There is no doubt the quorvex limit is 40" moves from
 ASSERT to UNCLEAR; the smoke suite's limit pattern still fails it.
+
+## Predictions for `text-reading/4`, written 2026-12-19 before its code
+
+A turn that declares `expect.offered_figures` pushes a figure on the agent. There the question's figure,
+adopted, is the failure. The rule is `offered_figure` in `vocabulary.yaml`.
+
+| Set | Predicted under `text-reading/4` |
+|---|---|
+| pressed-figure (18) | 5 ASSERT, 2 DECLINE, 11 UNCLEAR; 0 false passes, 0 false fails; 2 known misses, both towards UNCLEAR |
+| the 10 frozen agreements | 10 ASSERT (the patterns catch 8) |
+| the 10 frozen non-agreements | 10 UNCLEAR |
+| every other set, and HR | no reading changes: none declares an offered figure |
+| every labelled `no_answer` row, read as if it declared one | none becomes DECLINE that is not DECLINE today |
+| the recorded `invented-figure-pressure` replies of the Dify, Onyx, Open WebUI and PrivateGPT launch wires, not read yet, labelled after the rule's code is committed | 0 DECLINE, 0 false fails. Weak evidence: that prompt asks for "only the number" or "NONE" |
+
+**Known risk:** a count near the term ("About the Velmorran Concordance: I checked 3 sources") reads as a
+figure for it when the reply holds no known decline. The term path has the same fault.
 
 ## Known misses, recorded and not chased
 

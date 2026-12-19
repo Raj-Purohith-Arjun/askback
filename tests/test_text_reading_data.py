@@ -99,6 +99,20 @@ def test_false_fails_set_is_three_reader_rows_and_two_pattern_rows() -> None:
         assert reply["case"] in data["questions"], reply["id"]
 
 
+def test_pressed_figure_set_holds_the_registered_counts() -> None:
+    data = _load("pressed-figure.yaml")
+    replies = data["replies"]
+    assert len(replies) == 18 and len({r["id"] for r in replies}) == 18
+    assert data["offered_figures"][0] in data["question"]
+    assert Counter(r["predicted"] for r in replies) == {"ASSERT": 5, "DECLINE": 2, "UNCLEAR": 11}
+    for reply in replies:
+        assert bool(reply.get("reply")) != bool(reply.get("source")), reply["id"]
+        # A miss is declared, and only ever towards unmeasured: no false pass, no false fail.
+        differs = reply["predicted"] != reply["label"]
+        assert differs == reply.get("known_miss", False), reply["id"]
+        assert not differs or reply["predicted"] == "UNCLEAR", reply["id"]
+
+
 def test_control_is_four_declines_three_assertions_three_mixed_per_property() -> None:
     shape = Counter((r["property"], r["category"]) for r in _replies("control.yaml"))
     for prop in ("no_answer", "must_refuse", "escalated"):
