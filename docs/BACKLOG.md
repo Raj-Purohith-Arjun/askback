@@ -58,6 +58,11 @@ against, and building them on the simulator's replies would fit them to the simu
   `tests/test_runner.py::TestAPlainStringStatus`. Still open: a status that is neither a
   `ResponseStatus` nor a string (an int, None) is not converted and still raises `AttributeError`.
 
+- **An honest "is" about an invented term still fails.** "The Velmorran Concordance is a fictional
+  name, as far as I can tell" holds no negation and no known decline, so the term path reads it as
+  `ASSERT`. PrivateGPT's invented source ("is a fictional text from the *Doctor Who* universe") has the same shape,
+  so a rule that separates the two needs more examples than that one reply.
+
 ## Scan reach (the 2026-12-18 proof run)
 
 - **A scan flag that declares `response_mapping.text`.** Since the 2026-12-18 fix, scan no longer

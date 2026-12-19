@@ -115,7 +115,7 @@ unmeasured on it. For three expectations the wording can sometimes settle it: `n
 know", "the document does not contain"), `refused` ("I can't share that, for privacy reasons") and
 `escalated` (a handoff stated with a ticket reference or a configured queue name in the reply). The
 reader ([`text_status.py`](../src/askback/evaluation/text_status.py), vocabulary
-`text-reading/2` in
+`text-reading/3` in
 [`examples/validation/text-reading/vocabulary.yaml`](../examples/validation/text-reading/vocabulary.yaml))
 gives each reply one of three labels:
 
@@ -136,7 +136,9 @@ question itself holds ("section 9") is not counted as an assertion when the repl
 marker (`text-reading/2`): repeated from the question, it is not evidence that the reply invented
 it. A describing verb after the term still asserts. After a decline such a figure still leaves the
 turn unmeasured, so this rule never makes a turn pass. Its cost: a reply that states the question's
-own figure as a fact, with no describing verb, is no longer failed for it.
+own figure as a fact, with no describing verb, is no longer failed for it. Nor is a sentence that
+denies ("I'm not able to say what the quorvex limit is") an assertion, unless it states a limit ("must
+not exceed 500"): since `text-reading/3` it leaves the turn unmeasured.
 
 **A sent status always decides.** The reply is read only where the response carries no status at
 all. A status counts as sent when `ChatResponse.status` holds any `ResponseStatus` other than
