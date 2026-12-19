@@ -394,7 +394,7 @@ def cmd_init(args: argparse.Namespace) -> int:
             headers=headers, fields=fields, timeout=args.timeout, quiet_after=args.quiet_after,
         )  # fmt: skip
         sent, problem, notes, next_step = result["sent"], result["problem"], [], ""
-        text = "" if problem else socketio_config(args.url, question, result, headers)
+        text = "" if problem else socketio_config(args.url, question, result, headers, args.timeout)
     else:
         draft = _draft_http(args, headers, fields)
         sent, problem, text = draft.sent, draft.problem, draft.text
@@ -469,7 +469,9 @@ def _draft_http(
         if found.transport is None:
             problem = "; ".join(gap.why for gap in found.gaps)
     if not problem:
-        request = Request(args.url, probed.template or {}, probed.evidence, tuple(fields), headers)
+        request = Request(
+            args.url, probed.template or {}, probed.evidence, tuple(fields), headers, args.timeout
+        )
         text = http_config(request, found)
     return _Draft(
         probed.sent, problem, probed.notes, probed.replies, found, text, probed.next_step

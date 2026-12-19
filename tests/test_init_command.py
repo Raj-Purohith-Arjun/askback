@@ -167,6 +167,21 @@ class TestToyAgent:
         assert outcomes == ["pass"], "the agent reports no_answer"
         assert code == EXIT_ERROR, "it still rests on two unconfirmed values"
 
+    @pytest.mark.parametrize(("more", "seconds"), [((), 60), (("--timeout", "90.5"), 90.5)])
+    def test_the_run_waits_as_long_for_a_reply_as_init_did(
+        self, more: tuple[str, ...], seconds: float
+    ) -> None:
+        """Without it the run used the adapter's 30 seconds, so a reply init had waited for timed out."""
+        with _toy() as url:
+            main(["init", url, *more])
+            text, agent = _file()
+            assert agent["timeout_s"] == seconds
+            assert "--timeout" in _above(text, "timeout_s:")
+            assert "timeout_s" not in agent["unconfirmed"], "a person's value or a default, not a guess"
+            assert "max_attempts" not in agent, "init takes no such option, so nobody gave one"
+            with build_adapter(AppConfig.load("askback.yaml")) as adapter:
+                assert adapter._timeout_s == seconds
+
     def test_every_group_is_printed_with_how_to_unlock_it(self, capsys: Capture) -> None:
         with _toy() as url:
             main(["init", url])
@@ -321,6 +336,10 @@ class TestSocketIO:
     def test_a_given_field_is_kept_in_the_template(self, agent: Any) -> None:
         self._init(agent, "--field", 'session_id="mine"')
         assert _file()[1]["request_template"] == {"message": "{message}", "session_id": "mine"}
+
+    def test_the_timeout_is_written_here_too(self, agent: Any) -> None:
+        self._init(agent, "--timeout", "45")
+        assert _file()[1]["timeout_s"] == 45
 
     def test_silence_is_not_an_answer(self, agent: Any, capsys: Capture) -> None:
         how = ("--event", "nobody_listens")

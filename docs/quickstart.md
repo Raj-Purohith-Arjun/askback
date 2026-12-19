@@ -217,7 +217,7 @@ names another file.
 | `--message TEXT` | ask this in place of the built-in question(s) | built in |
 | `--header 'NAME: VALUE'`, `-H` | request header, repeatable; the value needs an environment variable | none |
 | `--field NAME=VALUE` | extra body field, repeatable; written to the file | none |
-| `--timeout SECONDS` | per message | `60` |
+| `--timeout SECONDS` | per message; written to the file as `agent.timeout_s`, given or not, so a run waits as long as `init` did | `60` |
 | `--socketio` | the URL is a Socket.IO server | off |
 | `--namespace NAME` | Socket.IO namespace | `/` |
 | `--event NAME` | Socket.IO event to send | none |

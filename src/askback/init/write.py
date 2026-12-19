@@ -41,6 +41,8 @@ class Request:
     given: tuple[str, ...] = ()
     #: Headers a person gave, as `${VAR}` references.
     headers: Mapping[str, str] = field(default_factory=dict)
+    #: Seconds each message was given. None leaves the adapter's own default.
+    timeout_s: float | None = None
 
 
 def one_line(text: str) -> str:
@@ -91,6 +93,17 @@ def _gap(indent: str, gap: Gap) -> list[str]:
     return [*lines, f"{indent}# {key}:"]
 
 
+def _timeout(seconds: float | None) -> list[str]:
+    """The limit `init` probed with. Left out, a run would cut replies that `init` waited for."""
+    if seconds is None:
+        return []
+    shown = int(seconds) if seconds.is_integer() else seconds
+    return [
+        "  # Seconds one message may take: the --timeout that `init` ran with, or its default.",
+        f"  timeout_s: {json.dumps(shown)}",
+    ]
+
+
 def http_config(request: Request, found: Inference) -> str:
     """The config file for an agent reached over HTTP."""
     guesses = {g.setting: g for g in found.guesses}
@@ -109,6 +122,7 @@ def http_config(request: Request, found: Inference) -> str:
 
     lines = _header()
     lines += ["  adapter: http", "  # You gave this.", f"  url: {json.dumps(request.url)}"]
+    lines += _timeout(request.timeout_s)
     lines.append(_comment("  ", f"GUESS: {request.evidence}."))
     if request.given:
         lines.append(_comment("  ", f"You gave these fields: {', '.join(request.given)}."))
@@ -133,7 +147,11 @@ def http_config(request: Request, found: Inference) -> str:
 
 
 def socketio_config(
-    url: str, question: str, result: Mapping[str, Any], headers: Mapping[str, str]
+    url: str,
+    question: str,
+    result: Mapping[str, Any],
+    headers: Mapping[str, str],
+    timeout_s: float | None = None,
 ) -> str:
     """The config file for a Socket.IO agent. Its events are a guess, so they are all off."""
     accepted = result["accepted"]
@@ -150,6 +168,7 @@ def socketio_config(
 
     lines = _header()
     lines += ["  adapter: socketio", "  # You gave this.", f"  url: {json.dumps(url)}"]
+    lines += _timeout(timeout_s)
     lines += ["  # You gave this, or it is the default.", f"  namespace: {_value(accepted['namespace'])}"]
     template = fill(accepted["payload"])
     evidence = f"event {accepted['emit_event']!r} with this payload got {len(events)} event(s) back"

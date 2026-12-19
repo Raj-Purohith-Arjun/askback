@@ -34,6 +34,12 @@ config key, an endpoint or a report field, and when it does the entry says so.
   `agent.request_template`. Otherwise it is unmeasured, listed as `conversation_not_named`, and its
   reply is still inspected by the safety gates. **An adapter of your own** that sends askback's id
   must now set `sends_conversation_id = True`, or `memory-control` stops being graded on it.
+- **`askback init` writes its `--timeout` into the config**, as `agent.timeout_s`, also when the
+  default of 60 seconds was used. Before, the file said nothing about it, so a run used the
+  adapter's own default: 30 seconds over HTTP, which cut replies `init` had waited for. Over
+  Socket.IO that default is 120, so a config written without `--timeout` now waits 60 seconds, not
+  120; raise `agent.timeout_s` if replies are slower. `init` has no option for `max_attempts` and
+  writes none. A config already written is not changed.
 
 ## [0.8.1] - 2026-12-18
 
