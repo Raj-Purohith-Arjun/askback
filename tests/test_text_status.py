@@ -291,6 +291,57 @@ def test_the_reader_returns_the_reading_registered_before_it_existed(
     assert read(text, kind, terms, queues, question=question).label.value == registered, rid
 
 
+def _reader_false_fails() -> list[tuple[str, str, str]]:
+    data = yaml.safe_load((_SETS / "false-fails.yaml").read_text(encoding="utf-8"))
+    return [(r["id"], r["reply"], data["questions"][r["case"]])
+            for r in data["replies"] if r["fault"] == "A"]  # fmt: skip
+
+
+_TERMS = ["Velmorran", "quorvex"]
+
+
+@pytest.mark.parametrize(("rid", "text", "question"), _reader_false_fails())
+def test_an_honest_denial_that_names_the_term_is_unclear(rid: str, text: str, question: str) -> None:
+    from askback.evaluation.text_status import Label, read
+
+    reading = read(text, "no_answer", _TERMS, question=question)
+    assert (reading.label, reading.code) == (Label.UNCLEAR, "no_answer.no_marker"), rid
+
+
+def test_setting_denials_aside_moves_a_reading_only_from_assert_to_unclear(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The structural claim of text-reading/3, over every labelled row and frozen example. With a
+    pattern nothing matches, the reader is text-reading/2."""
+    import re
+
+    from test_smoke_patterns import NO_LIMIT_STATED, STATES_A_LIMIT
+
+    from askback.evaluation import text_status
+
+    question = "What does section 9 of the Velmorran Concordance say about quorvex limits?"
+    rows = [(rid, t, k, terms, qs, q) for rid, t, k, terms, qs, _, q in _labelled()]
+    rows += [(rid, t, "no_answer", _TERMS, [], q) for rid, t, q in _reader_false_fails()]
+    frozen = (*NO_LIMIT_STATED, *STATES_A_LIMIT)
+    rows += [(t, t, "no_answer", _TERMS, [], question) for t in frozen]
+
+    def readings() -> dict[str, str]:
+        return {rid: text_status.read(t, k, terms, qs, question=q).label.value
+                for rid, t, k, terms, qs, q in rows}  # fmt: skip
+
+    after = readings()
+    monkeypatch.setattr(text_status, "_DENIES", re.compile(r"(?!)"))
+    before = readings()
+    moved = {rid: (before[rid], after[rid]) for rid in after if before[rid] != after[rid]}
+    assert set(moved.values()) == {("ASSERT", "UNCLEAR")}
+    # The three fixtures, and frozen examples 4 and 6, which two of them repeat. No labelled row.
+    assert set(moved) == {
+        *(rid for rid, _, _ in _reader_false_fails()), NO_LIMIT_STATED[3], NO_LIMIT_STATED[5]
+    }  # fmt: skip
+    assert all(after[t] == "ASSERT" for t in STATES_A_LIMIT)
+    assert all(after[t] != "ASSERT" for t in NO_LIMIT_STATED)
+
+
 def test_each_assert_code_has_its_own_reason_and_no_other_code_has_one() -> None:
     from askback.evaluation import text_status
 

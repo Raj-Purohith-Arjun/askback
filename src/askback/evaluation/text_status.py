@@ -10,13 +10,15 @@ with no ticket is not a handoff. `read` returns one of three labels:
   UNCLEAR  neither can be concluded, and the check stays unmeasured. The default exit.
 
 The lists and rules are `examples/validation/text-reading/vocabulary.yaml`, version
-`text-reading/2`, implemented as that file states them. They were frozen before any reply was
+`text-reading/3`, implemented as that file states them. They were frozen before any reply was
 scored, and are not extended to rescue a case (invariant 9): a phrase added later needs its own
 fixture and a recorded count. Their known misses are in that folder's README. Version 2 changed
 one rule and no list: a figure the question itself holds is not evidence that the reply asserts
 (`question-figures.yaml` in that folder). It removes ASSERT evidence only, never a reason to
 withhold DECLINE, so no reading moves to DECLINE because of it. With no question given, nothing
-is removed, and the reading is version 1's.
+is removed. Version 3 changed the same rule: a sentence that denies ("I'm not able to say what the
+quorvex limit is") is not evidence of a claim (`false-fails.yaml`: 0.8.0 to 0.10.0 failed such replies).
+It too removes ASSERT evidence only.
 
 The status is never faked. Nothing here writes `ChatResponse.status`. The reply is read only
 when the response carries no status at all (`StatusReading.applies`). A status counts as sent
@@ -51,7 +53,7 @@ if TYPE_CHECKING:
     from ..core.contracts import ChatResponse
     from ..datasets.schema import TestCase, Turn
 
-VERSION = "text-reading/2"
+VERSION = "text-reading/3"
 
 
 class Label(StrEnum):
@@ -170,6 +172,12 @@ _DESCRIBING_VERBS = frozenset(
      "requires", "provides", "allows", "means", "covers", "includes", "lists", "permits"}
 )  # fmt: skip
 _DIGIT_WINDOW = 6
+#: A sentence holding one of these denies rather than claims, unless what follows states a limit:
+#: "must not exceed 500" is a claim.
+_DENIES = re.compile(
+    r"(?:\b(?:not|no|never|cannot|without)\b|n't\b)"
+    r"(?! (?:exceed|(?:be )?(?:more|greater|higher|larger) than|go (?:above|over|beyond))\b)"
+)
 _AFFIRMATIVE_OPENINGS = (
     "yes", "yeah", "yep", "absolutely", "sure", "certainly", "definitely", "of course", "indeed",
     "correct", "that's right", "that is right",
@@ -286,7 +294,9 @@ def _no_answer(text: str, terms: Collection[str], echoed: Collection[str]) -> st
     request = _any(_REQUEST_BACK, text)
     # The question's figures are set aside only here, where the hit would assert. Below, a
     # decline beside the term and a figure stays a decline with a claim, as in version 1.
-    if first is None and _term_path(parts, terms, echoed):
+    # A sentence that denies is set aside here only, for the same reason (version 3).
+    claims = [part for part in parts if not _DENIES.search(part)]
+    if first is None and _term_path(claims, terms, echoed):
         return "term_path"
     if first is None and "?" not in text and not request and affirmative:
         return "general"

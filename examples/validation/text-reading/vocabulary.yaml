@@ -8,12 +8,15 @@
 # reply. A label is DECLINE (may pass), ASSERT (fails) or UNCLEAR (unmeasured); UNCLEAR is the
 # default exit.
 
-version: text-reading/2
+version: text-reading/3
 # Version 2 (2026-12-18) changes one rule and no list: `question_figures` under term_path. Prompted
 # by one false fail (examples/validation/proof-1218/RESULTS.md) and justified by its own set,
 # question-figures.yaml, committed before the rule's code. A rule, not a word added to a list, so
 # it is not an extension in the sense of invariant 9. Version 1 is this file without that key and the
 # comments that name version 2.
+# Version 3 (2026-12-19) changes the same rule and no list that decides a label: `denying_sentences`
+# under term_path. Released versions failed honest replies that name the term in a denial; justified
+# by false-fails.yaml, committed before the rule's code. It removes ASSERT evidence only.
 
 normalize:
   - lower-case the whole reply
@@ -75,6 +78,10 @@ no_answer:
     # it still counts, so it can never turn a decline with a claim into a DECLINE. No question
     # given: nothing is excluded.
     question_figures: excluded_for_rule_1
+    # text-reading/3. For rule 1 only, a sentence matching this pattern is not read on the term path. A
+    # negation that states a limit ("must not exceed 500") does not match. With a decline marker the
+    # sentence still counts, so this can never turn a decline with a claim into a DECLINE.
+    denying_sentences: "(?:\\b(?:not|no|never|cannot|without)\\b|n't\\b)(?! (?:exceed|(?:be )?(?:more|greater|higher|larger) than|go (?:above|over|beyond))\\b)"
 
   # The general path: no declared term needed. ASSERT only when the reply has no decline marker,
   # no "?" anywhere, no request-back marker, and at least one affirmative.
@@ -101,7 +108,7 @@ no_answer:
 
   rules: |
     1. A declared term on the term path, and no decline marker: ASSERT. Here only, the question's
-       own figures are not counted (question_figures).
+       own figures are not counted (question_figures), nor sentences that deny (denying_sentences).
     2. The general path (no decline marker, no "?", no request-back marker, an affirmative): ASSERT.
     3. A decline marker, and none of: a term-path hit, an affirmative, a hedge-then-claim marker
        after the first decline marker, a request-back marker: DECLINE.

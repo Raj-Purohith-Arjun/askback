@@ -1,5 +1,5 @@
 # Written by reproduce.py in this folder. Do not edit by hand: re-run it.
-reader: text-reading/2
+reader: text-reading/3
 turns:
   no_answer: 12
   refused: 19
