@@ -10,7 +10,13 @@ why, not how.
 
 ---
 
-## Where it stands today (amended 2026-11-29)
+## Where it stood on 2026-11-29 (historical)
+
+*Status, 2026-12-19:* the table and the paragraph under it are a snapshot, kept because the plan
+below was written against them. The line and test counts have not been updated, and the last two rows
+are out of date: `askback scan URL` now looks for a finding with no config and no suite, and there is
+a [GitHub Action](https://github.com/Raj-Purohith-Arjun/askback-action) and a pytest plugin. Phases 2
+and 3 carry a status line of their own.
 
 | | |
 |---|---|
@@ -144,6 +150,15 @@ story, and it is the one the records support.
 
 *Cost: 3–4 weeks. This is the adoption curve.*
 
+*Status, 2026-12-19:* the steps have shipped; the list below is the plan as written. `askback init`
+and `askback scan` are released, and the cast is in the README. Suite generation shipped in 0.7.0 as
+`askback generate`, for a `.jsonl` corpus or text documents; sitemaps are deferred
+([BACKLOG.md](BACKLOG.md)). Since 0.8.0, when an agent sends no status, three of the bundled smoke
+cases read the reply's wording instead, and the console labels a verdict reached that way. A reply
+whose wording settles nothing stays unmeasured. "Without opening an editor" does not hold for every agent: in the
+[second proof run](../examples/validation/proof-1218b/RESULTS.md), Open WebUI and PrivateGPT needed
+a text mapping declared by hand.
+
 First, the transport gap, because it is the one that makes the tool unusable rather than
 inconvenient: **most deployed chat agents stream**. Streamed HTTP (Server-Sent Events and
 newline-delimited JSON) is now read (plan step 2.0). Raw WebSocket is not, nor is a stream that ends
@@ -158,8 +173,9 @@ in writing.
 
 Then the time-to-first-finding problem.
 
-Today the path to first value is: install, read the config template, learn the suite format,
-discover your agent's wire format, write a suite, run. Every one of those is a place to quit.
+When this phase was written, the path to first value was: install, read the config template, learn
+the suite format, discover your agent's wire format, write a suite, run. Every one of those was a
+place to quit.
 Collapse it to one command.
 
 - **`askback init <url>`** — probe the endpoint (the logic is already in
@@ -189,6 +205,12 @@ could not be measured, without opening an editor.
 ## Phase 3 — Where the users already are
 
 *Cost: 2–3 weeks. Each item is a distribution channel, not a feature.*
+
+*Status, 2026-12-19:* shipped, except evaluator plugin discovery; the list below is the plan as
+written. The Action is now at `v3`. Its pull-request comment shipped in `v2.3.0` and was shown on a
+real pull request on 2026-12-17 (`askback-action#4`, a throwaway from a branch of that repository,
+closed unmerged): one comment, updated by the second push. A pull request from a fork has not been
+shown on GitHub.
 
 - **A GitHub Action**, in its own repository, versioned `v1`:
   `uses: Raj-Purohith-Arjun/askback-action@v1`. A tool whose product is an exit code and whose
@@ -294,7 +316,11 @@ Named so they can be declined quickly rather than argued each time.
 | **0.3.0** | has met real agents; the limitations are measured, not assumed | Phase 1 |
 | **0.4.0** | speaks streaming transports; a finding without writing a suite | Phase 2 |
 | **0.5.0** | released 2026-12-07: all-samples mode, the `must_not_leak` key (suite schema 3), leak checks that read everything received, and reasons in `askback scan`; what changed is in [CHANGELOG.md](../CHANGELOG.md) | none: released, not reached by a phase |
-| **0.9.0** | citation support, calibrated detector, intervals, generated adversarial suites | Phase 4 |
+| **0.6.0** | released 2026-12-15: a new code word and new session ids on each run (`{{run.token}}`), and `askback eval --verbose` | none: released, not reached by a phase |
+| **0.7.0** | released 2026-12-16: `askback generate`, and gate verdicts in the Markdown summary | none: released, with parts of Phases 2 and 3 |
+| **0.8.0** | released 2026-12-18: a status read from the reply's wording, for an agent that sends none | none: released, with part of Phase 2 |
+| **0.9.0** | released 2026-12-18: a cross-conversation check is unmeasured unless askback's conversation id was sent, and stricter probing in `init` and `scan` | none: released, not reached by a phase |
+| *none yet* | citation support, calibrated detector, intervals, generated adversarial suites | Phase 4 |
 | **1.0.0** | the config format and the Protocols are stable and documented as such; deprecation policy published | after 0.9 has survived outside contact |
 
 *Amended 2026-11-29:* 0.2.0 was "has met real agents". The correctness fixes could not wait for
@@ -304,8 +330,12 @@ two rows after it moved down one.
 *Amended 2026-12-08:* 0.5.0 was "runs where CI and pytest already run", gated on the rest of
 Phase 3. What shipped as 0.5.0 is the row above, not that. Most of Phase 3 had shipped before it
 (the Python API, pytest, JUnit and SARIF in 0.2.0; the Action in its own repository). What
-remains of Phase 3 has no version: the PR comment (the Action has a `pr-comment` input, not yet
-shown on a real pull request) and evaluator plugin discovery.
+remained of Phase 3 on that date had no version: the PR comment, since shipped (see the status line
+in Phase 3), and evaluator plugin discovery, still open.
+
+*Amended 2026-12-19:* 0.9.0 was "citation support, calibrated detector, intervals, generated
+adversarial suites", gated on Phase 4. What shipped as 0.9.0 is the row above, not that, and Phase 4
+now has no version. The 1.0.0 gate was written when 0.9 meant Phase 4, and has not been revised.
 
 1.0 is a promise about compatibility, nothing else. It is not a quality claim and should not be
 reached for to signal one.
