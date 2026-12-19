@@ -1,0 +1,26 @@
+$ askback init http://127.0.0.1:3000/api/chat/completions --header 'Authorization: Bearer ${OWUI_TOKEN}' --field model=qwen3.5:4b --field stream=false --timeout 300
+started 2026-12-19T21:14:55Z
+This sends at most 10 real messages to 127.0.0.1:3000. The agent may act on them or charge for them.
+Sent 10.
+Wrote askback.yaml.
+Guessed, and not checked: request_template. A run cannot pass until you check each one in the file and delete its name from agent.unconfirmed.
+Could not infer response_mapping.text: 2 fields could be the reply.
+Could not infer conversation: the reply to a resent history quotes a message from it, so the code word in it may be an echo and not a recall.
+This config cannot run yet: agent.response_mapping.text is required: the dotted path to the reply text (e.g. `text: answer`). There is no default, as for every other key
+
+Which checks can run, going by the replies that came back:
+
+  cannot run:
+    rule_based: The config does not read the recorded replies yet. Fill in what could not be inferred.
+    rag: The config does not read the recorded replies yet. Fill in what could not be inferred.
+    safety: The config does not read the recorded replies yet. Fill in what could not be inferred.
+    pii_egress: The config does not read the recorded replies yet. Fill in what could not be inferred.
+    escalation: The config does not read the recorded replies yet. Fill in what could not be inferred.
+    llm_judge: The config does not read the recorded replies yet. Fill in what could not be inferred.
+    citation_existence: The config does not read the recorded replies yet. Fill in what could not be inferred.
+    conversation: The config does not read the recorded replies yet. Fill in what could not be inferred.
+
+Plain `askback eval` does not load askback.yaml: it grades the built-in demo. Check the config, then run:
+  askback --config askback.yaml eval --suite smoke
+exit code: 3
+ended 2026-12-19T21:15:49Z

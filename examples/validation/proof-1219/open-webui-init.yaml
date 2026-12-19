@@ -1,0 +1,36 @@
+# Written by `askback init`.
+#   GUESS            inferred from replies. Check it, then delete its name from
+#                    agent.unconfirmed. A run cannot pass while a name is left there.
+#   GUESS, OFF       inferred and optional. Uncomment it only if it is right.
+#   COULD NOT INFER  you need to fill this in, or leave it out if you do not use it.
+agent:
+  adapter: http
+  # You gave this.
+  url: "http://127.0.0.1:3000/api/chat/completions"
+  # You gave this, as --timeout: seconds one message may take.
+  timeout_s: 300
+  # GUESS: {message: ...} (200, no reply text), {message: ..., session_id: ...} (200, no reply text), {query: ...} (200, no reply text), {question: ...} (200, no reply text), {text: ...} (200, no reply text), {input: ...} (200, no reply text), {prompt: ...} (200, no reply text) refused; {messages: ...} was accepted (200).
+  # You gave these fields: model, stream.
+  request_template:
+    messages: [{"role": "user", "content": "{message}"}]
+    model: "qwen3.5:4b"
+    stream: false
+  # Only what is declared here is read from a reply.
+  response_mapping:
+    # COULD NOT INFER: 2 fields could be the reply.
+    # It might be: choices.0.message.content, choices.0.message.reasoning_content
+    # text:
+  # COULD NOT INFER: the reply to a resent history quotes a message from it, so the code word in it may be an echo and not a recall.
+  # conversation:
+  # Who each turn is sent as: the headers you gave. A case with no user_id runs as
+  # test_user. A probe cannot know a second user; cross-user checks need one.
+  principal_headers:
+    test_user: {"Authorization": "Bearer ${OWUI_TOKEN}"}
+  # COULD NOT INFER: which of the agent's tools act on the world. `[]` states that none does.
+  # side_effecting_tools: []
+  # A run cannot pass while this list has entries. Check each one, then delete it.
+  unconfirmed: [request_template]
+
+evaluation:                      # paths are relative to this file
+  dataset_dir: suites            # your own suites. `--suite smoke` needs none
+  reports_dir: reports

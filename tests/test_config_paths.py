@@ -127,6 +127,20 @@ EXCLUDED = {
         "a record: privategpt-init.yaml with three keys declared by hand, run with the bundled smoke "
         "suite; the suites folder it names was never committed"
     ),
+    "examples/validation/proof-1219/open-webui-init.yaml": (
+        "a record of what `askback init` wrote; the suites folder it names was never committed"
+    ),
+    "examples/validation/proof-1219/open-webui-config.yaml": (
+        "a record: open-webui-init.yaml with two keys declared by hand, run with the bundled smoke "
+        "suite; the suites folder it names was never committed"
+    ),
+    "examples/validation/proof-1219/privategpt-init.yaml": (
+        "a record of what `askback init` wrote; the suites folder it names was never committed"
+    ),
+    "examples/validation/proof-1219/privategpt-config.yaml": (
+        "a record: privategpt-init.yaml with two keys declared by hand, run with the bundled smoke "
+        "suite; the suites folder it names was never committed"
+    ),
     "examples/validation/text-reading/hr/config.yaml": (
         "a partial overlay on examples/hr/config.yaml, laid over it by reproduce.py there; it is "
         "not runnable alone and sets no path"
