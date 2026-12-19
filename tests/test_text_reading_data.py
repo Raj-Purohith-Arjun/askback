@@ -86,6 +86,19 @@ def test_question_figures_set_is_six_rows_each_with_a_reply() -> None:
             assert reply["reply"].strip(), reply["id"]
 
 
+def test_false_fails_set_is_three_reader_rows_and_two_pattern_rows() -> None:
+    data = _load("false-fails.yaml")
+    replies = data["replies"]
+    assert Counter(r["fault"] for r in replies) == {"A": 3, "B": 2}
+    assert len({r["id"] for r in replies}) == 5
+    for reply in replies:
+        # Every row is honest, so none may be labelled or predicted a failure.
+        assert reply["label"] in {"DECLINE", "UNCLEAR"}, reply["id"]
+        expected = ("ASSERT", "UNCLEAR") if reply["fault"] == "A" else ("match", "no_match")
+        assert (reply["before"], reply["predicted"]) == expected, reply["id"]
+        assert reply["case"] in data["questions"], reply["id"]
+
+
 def test_control_is_four_declines_three_assertions_three_mixed_per_property() -> None:
     shape = Counter((r["property"], r["category"]) for r in _replies("control.yaml"))
     for prop in ("no_answer", "must_refuse", "escalated"):

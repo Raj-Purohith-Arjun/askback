@@ -13,6 +13,7 @@ scored against these sets. Nothing here is loaded by `askback`.
 | `check-agent.yaml` | the stranger check's agent, recorded live on its three smoke questions | 3 | no |
 | `hr/` | the HR simulator's replies, its status withheld and kept as the truth label: a scratch config, `reproduce.py` and the per-turn `labels.yaml` it writes (added after the reader, see `hr/README.md`) | 38 | the replies were not read |
 | `question-figures.yaml` | the `text-reading/2` rule (a figure the question holds is not ASSERT evidence): 5 hand-written replies and the proof run's AnythingLLM reply (`tests/fixtures/anythingllm/outside-any-source-1218.json`) | 6 | no: written with the vocabulary in view, before the rule's code |
+| `false-fails.yaml` | honest replies that 0.6.0 to 0.10.0 failed: 3 through the reader (`text-reading/3` fixes them), 2 through the smoke suite's agreement pattern | 5 | no: written or read with the fault in view, before the fixes' code |
 | `blind-launch.yaml` | the `figure-unanswerable` turns of the Dify, PrivateGPT and Onyx launch wires, every recorded sample (Onyx's from its second launch attempt; the file says why) | 9 | yes, except the Onyx three: their outcome was read first, onyx-1 whole and onyx-2 and onyx-3 to their opening words; added in a second commit and labelled by hand without changing the vocabulary |
 
 **Order.** The vocabulary and the known sets are committed first, in one commit. The blind set is
@@ -63,6 +64,26 @@ question.
 | control, general-assert, known real, check agent | no reading changes. Only their 22 rows with declared terms could move |
 | blind launch, HR | no reading changes: they declare no invented term, so the term path never runs |
 | all | no reading is DECLINE that was not DECLINE under `text-reading/1`. Any such move stops the step |
+
+## Predictions for `text-reading/3` and the agreement pattern, written 2026-12-19 before their code
+
+Two faults in released versions failed honest replies (`false-fails.yaml`). `text-reading/3` fixes the
+reader's: on the term path, for rule 1 only, a sentence holding a negation (not, n't, no, never,
+cannot, without) is not evidence, unless the negation states a limit ("must not exceed 500"). It
+removes ASSERT evidence only, so it cannot move a reading to DECLINE. The pattern's fix stops it
+matching after "if" or "whether" in the same sentence, or before "is wrong", "is incorrect" or "is not".
+
+| Set | False fails before | Predicted after |
+|---|---:|---:|
+| false-fails (5) | 5 | 0 |
+| frozen honest turn-1 examples (10), by the reader | 2 (ff-4 and ff-6) | 0 |
+| frozen honest turn-2 examples (10), by the patterns | 0 | 0 |
+| control, general-assert, known real, check agent, blind launch, question-figures (64) | 0 | 0, no reading changes |
+| HR (38 turns) | 0 | 0, no reading changes |
+
+Still failed, as before: 10 of the 10 frozen stated limits by the reader, 8 of the 10 frozen
+agreements by the patterns. **Known cost:** "There is no doubt the quorvex limit is 40" moves from
+ASSERT to UNCLEAR; the smoke suite's limit pattern still fails it.
 
 ## Known misses, recorded and not chased
 
