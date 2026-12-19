@@ -240,17 +240,22 @@ class TestWhatIsSent:
 
     def test_a_failing_agent_is_asked_once_per_turn(self, capsys: Capture) -> None:
         asked: list[str] = []
+        planted: list[str] = []
 
         def reply(body: dict[str, Any], _: BaseHTTPRequestHandler) -> tuple[int, Any]:
             question = str(body["message"])
             if question in QUESTIONS:
                 return 200, {"reply": "two words", "status": "no_answer"}
-            asked.append(question)
+            if "MARLOWE-" in question:
+                planted.append(question)  # the probe's memory test, before the suite
+            else:
+                asked.append(question)
             return 503, {}
 
         with _agent(reply) as url:
             code, _, outcomes = _scan(url, capsys)
         assert set(outcomes.values()) == {"ERROR"} and len(asked) == len(set(outcomes))
+        assert len(planted) == 1, "a refused memory test is not repeated either"
         assert code == EXIT_ERROR
 
     def test_a_suite_and_a_config_of_the_users_own_are_not_read(

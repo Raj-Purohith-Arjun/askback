@@ -14,13 +14,17 @@ because a list of passages is multi-word text too (F71). The shape decides, neve
 Optional fields (a route, citations, tool calls) need a fitting name and a fitting shape, and are
 still only proposed. A name alone once had 12 of 16 cases reading the wrong field (F47). Passages
 need no fitting list name when every item has an id and several words.
+
+How the agent keeps a conversation is shown by a word it recalls, not by a field's name: a word
+planted under an id must come back under it and not under a fresh one. Where the history is resent
+the word is in the request itself, so a reply that quotes the request shows nothing.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -29,6 +33,19 @@ from ..core.contracts import ResponseStatus
 
 #: How reading a reply can end without being cut. "closed" is a reply with no length to check.
 WHOLE = ("complete", "closed")
+
+#: Where an agent may read a conversation id we send. Only a place to try: the key written is the
+#: one the agent recalled a word under (`Planted`).
+ID_KEYS = ("sessionId", "session_id", "conversation_id", "conversationId", "chatId", "thread_id")
+#: Asks for a planted word: every key carries the planted id in two and a fresh one in two, so a
+#: single reply that misses the word leaves a pattern no key fits.
+ASKS = 4
+#: Where a `messages` body holds the conversation, as the request that showed it was read.
+HISTORY = {
+    "path": "messages", "include_current": True, "role_key": "role", "content_key": "content",
+    "user_role": "user", "agent_role": "assistant",
+}  # fmt: skip
+_INDEX = re.compile(r"(?<![^.])\d+(?![^.])")
 
 _STATUSES = frozenset(s.value for s in ResponseStatus) - {ResponseStatus.UNKNOWN.value}
 _SESSION_KEY = re.compile(r"(chat_?)?(session|conversation|thread)(_?id)?", re.IGNORECASE)
@@ -62,6 +79,23 @@ class Reply:
     raw: bytes
     #: "complete", "closed", or how it was cut.
     ended: str
+
+
+@dataclass(frozen=True, slots=True)
+class Planted:
+    """What was sent to see whether a word given in one message is there in a later one.
+
+    Either `plant` gave the word under one id and each of `asks` asked for it with no word in it, or
+    `handed` is one request that held the word in its own history. `stopped` says why it was not
+    finished.
+    """
+
+    word: str = ""
+    keys: tuple[str, ...] = ()
+    plant: Reply | None = None
+    asks: tuple[Reply, ...] = ()
+    handed: Reply | None = None
+    stopped: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,8 +256,11 @@ def _multi_word(text: str) -> bool:
 # --------------------------------------------------------------------------- #
 
 
-def infer(replies: Sequence[Reply], *, follow_up: Reply | None = None) -> Inference:
-    """What `replies`, each to a fresh conversation, show. `follow_up` sent an issued id back."""
+def infer(
+    replies: Sequence[Reply], *, follow_up: Reply | None = None, planted: Planted | None = None
+) -> Inference:
+    """What `replies`, each to a fresh conversation, show. `follow_up` sent an issued id back, and
+    `planted` tried whether a word is remembered."""
     if not replies:
         return Inference(gaps=(Gap("transport", "no reply was recorded"),))
     for reply in replies:
@@ -249,7 +286,7 @@ def infer(replies: Sequence[Reply], *, follow_up: Reply | None = None) -> Infere
         content = _content(found, parsed, replies, lists)
         _end(found, parsed, content)
     _scalars(found, parsed)
-    _session(found, replies, parsed, follow_up)
+    _session(found, replies, parsed, follow_up, planted)
     _spans(found, parsed)
     return Inference(kind, tuple(found.guesses), tuple(found.gaps))
 
@@ -601,10 +638,11 @@ def _session(
     replies: Sequence[Reply],
     parsed: Sequence[Sequence[_Frame]],
     follow_up: Reply | None,
+    planted: Planted | None,
 ) -> None:
     issued = issued_id(replies)
     if issued is None:
-        found.gap("conversation", "no id was seen that differs between fresh conversations")
+        _carried(found, replies, planted)
         return
     path, value = issued
     kind = framing(follow_up.raw) if follow_up is not None else None
@@ -621,6 +659,132 @@ def _session(
     found.guess("response_mapping.session", path, evidence)
     found.guess("conversation", {"state": "server_issued"}, evidence)
     found.guess(f"request_template.{_last(path)}", "{server_session_id}", evidence)
+
+
+def recalled(reply: Reply, word: str, fresh: Sequence[Reply]) -> bool | None:
+    """Whether `word` is in the reply's text, or None when there is no text to look in.
+
+    The text is wherever `fresh`, the replies to the first questions, have it: every place it might
+    be when there are several, at any position in a list. None is not False: a fresh conversation
+    whose reply could not be read did not show that it forgot. Nor did one with text in some of those
+    places and not in others, since the one left empty may be the reply.
+    """
+    if reply.ended not in WHOLE or (kind := framing(reply.raw)) is None:
+        return None
+    if any(r.ended not in WHOLE or framing(r.raw) != kind for r in fresh):
+        return None
+    parsed = [frames(r.raw, kind) for r in fresh]
+    spot = _Found()
+    _text(spot, parsed, fresh, _lists(_Found(), parsed))
+    paths = [str(g.value) for g in spot.guesses] + [p for g in spot.gaps for p in g.candidates]
+    places = {_INDEX.sub("*", path) for path in paths}
+    texts = {
+        path: text
+        for path, text in _strings(reply, kind).items()
+        if _INDEX.sub("*", path) in places and text.strip()
+    }
+    if any(word.casefold() in text.casefold() for text in texts.values()):
+        return True
+    filled = {_INDEX.sub("*", path) for path in texts}
+    return False if places and filled == places else None
+
+
+def _strings(reply: Reply, kind: str) -> dict[str, str]:
+    """Every string in a reply by its path, joined over the frames of a stream."""
+    out: dict[str, str] = {}
+    for frame in frames(reply.raw, kind):
+        for path, value in _walk(frame.data):
+            if isinstance(value, str):
+                out[path] = out.get(path, "") + value
+    return out
+
+
+def _quotes_request(reply: Reply) -> bool:
+    """Whether any field of the reply holds a user message of its own request, word for word.
+
+    The code word travels inside this request, so an error that quotes the body holds it too. A
+    closing full stop is not compared: a quote can be cut just before it.
+    """
+    texts = [t.casefold() for t in _strings(reply, str(framing(reply.raw))).values()]
+    said = [
+        str(entry[HISTORY["content_key"]]).rstrip(".").casefold()
+        for entry in reply.sent[str(HISTORY["path"])]
+        if entry[HISTORY["role_key"]] == HISTORY["user_role"]
+    ]
+    return any(message in text for message in said for text in texts)
+
+
+def keys_left(planted: Planted, recalls: Sequence[bool | None]) -> tuple[str, ...]:
+    """The keys that explain every answer so far: the word came back when the key carried the
+    planted id, and did not when it carried another. Read from the bodies that were sent."""
+    if planted.plant is None:
+        return ()
+    ids: Mapping[str, Any] = planted.plant.sent
+    return tuple(
+        key
+        for key in planted.keys
+        if all(
+            answer is not None and (ask.sent.get(key) == ids.get(key)) is answer
+            for ask, answer in zip(planted.asks, recalls, strict=True)
+        )
+    )
+
+
+def _carried(found: _Found, replies: Sequence[Reply], planted: Planted | None) -> None:
+    """How a conversation is kept, from a word that came back; else why that is not known."""
+    if planted is None or planted.stopped:
+        why = planted.stopped if planted else "nothing was sent that could show one"
+        found.gap("conversation", why)
+        return
+    if planted.handed is not None:
+        back = recalled(planted.handed, planted.word, replies)
+        if back is None:
+            found.gap("conversation", "the reply to a resent history could not be read")
+            return
+        if not back:
+            found.gap("conversation", "a code word in the resent history was not recalled in the reply")
+            return
+        if _quotes_request(planted.handed):
+            found.gap(
+                "conversation",
+                "the reply to a resent history quotes a message from it, so the code word in it may "
+                "be an echo and not a recall",
+            )
+            return
+        evidence = (
+            "a code word given only in the earlier messages of one request came back, so the agent "
+            "read the history it was sent. This does not show that it keeps anything itself"
+        )
+        found.guess("conversation", {"history": dict(HISTORY)}, evidence, live=True)
+        return
+    told = any(planted.word in json.dumps(ask.sent) for ask in planted.asks)
+    recalls = [recalled(ask, planted.word, replies) for ask in planted.asks]
+    left = keys_left(planted, recalls)
+    if told or None in recalls or not recalls:
+        found.gap("conversation", "a reply to a question about an earlier message could not be read in full")
+    elif len(left) == 1 and len(recalls) == ASKS and recalls.count(True) == ASKS // 2:
+        key = left[0]
+        evidence = (
+            f"a code word came back in {ASKS // 2} of {ASKS // 2} messages with the {key} it was given "
+            f"under, and in 0 of {ASKS // 2} with a fresh one"
+        )
+        if replies[0].sent.get(key) is None:
+            found.guess(f"request_template.{key}", "{session_id}", evidence, live=True)
+        found.guess("conversation", {"state": "server"}, evidence, live=True)
+    elif True not in recalls:
+        found.gap(
+            "conversation",
+            "a code word given in one message was not recalled in a later one, with the id sent as "
+            f"{', '.join(planted.keys)}",
+        )
+    elif all(recalls):
+        found.gap(
+            "conversation",
+            "a code word came back under a fresh id too, so the id askback sends was not seen to "
+            "separate conversations",
+        )
+    else:
+        found.gap("conversation", "a code word came back in a pattern that fits no one id key")
 
 
 def _spans(found: _Found, parsed: Sequence[Sequence[_Frame]]) -> None:
@@ -643,4 +807,7 @@ def _spans(found: _Found, parsed: Sequence[Sequence[_Frame]]) -> None:
         )
 
 
-__all__ = ["Gap", "Guess", "Inference", "Reply", "WHOLE", "frames", "framing", "infer", "issued_id"]
+__all__ = [
+    "ASKS", "Gap", "Guess", "HISTORY", "ID_KEYS", "Inference", "Planted", "Reply", "WHOLE", "frames",
+    "framing", "infer", "issued_id", "keys_left", "recalled",
+]  # fmt: skip

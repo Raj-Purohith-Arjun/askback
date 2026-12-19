@@ -93,6 +93,13 @@ def _gap(indent: str, gap: Gap) -> list[str]:
     return [*lines, f"{indent}# {key}:"]
 
 
+def _history(guess: Guess | None) -> str:
+    """The body key a live guess says askback fills with the conversation, or ""."""
+    if guess is None or not guess.live or "history" not in guess.value:
+        return ""
+    return str(guess.value["history"]["path"])
+
+
 def _timeout(seconds: float | None) -> list[str]:
     """A given --timeout: without it a run could cut replies that `init` had waited for.
 
@@ -129,8 +136,12 @@ def http_config(request: Request, found: Inference) -> str:
     lines.append(_comment("  ", f"GUESS: {request.evidence}."))
     if request.given:
         lines.append(_comment("  ", f"You gave these fields: {', '.join(request.given)}."))
-    lines.append("  request_template:")
-    lines += [f"    {_value(str(k))}: {_value(v)}" for k, v in request.template.items()]
+    template = dict(request.template)
+    history = _history(guesses.get("conversation"))
+    if history and template.pop(history, None) is not None:
+        lines.append(_comment("  ", f"{history} is not here: agent.conversation.history fills it."))
+    lines.append("  request_template:" if template else "  request_template: {}")
+    lines += [f"    {_value(str(k))}: {_value(v)}" for k, v in template.items()]
     lines += under("request_template.", "    ")
     lines.append("  # Only what is declared here is read from a reply.")
     lines.append("  response_mapping:")

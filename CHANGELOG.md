@@ -7,6 +7,35 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Added
+
+- **`init` and `scan` infer how an HTTP agent keeps a conversation**, so the smoke suite's
+  multi-turn and memory cases can reach a verdict without a hand-written `agent.conversation`. They
+  plant a code word and ask for it back. For a body that takes one message, an id key is chosen only
+  if the word came back both times the key carried the planted id and neither time it carried a fresh
+  one. For a `messages` body, the word must come back from a resent history, in a reply that does not
+  quote a whole user message of that request word for word (a partial quote is not caught). The result is written live and named in `agent.unconfirmed`, so a run still
+  cannot pass on it. Without that evidence no conversation is written, as before. **Can move a
+  verdict and the exit code of a `scan`**, and of a run on a newly written config: cases that were
+  unmeasured for want of a conversation can now pass or fail. `memory-control` is still measured only
+  when askback sends its own id, so not with a resent history. Tested on scripted servers; not yet
+  run against a real agent.
+
+### Changed
+
+- **`init` and `scan` can send an HTTP agent more messages than before, with the same limit of 10**
+  to learn its API: up to 5 for the memory test. They also try `{message, session_id}` second
+  instead of eighth, so that enough messages are left to test that id. An agent that refuses
+  `{message}` is therefore asked with that body next, and one that accepts both it and a later body
+  now gets a config with a `session_id` in it.
+
+### Fixed
+
+- **An empty `agent.request_template: {}` beside a history with `include_current: true` is sent as
+  it is.** Before, askback's default body took its place, which added a second copy of the message and
+  a `{session_id}` the config did not declare. With no id sent, a check such as `memory-control` is
+  now unmeasured on such a config.
+
 ## [0.9.0] - 2026-12-18
 
 ### Breaking

@@ -30,7 +30,7 @@ from askback.cli import main  # noqa: E402
 from askback.core.config import AppConfig  # noqa: E402
 from askback.evaluation.gates import EXIT_ERROR, EXIT_OK  # noqa: E402
 from askback.evaluation.results import RunReport  # noqa: E402
-from askback.init.probe import HTTP_MAX, REQUEST_SHAPES, socketio_max  # noqa: E402
+from askback.init.probe import HTTP_MAX, QUESTIONS, REQUEST_SHAPES, socketio_max  # noqa: E402
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 Capture = pytest.CaptureFixture[str]
@@ -268,7 +268,7 @@ class TestCutReplies:
             assert main(["init", url, "--timeout", "1"]) == EXIT_ERROR
         out = capsys.readouterr().out
         assert ended in out and "Nothing was written" in out and "success" not in out.lower()
-        assert "Sent 2." in out, "one body refused, one reply cut, and then it stopped asking"
+        assert "Sent 3." in out, "two bodies refused, one reply cut, and then it stopped asking"
         assert not Path("askback.yaml").exists()
 
 
@@ -367,7 +367,7 @@ class TestWhatIsSent:
             printed.append(capsys.readouterr().out)
             got.append(body)
             # The last body shape, and an issued id: the longest path there is.
-            if "session_id" not in body:
+            if "messages" not in body:
                 return 422, b"", {}
             issued = body.get("conversation_id") or f"c{len(got)}"
             return 200, json.dumps({"reply": "two words", "conversation_id": issued}).encode(), {}
@@ -377,8 +377,8 @@ class TestWhatIsSent:
         assert f"at most {HTTP_MAX} real messages" in printed[0]
         assert len(got) == HTTP_MAX and f"Sent {HTTP_MAX}." in capsys.readouterr().out
         text, agent = _file()
-        assert agent["request_template"] == {"message": "{message}", "session_id": "{session_id}"}
-        assert got[-3]["session_id"] != got[-2]["session_id"], "two fresh conversations"
+        assert agent["request_template"] == {"messages": [{"role": "user", "content": "{message}"}]}
+        assert all(set(body) == {"messages"} for body in got[-3:-1]), "two fresh conversations"
         assert got[-1]["conversation_id"] == f"c{HTTP_MAX - 2}" and "# conversation:" in text
 
     @pytest.mark.parametrize("status", [302, 401, 404, 429])
@@ -440,7 +440,11 @@ class TestWhatIsSent:
 
         with _custom(reply) as url:
             assert main(["init", url]) == EXIT_OK
-        assert len(got) == 2 and all(list(body) == ["message"] for body in got)
+        assert all(list(body) == ["message"] for body in got[:2])
+        asked = [body["message"] for body in got]
+        assert asked[:2] == list(QUESTIONS) and not set(asked[2:]) & set(QUESTIONS), (
+            "no other body was tried: what follows is the memory test"
+        )
 
     def test_a_page_that_is_not_a_reply_writes_nothing(self, capsys: Capture) -> None:
         with _custom(lambda *_: (200, b"<html>Sign in</html>", {})) as url:

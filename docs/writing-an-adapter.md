@@ -410,8 +410,9 @@ A case with more than one turn, or a clarification round, only means something i
 sees the earlier messages. Only the adapter knows whether it does, so it has to say.
 
 - **Config adapters (`http`, `socketio`):** `agent.conversation: {state: server}` states that
-  the agent keeps each session itself. It is never inferred: a `{session_id}` in the request
-  does not show the server uses it.
+  the agent keeps each session itself. The adapter never infers it: a `{session_id}` in the request
+  does not show the server uses it. `askback init` may write it as an unconfirmed guess, after a code
+  word came back under the id it was sent with and not under a fresh one.
 - **`http` against an agent that keeps no sessions:** declare the history it expects, and
   the adapter holds and resends it:
 

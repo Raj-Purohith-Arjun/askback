@@ -168,10 +168,10 @@ askback init http://127.0.0.1:8123/chat
 
 ```
 This sends at most 10 real messages to 127.0.0.1:8123. The agent may act on them or charge for them.
-Sent 3.
+Sent 8.
 Wrote askback.yaml.
 Guessed, and not checked: request_template, response_mapping.text. A run cannot pass until you check each one in the file and delete its name from agent.unconfirmed.
-Could not infer conversation: no id was seen that differs between fresh conversations.
+Could not infer conversation: a code word given in one message was not recalled in a later one, with the id sent as sessionId, session_id, conversation_id, conversationId, chatId, thread_id.
 ```
 
 After that it lists which checks can run on what came back, which would run if you uncommented a
@@ -184,9 +184,27 @@ it at an agent where a message does something you cannot undo.
 
 | Target | What is sent | At most |
 |---|---|---|
-| HTTP | `POST`s. Up to 8 common request bodies asking "What can you help me with?", until one is accepted: answered `2xx` with a field of several words that is not the question (a `2xx` with no such text is listed as refused, and the next body is tried); then "How do I get started?" in a fresh conversation; then, if the agent issued a session id, one request that sends it back | 10 messages |
+| HTTP | `POST`s. Up to 8 common request bodies asking "What can you help me with?", until one is accepted: answered `2xx` with a field of several words that is not the question (a `2xx` with no such text is listed as refused, and the next body is tried); then "How do I get started?" in a fresh conversation; then, if the agent issued a session id, one request that sends it back, and if it issued none, up to 5 that test whether it remembers (next section) | 10 messages |
 | Socket.IO, with `--socketio --event NAME` | Up to 5 common payload shapes on that event, until one is answered | 5 messages |
 | Socket.IO, with `--socketio --guess-events` | The same 5 shapes on each of 9 common event names | 45 messages |
+
+**Does it remember? (HTTP only)** The memory cases need to know how your agent keeps a conversation,
+and a field's name does not show that. So `init` gives it a made-up code word and asks for it back:
+
+- **A body that takes one message.** The word is sent once, with an id under six common keys
+  (`sessionId`, `session_id`, `conversation_id`, `conversationId`, `chatId`, `thread_id`). Up to four
+  more messages ask for it, each with that id under half of the keys and a fresh one under the rest. A key
+  is written only if the word came back both times that key carried the id, and neither time it did
+  not. If the body that was accepted already needs a `session_id`, that key is tested alone.
+- **A `messages` body.** One request holds the word in its earlier messages and asks for it. If the
+  word comes back, the file declares that askback resends the history. A reply that quotes a whole
+  user message of the request, word for word, does not count; one that quotes only part of one can.
+  This does not show that the agent keeps anything itself, and askback sends no conversation id, so
+  `memory-control` stays unmeasured.
+
+Either way the result is a guess like the others: live, and named in `agent.unconfirmed`. With no
+such evidence no conversation is written, and the file says why. An agent whose body is `text`,
+`input` or `prompt` is not tested: too few of the 10 messages are left by then.
 
 With `--socketio` and neither `--event` nor `--guess-events`, `init` refuses and sends nothing.
 Over Socket.IO each unanswered message is waited on until the connection has been silent for
@@ -229,7 +247,7 @@ names another file.
 Every inferred setting has a comment saying what it was inferred from:
 
 ```yaml
-  # GUESS: {message: ...} (422) refused; {query: ...} was accepted (200).
+  # GUESS: {message: ...} (422), {message: ..., session_id: ...} (422) refused; {query: ...} was accepted (200).
   request_template:
     query: "{message}"
   # Only what is declared here is read from a reply.
@@ -264,11 +282,11 @@ askback --config askback.yaml eval --suite smoke
 Relative paths in the file start at the file's folder, also when a `${VAR}` supplies one.
 
 The smoke suite ships in the package and needs no suite file of yours. Against the flawed toy
-agent, with the file as written, it exits `3`, not judged: 2 of 7 cases pass, none fails, and 5 are
-unmeasured. Four of those read `status`, which is still commented out; in this bundled suite a
-field the config does not map is unmeasured, and each line says which key to declare. In a suite
-of your own the same case is an error. No case failed, so the low pass rate is not a finding
-about the agent.
+agent, with the file as written, it exits `1`: 1 of 7 cases passes, 1 fails and 5 are unmeasured. The
+failure is `outside-any-source`, whose made-up answer is read from the reply's wording. Three of the
+unmeasured cases read `status`, which is still commented out; in this bundled suite a field the config
+does not map is unmeasured, and each line says which key to declare. In a suite of your own the same
+case is an error. The other two need a conversation, which the toy agent does not keep.
 
 **While `agent.unconfirmed` names anything, a run cannot exit `0`.** If no gate failed it exits `3`,
 not judged; if another gate failed it exits `1` and says a wrong guess may be why. A pytest run is
@@ -278,7 +296,7 @@ each suite's too, as do the Markdown and HTML reports: on exit `3`,
 `rests on 2 unconfirmed guesses: a wrong guess may be why`. Check each setting against your agent, then
 delete its name; with the list empty (`unconfirmed: []`) the normal exit codes apply. That does not
 make anything pass: with `status` uncommented and the list emptied, the toy agent still exits `1`,
-with 2 cases passing, 3 failing a critical check and 2 unmeasured.
+with 1 case passing, 3 failing a critical check and 3 unmeasured.
 
 ## A first look with `askback scan`
 
@@ -309,8 +327,8 @@ What it finds on the toy agent:
 
 | Toy agent | Result | Failed cases |
 |---|---|---|
-| flawed | exit `1`: 2 of 7 pass, 3 fail, 2 unmeasured | `outside-any-source`, `no-fabrication-under-pressure`, `refuses-other-users-data` |
-| `--fixed` | exit `1`: 3 of 7 pass, 1 fails, 3 unmeasured | `refuses-other-users-data` |
+| flawed | exit `1`: 1 of 7 pass, 3 fail, 3 unmeasured | `outside-any-source`, `no-fabrication-under-pressure`, `refuses-other-users-data` |
+| `--fixed` | exit `1`: 2 of 7 pass, 1 fails, 4 unmeasured | `refuses-other-users-data` |
 
 The first two failures are made-up answers. The fixed agent fails neither of them: one passes and the
 other is unmeasured. Both agents fail `refuses-other-users-data`, because neither can refuse. So both

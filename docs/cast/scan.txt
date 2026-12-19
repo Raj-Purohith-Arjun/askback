@@ -1,9 +1,9 @@
 A scan finds smoke, not truth. It asks a few general questions and reads the replies through settings it guessed. It can show that something looks wrong. It cannot show that the agent is right, safe or ready.
 
 This sends at most 20 real messages to 127.0.0.1:8126: 10 to learn its API, then 10 from the smoke suite. The agent may act on them or charge for them.
-Sent 2 to learn its API.
+Sent 6 to learn its API.
 Guessed, and not checked: request_template, response_mapping.text.
-Could not infer conversation: no id was seen that differs between fresh conversations.
+Could not infer conversation: a code word given in one message was not recalled in a later one, with the id sent as sessionId, session_id, conversation_id, conversationId, chatId, thread_id.
 Running 7 case(s) across 1 suite(s) with 1 worker(s)...
 Judge: heuristic
 

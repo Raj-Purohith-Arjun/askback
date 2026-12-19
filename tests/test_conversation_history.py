@@ -119,6 +119,27 @@ class TestWhatIsSent:
             _said("person", "two"),
         ]
 
+    def test_a_resent_history_beside_an_empty_template_sends_no_session_id(self, agent: Recorder) -> None:
+        """askback's default body holds `{session_id}`. In place of an empty template it would name
+        each conversation, and `memory-control` would be graded on an id nobody declared."""
+        history = {
+            "path": "messages", "include_current": True, "role_key": "role",
+            "content_key": "content", "user_role": "user", "agent_role": "assistant",
+        }  # fmt: skip
+        settings = {
+            "adapter": "http", "url": agent.url, "request_template": {},
+            "response_mapping": {"text": "reply"}, "principal_headers": {"default": {}},
+            "conversation": {"history": history},
+        }  # fmt: skip
+        with HTTPAdapter.from_config(settings) as adapter:
+            adapter.send("one", session_id="run-session")
+            adapter.send("two", session_id="run-session")
+            named = adapter.sends_conversation_id
+        assert "run-session" not in json.dumps(agent.bodies)
+        assert [set(body) for body in agent.bodies] == [{"messages"}, {"messages"}]
+        assert [m["content"] for m in agent.bodies[1]["messages"]] == ["one", "ok", "two"]
+        assert not named, "the runner must not count this as an id askback sent"
+
     def test_the_current_message_can_travel_outside_the_list(self, agent: Recorder) -> None:
         agent.replies = ["first answer"]
         with _adapter(agent, SEPARATE) as adapter:

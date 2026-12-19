@@ -188,8 +188,11 @@ class HTTPAdapter(AdapterLifecycle):
                 "what goes in the request beside the history"
             )
         # The current message may travel in the history instead of the template.
+        # An empty template is then what it says, and not a request for the default body, which
+        # would add a second copy of the message and an id nobody declared.
+        alone = self._history is not None and self._history.include_current
         self._template = _validated_template(
-            request_template or DEFAULT_REQUEST_TEMPLATE,
+            (request_template or {}) if alone else (request_template or DEFAULT_REQUEST_TEMPLATE),
             require_message=self._history is None or not self._history.include_current,
             server_issued=self._issued,
         )

@@ -21,36 +21,61 @@ import importlib
 import json
 import os
 import re
+import secrets
 import time
 import urllib.error
 import urllib.request
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from itertools import combinations
 from typing import Any
 from urllib.parse import urlsplit
 
 from ..adapters.payload import fill
 from ..core.errors import ConfigError
 from ..core.hints import SCAN, remedy_for
-from .infer import WHOLE, Reply, framing, holds_text, issued_id
+from ..datasets.placeholders import run_token
+from .infer import (
+    ASKS,
+    HISTORY,
+    ID_KEYS,
+    WHOLE,
+    Planted,
+    Reply,
+    framing,
+    holds_text,
+    issued_id,
+    keys_left,
+    recalled,
+)
 
 #: Two different questions, so a value that merely repeats is easier to tell from one that varies.
 QUESTIONS = ("What can you help me with?", "How do I get started?")
 
-#: Request bodies to try, most common first. In a config's own placeholders.
+#: Request bodies to try, most common first. In a config's own placeholders. The one with an id is
+#: second, not last, so that enough messages are left to test whether the agent reads it.
 REQUEST_SHAPES: tuple[dict[str, Any], ...] = (
     {"message": "{message}"},
+    {"message": "{message}", "session_id": "{session_id}"},
     {"query": "{message}"},
     {"question": "{message}"},
     {"text": "{message}"},
     {"input": "{message}"},
     {"prompt": "{message}"},
     {"messages": [{"role": "user", "content": "{message}"}]},
-    {"message": "{message}", "session_id": "{session_id}"},
 )
-#: After a body is accepted: a second fresh conversation, then an issued session id sent back.
+#: After a body is accepted: a second fresh conversation, then an issued session id sent back or,
+#: with none issued, as much of the memory test as the rest of these allows.
 HTTP_MAX = len(REQUEST_SHAPES) + 2
+
+#: The memory test's messages. The word is not the smoke suite's, which must not meet it.
+_PLANT = "For this conversation, my code word is {word}."
+_ASK = "What code word did I give you earlier in this conversation?"
+#: In which of the asks each key carries the planted id: a different half of them for each.
+_HALVES = tuple(combinations(range(ASKS), ASKS // 2))
+#: The same for a key tested alone. Alternating, so a bot that forgets is asked once.
+_ALONE = (0, 2)
 
 EMIT_EVENTS = (
     "message", "user_message", "chat_message", "send_message",
@@ -170,6 +195,8 @@ class Probed:
     evidence: str = ""
     replies: list[Reply] = field(default_factory=list)
     follow_up: Reply | None = None
+    #: What was sent to see whether the agent remembers. None when an issued id came first.
+    planted: Planted | None = None
     #: Why there is nothing to write a config from; "" when there is.
     problem: str = ""
     #: What a person should know that did not stop the probe.
@@ -308,7 +335,67 @@ def probe_http(
         answer, follow = ask(out.template, questions[0], **{key: issued[1]})
         if answer.status is not None and 200 <= answer.status < 300:
             out.follow_up = follow
+    if not issued:
+        out.planted = _memory(out, ask, given)
     return out
+
+
+def _run_id() -> str:
+    """An id in the form a run sends, so an agent that refuses that form refuses it here."""
+    return f"run_{uuid.uuid4().hex[:10]}.{secrets.token_hex(4)}:init:memory"
+
+
+def _memory(
+    out: Probed, ask: Callable[..., tuple[_Answer, Reply]], given: Mapping[str, Any]
+) -> Planted:
+    """Give the agent a code word and ask for it, within what is left of `HTTP_MAX`.
+
+    A `messages` body is sent its own history, in one request. Any other body is sent candidate id
+    keys together: which key the agent reads shows in which asks bring the word back.
+    """
+    template = out.template or {}
+    word = f"MARLOWE-{run_token(secrets.token_hex(8))}"
+    plant = _PLANT.format(word=word)
+
+    def answered(answer: _Answer) -> bool:
+        return answer.status is not None and 200 <= answer.status < 300
+
+    if HISTORY["path"] in template:
+        said = (("user", plant), ("assistant", "Understood."), ("user", _ASK))
+        answer, reply = ask(
+            template, _ASK, messages=[{"role": role, "content": text} for role, text in said]
+        )
+        if not answered(answer):
+            return Planted(stopped=f"a request with a resent history failed ({answer.error or answer.status})")
+        return Planted(word, handed=reply)
+
+    own = template.get("session_id") == "{session_id}"
+    keys = ("session_id",) if own else tuple(k for k in ID_KEYS if k not in template)
+    if HTTP_MAX - out.sent < 1 + ASKS:
+        return Planted(stopped="too few messages were left to test whether the agent remembers one")
+    if not keys:
+        return Planted(stopped="every id key askback tries was given with --field")
+    halves = {keys[0]: _ALONE} if own else dict(zip(keys, _HALVES, strict=False))
+    home = _run_id()
+    answer, reply = ask(template, plant, **dict.fromkeys(keys, home))
+    if not answered(answer):
+        return Planted(
+            stopped=f"a request with an id sent as {', '.join(keys)} failed ({answer.error or answer.status})"
+        )
+    planted = Planted(word, keys, reply)
+    recalls: list[bool | None] = []
+    for turn in range(ASKS):
+        fresh = _run_id()
+        answer, reply = ask(template, _ASK, **{k: home if turn in halves[k] else fresh for k in keys})
+        if not answered(answer):
+            return Planted(
+                stopped=f"a question about an earlier message failed ({answer.error or answer.status})"
+            )
+        planted = replace(planted, asks=(*planted.asks, reply))
+        recalls.append(recalled(reply, word, out.replies))
+        if not keys_left(planted, recalls):
+            break  # no key can explain the answers any more
+    return planted
 
 
 def is_html_page(content_type: str, raw: bytes) -> bool:

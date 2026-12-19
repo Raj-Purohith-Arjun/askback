@@ -472,7 +472,7 @@ def _draft_http(
     )  # fmt: skip
     problem, found, text = probed.problem, Inference(), ""
     if not problem:
-        found = infer(probed.replies, follow_up=probed.follow_up)
+        found = infer(probed.replies, follow_up=probed.follow_up, planted=probed.planted)
         guesses = tuple(replace(g, live=g.live or g.setting in turn_on) for g in found.guesses)
         found = replace(found, guesses=guesses)
         if found.transport is None:

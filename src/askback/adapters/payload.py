@@ -237,8 +237,9 @@ def check_history_path(history: History, template: Mapping[str, Any]) -> None:
 def declares_server_state(declared: Any) -> bool:
     """Read `agent.conversation`: True when the agent keeps its own sessions.
 
-    Declared, never inferred. A `{session_id}` in the request template does not show the
+    Declared, never inferred here. A `{session_id}` in the request template does not show the
     server does anything with it, and a session id in the reply may be ours echoed back.
+    `askback init` may write the declaration, unconfirmed, from a word the agent recalled.
     Absent is not an error: single-message cases need no declaration.
     """
     if declared is None:

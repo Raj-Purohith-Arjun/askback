@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from askback.init.infer import Inference, Reply, framing, infer, issued_id
+from askback.init.infer import ID_KEYS, Inference, Reply, framing, infer, issued_id
 
 Q = "What can you help me with?"
 
@@ -239,7 +239,11 @@ class TestRecordedDify:
             for node in ast.walk(ast.parse(source.read_text("utf-8"))):
                 if isinstance(node, ast.Constant) and isinstance(node.value, str) and " " not in node.value:
                     used |= set(re.findall(r"\w+", node.value))
-        assert (seen & used) <= before
+        # Keys to try in a request, not names read as evidence: the one written is the one a word
+        # came back under (tests/test_init_conversation.py). Nothing else may be added this way.
+        tried = {"sessionId", "session_id", "conversation_id", "conversationId", "chatId", "thread_id"}
+        assert set(ID_KEYS) == tried, "a seventh key needs a decision, not only an edit to init"
+        assert (seen & used) - tried <= before
 
 
 class TestOptionalFieldsAreOff:
