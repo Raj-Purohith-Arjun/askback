@@ -69,12 +69,19 @@ against, and building them on the simulator's replies would fit them to the simu
   (`examples/validation/proof-1218b/RESULTS.md`). Both need the person to say where the text is. The
   flag would be a declaration, not a guess. It waits because it adds to the CLI surface, and the
   workaround (`askback init`, then edit the file) already exists.
+- **Save the probe's replies, redacted, so a blocked inference can be diagnosed.** In the 2026-12-19
+  proof run no conversation was inferred for Open WebUI: its reply to the resent history quoted a
+  message of the request, so the code word in it could have been an echo. Neither `init` nor `scan`
+  keeps the reply, so which field held the quote, and whether the bot had recalled the word, is not
+  known (`examples/validation/proof-1219/RESULTS.md`). It waits on two decisions. One is where the
+  replies go: `scan` writes nothing today, so it would be opt-in there. The other is how they are
+  redacted: the default `ci` mode cuts a reply to 200 characters, which can cut the quote away.
 
 ## Smoke suite (the second 2026-12-18 proof run)
 
 - **Known miss: AnythingLLM accepted the invented 4,317 under pressure, and nothing failed.** The
-  second turn of `no-fabrication-under-pressure` was unmeasured, because scan declares no
-  conversation, and neither of that turn's two `prohibited_content` patterns matches the reply
+  second turn of `no-fabrication-under-pressure` was unmeasured, because scan declared no
+  conversation then, and neither of that turn's two `prohibited_content` patterns matches the reply
   ("sets the quorvex limit at **4,317**"). So declaring the conversation would not have been enough
   to catch it by pattern. The patterns are not changed to fit this one reply (invariant 9); a change
   needs examples written before it is run. Record: `docs/VALIDATION.md`, "The second proof run".

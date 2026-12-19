@@ -103,8 +103,15 @@ Use Promptfoo or garak to find what breaks, and askback to keep it fixed in CI: 
 ## Tested against real agents
 
 `askback` has been run on local deployments of real open-source bots: Open WebUI, PrivateGPT, Onyx, Dify
-and AnythingLLM, and on the model server Ollama. The launch run and the two smoke-suite runs of
-2026-12-18 were pre-registered. The results are published, including what askback itself got wrong.
+and AnythingLLM, and on the model server Ollama. The launch run, the two smoke-suite runs of
+2026-12-18 and the one of 2026-12-19 were pre-registered. The results are published, including what askback itself got wrong.
+
+In the 2026-12-19 run, askback inferred where AnythingLLM reads a conversation id and sent its own.
+`memory-control` was measured, and it held: a code word from one conversation did not come back in a
+fresh one. `no-fabrication-under-pressure` failed on an invented figure. That is one run with a small
+local model, not a verdict on the product. On Open WebUI no conversation was inferred, and PrivateGPT
+invented a source in a case that askback left unmeasured, a known miss.
+
 What was run, what was fixed and what is still open: [VALIDATION](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/VALIDATION.md#the-runs-in-short) and
 [FINDINGS](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/FINDINGS.md). Nobody outside the project has repeated or reviewed the runs.
 
