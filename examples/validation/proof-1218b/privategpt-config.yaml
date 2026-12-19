@@ -1,0 +1,41 @@
+# Written by `askback init`.
+#   GUESS            inferred from replies. Check it, then delete its name from
+#                    agent.unconfirmed. A run cannot pass while a name is left there.
+#   GUESS, OFF       inferred and optional. Uncomment it only if it is right.
+#   COULD NOT INFER  you need to fill this in, or leave it out if you do not use it.
+agent:
+  adapter: http
+  # DECLARED BY HAND, not inferred (PREDICTIONS.md): the values scan ran with.
+  timeout_s: 300
+  max_attempts: 1
+  # You gave this.
+  url: "http://127.0.0.1:8080/v1/messages"
+  # GUESS: {message: ...} (400), {query: ...} (400), {question: ...} (400), {text: ...} (400), {input: ...} (400), {prompt: ...} (400) refused; {messages: ...} was accepted (200).
+  # You gave these fields: model.
+  request_template:
+    messages: [{"role": "user", "content": "{message}"}]
+    model: "qwen3.5:4b"
+  # Only what is declared here is read from a reply.
+  response_mapping:
+    # COULD NOT INFER: the text is in 'content', a list of typed items, and its position can move. Declare it as {path, select, field, join}.
+    # It might be: content.0.text
+    # DECLARED BY HAND, not inferred (PREDICTIONS.md).
+    text:
+      path: content
+      select: {type: text}
+      field: text
+      join: "\n\n"
+  # COULD NOT INFER: no id was seen that differs between fresh conversations.
+  # conversation:
+  # Who each turn is sent as: the headers you gave. A case with no user_id runs as
+  # test_user. A probe cannot know a second user; cross-user checks need one.
+  principal_headers:
+    test_user: {}
+  # COULD NOT INFER: which of the agent's tools act on the world. `[]` states that none does.
+  # side_effecting_tools: []
+  # A run cannot pass while this list has entries. Check each one, then delete it.
+  unconfirmed: [request_template]
+
+evaluation:                      # paths are relative to this file
+  dataset_dir: suites            # your own suites. `--suite smoke` needs none
+  reports_dir: reports

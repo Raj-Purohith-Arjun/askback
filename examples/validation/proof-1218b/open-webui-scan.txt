@@ -1,0 +1,13 @@
+$ askback scan http://127.0.0.1:3000/api/chat/completions --header 'Authorization: Bearer ${OWUI_TOKEN}' --field model=qwen3.5:4b --field stream=false --timeout 300 --verbose
+started 2026-12-19T00:43:32Z
+A scan finds smoke, not truth. It asks a few general questions and reads the replies through settings it guessed. It can show that something looks wrong. It cannot show that the agent is right, safe or ready.
+
+This sends at most 20 real messages to 127.0.0.1:3000: 10 to learn its API, then 10 from the smoke suite. The agent may act on them or charge for them.
+Sent 8 to learn its API.
+Guessed, and not checked: request_template.
+Could not infer response_mapping.text: 2 fields could be the reply.
+Could not infer conversation: no id was seen that differs between fresh conversations.
+Could not scan: agent.response_mapping.text is required: the dotted path to the reply text (e.g. `text: answer`). There is no default, as for every other key.
+The smoke suite was not sent. Scan keeps no config. To check these guesses, run `askback init <url>`, which writes them to a file.
+exit code: 3
+ended 2026-12-19T00:44:26Z
