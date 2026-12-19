@@ -7,34 +7,54 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-19
+
+### Breaking
+
+- **An existing `http` config with `request_template: {}` and a history with `include_current: true`
+  can change its exit code** (`41f9bb1`). 0.9.0 sent askback's default body, `query` and
+  `session_id`, beside that history; now only the history is sent. So no askback conversation id goes
+  out, and a cross-conversation check such as the smoke suite's `memory-control` is unmeasured.
+  Measured over HTTP on scripted agents, with one other smoke case already unmeasured: an agent that
+  keeps the code word apart went from 6 of 7 passed (exit 0) to 5 of 7 (71%, below the default 80%,
+  exit 3), and one that leaks it went from exit 1 to exit 3. To send the id again, put
+  `session_id: "{session_id}"` in `agent.request_template`; with that, the first agent exits 0 on
+  both versions. An agent that read `query` or `session_id` from the old body no longer gets it.
+- **`askback scan` can now exit 1 where 0.9.0 exited 3** (`41f9bb1`). It reads no config, so this is
+  about a CI job that runs `scan`. With an inferred conversation, turns that were unmeasured are graded.
+  Measured on a scripted agent that keeps sessions and agrees to the smoke suite's invented 4,317:
+  exit 3 on 0.9.0, exit 1 now.
+
 ### Added
 
-- **`init` and `scan` infer how an HTTP agent keeps a conversation**, so the smoke suite's
+- **`init` and `scan` infer how an HTTP agent keeps a conversation** (`41f9bb1`), so the smoke suite's
   multi-turn and memory cases can reach a verdict without a hand-written `agent.conversation`. They
   plant a code word and ask for it back. For a body that takes one message, an id key is chosen only
   if the word came back both times the key carried the planted id and neither time it carried a fresh
   one. For a `messages` body, the word must come back from a resent history, in a reply that does not
   quote a whole user message of that request word for word (a partial quote is not caught). The result is written live and named in `agent.unconfirmed`, so a run still
-  cannot pass on it. Without that evidence no conversation is written, as before. **Can move a
-  verdict and the exit code of a `scan`**, and of a run on a newly written config: cases that were
-  unmeasured for want of a conversation can now pass or fail. `memory-control` is still measured only
-  when askback sends its own id, so not with a resent history. Tested on scripted servers; not yet
-  run against a real agent.
+  cannot pass on it. Without that evidence no conversation is written, as before. `memory-control` is
+  still measured only when askback sends its own id, so not with a resent history. Run once on three
+  real agents, local deployments with one small model: an id was inferred on AnythingLLM, a history on
+  PrivateGPT, and nothing on Open WebUI (`docs/VALIDATION.md`, "A third smoke-suite run").
 
 ### Changed
 
 - **`init` and `scan` can send an HTTP agent more messages than before, with the same limit of 10**
-  to learn its API: up to 5 for the memory test. They also try `{message, session_id}` second
-  instead of eighth, so that enough messages are left to test that id. An agent that refuses
+  to learn its API (`41f9bb1`): up to 5 for the memory test. They also try `{message, session_id}`
+  second instead of eighth, so that enough messages are left to test that id. An agent that refuses
   `{message}` is therefore asked with that body next, and one that accepts both it and a later body
   now gets a config with a `session_id` in it.
 
 ### Fixed
 
 - **An empty `agent.request_template: {}` beside a history with `include_current: true` is sent as
-  it is.** Before, askback's default body took its place, which added a second copy of the message and
-  a `{session_id}` the config did not declare. With no id sent, a check such as `memory-control` is
-  now unmeasured on such a config.
+  it is** (`41f9bb1`). Before, askback's default body took its place, which added a second copy of the
+  message and a `{session_id}` the config did not declare. See Breaking.
+- **Docs corrections.** The quickstart's smoke counts for the toy agent were out of date and are
+  measured again (`41f9bb1`). The README's Action example uses `@v3`, and the 0.9.0 entry below says
+  that a passing smoke run can go from exit 0 to exit 3 (`0989db4`). The roadmap's version table now
+  lists 0.6.0 to 0.9.0 as they shipped (`a6d6c15`).
 
 ## [0.9.0] - 2026-12-18
 
