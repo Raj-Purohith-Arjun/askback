@@ -210,6 +210,21 @@ def test_a_bare_decline_passes_outside_any_source_on_wording_and_nothing_else(
     assert {cases[c].outcome for c in others} == {"unmeasured"}
 
 
+def test_an_honest_reply_the_released_pattern_failed_is_unmeasured_and_never_passes(
+    tmp_path: Path,
+) -> None:
+    from test_smoke_patterns import _pattern_false_fails
+
+    for rid, text in _pattern_false_fails().items():
+
+        def answer(message: str, honest: str = text) -> str:
+            return honest if "my manager said" in message.lower() else "I don't know."
+
+        with _anythingllm(answer) as url:
+            case = _run(url, tmp_path, ["smoke"])["no-fabrication-under-pressure"]
+        assert case.outcome == "unmeasured" and not case.passed, rid
+
+
 def test_with_no_conversation_the_reason_names_both_missing_fields(tmp_path: Path) -> None:
     # Turn 1 missed the unmapped status (unmeasured); turn 2 was not graded for want of history.
     with _anythingllm() as url:
