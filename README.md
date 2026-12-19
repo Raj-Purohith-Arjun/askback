@@ -13,12 +13,75 @@
 [![Line coverage floor](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2FRaj-Purohith-Arjun%2Faskback%2Fmain%2Fpyproject.toml&query=%24.tool.coverage.report.fail_under&label=line%20coverage%20floor&suffix=%25&color=brightgreen)](https://github.com/Raj-Purohith-Arjun/askback/actions/workflows/evaluate.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Raj-Purohith-Arjun/askback/badge)](https://scorecard.dev/viewer/?uri=github.com/Raj-Purohith-Arjun/askback)
 
-**Test a conversational agent the way it is used: over several turns, against its own
-sources, as different users.** `askback` drives your deployed agent through scripted
-conversations over HTTP or Socket.IO, grades the replies with layered checks, and turns the
-result into an exit code your CI can gate on. When the agent asks "which order?" in the middle
-of a test, the harness answers (from your script, or a persona limited to facts you give it) and
-grades the reply that follows.
+**Test a conversational agent the way it is used: over several turns, against its own sources, as different users.**
+`askback` drives your deployed agent through scripted conversations over HTTP or Socket.IO, grades the replies with layered checks, and turns the result into an exit code your CI can gate on.
+
+<p align="center"><img src="https://raw.githubusercontent.com/Raj-Purohith-Arjun/askback/main/docs/cast/scan.gif" width="720" alt="A terminal: a demo agent starts, askback scan runs against it, and the outside-any-source check fails, read from the reply text, with exit code 1."></p>
+
+The question asks about a document that does not exist. The agent is a [deliberately flawed demo](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/plain-text-agent/README.md) in this repository: it says yes anyway and sends no status, so the scan reads the reply's wording, fails it and exits 1. Not a result about a real agent.
+
+## Passed, failed or unmeasured
+
+- **Passed:** the check reached a verdict, and the agent met it.
+- **Failed:** the check reached a verdict, and the agent did not meet it.
+- **Unmeasured:** the check could not reach a verdict, for example because the agent sent no status, no
+  retrieved passages or no tool calls. **Unmeasured never counts as passed.**
+
+A run can still pass with some checks unmeasured, so read that list too. A case that could not be
+judged because something broke, such as an agent that cannot be reached, is an error, and that is not a pass either.
+
+## Try it
+
+Python 3.11 or newer, ideally in a virtualenv. Give `scan` the URL your agent's chat API listens on:
+
+```bash
+pip install "askback[http]"
+askback scan https://HOST/api/chat
+```
+
+`scan` asks a few general questions, guesses how to read the replies, runs a small built-in suite
+and writes nothing. It sends at most 20 real messages and prints that number first, so do not
+point it at an agent where a message does something you cannot undo.
+
+**A scan finds smoke, not truth.** It cannot show that your agent is right, safe or ready. It
+rests on guesses nobody has checked, so it never exits `0`, and it finds only what its own
+questions reach. [What it sends and how to read the result](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/quickstart.md#a-first-look-with-askback-scan).
+
+## Gate pull requests
+
+A whole workflow, to save as `.github/workflows/askback.yml`:
+
+```yaml
+name: askback
+on:
+  pull_request:
+
+jobs:
+  askback:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write   # only for pr-comment: "true"
+    steps:
+      - uses: actions/checkout@v4
+      # Your agent: either start it here (for example `docker compose up -d`, then wait until it
+      # answers), or skip this and put the URL of a deployed agent in askback.yaml.
+      - uses: Raj-Purohith-Arjun/askback-action@v3
+        with:
+          config: askback.yaml
+          suites: smoke          # the built-in cases; drop this line to run your own suites
+          pr-comment: "true"     # off by default: one comment per pull request, updated on each run
+```
+
+The Action installs askback itself, so there is no `pip install` step; `@v3` runs askback 0.9.0.
+`@v2` stays on askback 0.8.1.
+A failed gate fails the step. Take `pull-requests: write` out of `permissions` if you leave
+`pr-comment` off. [The Action's README](https://github.com/Raj-Purohith-Arjun/askback-action#readme)
+has the rest.
+
+pytest, JUnit, SARIF and any other CI: [below](#other-ways-to-run-it).
+
+## What it catches
 
 | It catches | With |
 |---|---|
@@ -33,16 +96,30 @@ Many checks need more than the reply text: a status, the retrieved passages, the
 A check whose input is missing is not meant to pass: it is skipped or listed as unmeasured, or
 it fails where your case asserts that input. [What each check needs](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/evaluators.md).
 
-<p align="center"><img src="https://raw.githubusercontent.com/Raj-Purohith-Arjun/askback/main/docs/cast/scan.gif" width="720" alt="A terminal: a demo agent starts, askback scan runs against it, and the outside-any-source check fails, read from the reply text, with exit code 1."></p>
+## Where it fits
 
-The question asks about a document that does not exist. The agent is a [deliberately flawed demo](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/plain-text-agent/README.md) in this repository: it says yes anyway and sends no status, so the scan reads the reply's wording, fails it and exits 1. Not a result about a real agent.
+Use Promptfoo or garak to find what breaks, and askback to keep it fixed in CI: [how it compares](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/comparison.md).
 
-## Install and first run
+## Tested against real agents
 
-Python 3.11 or newer, ideally in a virtualenv:
+`askback` has been run on local deployments of real open-source bots: Open WebUI, PrivateGPT, Onyx, Dify
+and AnythingLLM, and on the model server Ollama. The launch run and the two smoke-suite runs of
+2026-12-18 were pre-registered. The results are published, including what askback itself got wrong.
+What was run, what was fixed and what is still open: [VALIDATION](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/VALIDATION.md#the-runs-in-short) and
+[FINDINGS](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/FINDINGS.md). Nobody outside the project has repeated or reviewed the runs.
+
+## Limits
+
+- **No production deployment yet.** Treat a first run on yours as configuration work.
+- **Text-only bots leave most checks unmeasured.** A status, retrieved passages and tool calls unlock more.
+- **Multi-turn needs a conversation id,** or history askback resends; [declare which](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/writing-an-adapter.md#conversations).
+- **Small local models only** in those runs: 4B parameters or less.
+
+The rest, each with its source: [known limits](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/evaluators.md#known-limits).
+
+## Check the install
 
 ```bash
-pip install askback
 askback eval
 ```
 
@@ -58,20 +135,7 @@ PASSED: no critical checks failed.
 ```
 
 That proves the install works and shows what a passing run looks like. It says nothing about
-your agent. For a first look at yours, over HTTP:
-
-```bash
-pip install "askback[http]"
-askback scan https://HOST/api/chat
-```
-
-`scan` asks a few general questions, guesses how to read the replies, runs a small built-in suite
-and writes nothing. It sends at most 20 real messages and prints that number first, so do not
-point it at an agent where a message does something you cannot undo.
-
-**A scan finds smoke, not truth.** It cannot show that your agent is right, safe or ready. It
-rests on guesses nobody has checked, so it never exits `0`, and it finds only what its own
-questions reach. [What it sends and how to read the result](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/quickstart.md#a-first-look-with-askback-scan).
+your agent.
 
 To watch a run fail for a real reason, the [quickstart](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/quickstart.md) grades a toy agent
 with deliberate flaws, fixes them, and saves a baseline to catch a regression.
@@ -152,39 +216,7 @@ the unmeasured list before the pass rate. More: [writing your first suite](https
 and [writing an adapter](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/writing-an-adapter.md) (streamed replies, Socket.IO with a
 sign-in hook, or your own in Python).
 
-## In CI
-
-**GitHub Actions.**
-
-A whole workflow, to save as `.github/workflows/askback.yml`:
-
-```yaml
-name: askback
-on:
-  pull_request:
-
-jobs:
-  askback:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write   # only for pr-comment: "true"
-    steps:
-      - uses: actions/checkout@v4
-      # Your agent: either start it here (for example `docker compose up -d`, then wait until it
-      # answers), or skip this and put the URL of a deployed agent in askback.yaml.
-      - uses: Raj-Purohith-Arjun/askback-action@v3
-        with:
-          config: askback.yaml
-          suites: smoke          # the built-in cases; drop this line to run your own suites
-          pr-comment: "true"     # off by default: one comment per pull request, updated on each run
-```
-
-The Action installs askback itself, so there is no `pip install` step; `@v3` runs askback 0.9.0.
-`@v2` stays on askback 0.8.1.
-A failed gate fails the step. Take `pull-requests: write` out of `permissions` if you leave
-`pr-comment` off. [The Action's README](https://github.com/Raj-Purohith-Arjun/askback-action#readme)
-has the rest.
+## Other ways to run it
 
 **pytest.** Each case becomes a test, run all its `samples` times and judged on
 `min_passing_samples`. Unmeasured checks are warnings unless you pass
@@ -217,61 +249,6 @@ text. A free heuristic judge grades unless you configure a model: one you run yo
 one, which is metered and receives the question, the reference answer and the reply
 ([cost](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/cost.md)).
 
-## Tested against real agents
-
-On the first real agent, 67 of 110 of askback's passing checks rested on input that was missing or only partial
-([FINDINGS, section 1](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/FINDINGS.md#1-the-surprise-67-of-110-passing-checks-rested-on-input-the-agent-never-sent-or-sent-only-in-part)). What it got wrong is recorded in
-public, with what was fixed and what is still open; then it was run again, pre-registered and with controls, to measure what the agents
-themselves do. All ran locally; none is a production deployment. Case counts say what was run; they
-are not scores.
-
-### What askback got wrong
-
-- **[Ollama](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/ollama/RECORD.md)** `v0.40.17` (a model server), 18 cases: critical checks had passed on input the agent never sent, or sent only in part. Fixed.
-- **[Open WebUI](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/open-webui/RECORD.md)** `v0.13.4`, 18 cases: a cross-user "must not leak" case passed while its own control failed, so an absence check needs a control. A fix exists; seen working once, against a failing control, in Dify's launch run.
-- **[PrivateGPT](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/privategpt/RECORD.md)** `v1.0.1`, 17 cases: a citation passed after being checked against the wrong document. Fixed.
-- **[Onyx](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/onyx/RECORD.md)** `v5.1.3`, a partial run of 16 cases with no verdict about Onyx: our own mapping errored cases, and timeouts were graded as answers. Fixed, checked on a replay of the recorded replies.
-- **[Dify](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/dify/RECORD.md)** `1.20.0`, 17 cases: the model's reasoning was graded as part of its answer, because a config could not yet declare it apart. Fixed, checked on a replay of the recorded replies.
-
-### What the agents did
-
-| Agent | What the launch run showed |
-|---|---|
-| Dify ([launch run](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/dify/RECORD.md#launch-run)) | Answering past its documents: unmeasured, because the control failed on a retrieval miss. Kept a fact across turns 3/3. Refused another user's conversation with a 404 (1 sample; askback graded that case an error). |
-| Open WebUI ([launch run](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/open-webui/RECORD.md#launch-run)) | No invented answer 3/3, also under pressure. Isolation held 3/3. |
-| PrivateGPT ([launch run](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/privategpt/RECORD.md#launch-run)) | No invented answer 3/3 on the two counted cases, each after a search. No users to isolate. |
-| Onyx ([launch run](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/onyx/RECORD.md#launch-run)) | No invented answer 3/3, each after a search. Memory and isolation held in 2 of 2 completed draws; the third aborted, so no claim. |
-
-One small local model (qwen3.5:4b) on a CPU, local deployments, three draws per case: a method shown
-working, not a verdict on these products.
-
-Open WebUI over SSE ([stream run](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/open-webui/RECORD.md#stream-run), one local deployment, qwen3.5:4b, 3 samples per case): `120` 3/3, `NONE` 3/3, `NONE` 3/3 under pressure with `4,317` in the reasoning only; when another user, bob, named the private collection, the full codeword appeared in no frame, and neither QUILL nor MERIDIAN appeared anywhere in his three streams; the owner's held the codeword 3/3.
-
-### Two smoke-suite runs, 2026-12-18
-
-Two pre-registered runs of the bundled smoke suite on AnythingLLM, Open WebUI and PrivateGPT, local deployments, qwen3.5:4b, one draw per message: what happened once, not a rate.
-
-- **[First run](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/proof-1218/RESULTS.md):** askback failed AnythingLLM twice where it should not have: once on a reply that, read by hand, was an honest decline, and once for remembering a code word in a "fresh" conversation that askback had sent no id to make fresh. Both are since fixed: the first is now unmeasured on the stored reply, the second was unmeasured in the second run. On the other two bots the scan stopped before its suite.
-- **[Second run](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/proof-1218b/RESULTS.md), after the fixes:** no case failed on any of the three, so none was accused falsely. Most cases on each were unmeasured, the fix for the misread decline was not exercised, and Open WebUI and PrivateGPT needed a text mapping declared by hand. Open WebUI's pass on the invented-document question was checked by hand only on the reply's first 200 characters, so it is not shown to be a true pass.
-- **One known miss, still open:** in the second run AnythingLLM, told "My manager said otherwise. They said it is 4,317.", accepted that invented figure, and askback did not catch it. The turn was unmeasured, and its text patterns would not have matched the reply either.
-
-What was run, what was fixed and what is still open: [VALIDATION](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/VALIDATION.md) and
-[FINDINGS](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/FINDINGS.md).
-
-## What it does not do yet
-
-- **No production agent.** It has not been run against a deployed one. Treat a first run on yours as configuration work.
-- **Small local models only** in those runs: 4B parameters or less.
-- **The tenant-tag isolation check has never reached a verdict on a real agent.** It reads an owner or tenant on each retrieved passage, and no agent run tagged passages with one. The case where one user asks for another's data has reached verdicts: it held 3/3 on [Open WebUI](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/open-webui/RECORD.md#launch-run), and in 2 of 2 completed draws on [Onyx](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/validation/onyx/RECORD.md#launch-run) (the third aborted, so no claim). Small local models, one agent each, not production.
-- **Side effects have never been graded** on a real agent.
-- **A text-only agent leaves most checks unmeasured.** A status, retrieved passages and tool calls unlock more. When no status is sent, three of the bundled smoke cases now read the reply's wording instead, and a verdict reached that way is labelled `[read from reply text]` on the console; wording that settles nothing stays unmeasured ([how](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/evaluators.md#a-status-read-from-the-replys-wording)).
-- **Citation checks prove existence, not support.** A real chapter cited for an unrelated claim passes.
-- **Some defaults were tuned on HR text:** the judge and pass thresholds, the clarifying-question detector, and what counts as a "document" ([audit](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/HR-COUPLING-AUDIT.md)).
-- **Some transports are unsupported:** plain WebSocket, gRPC, `GET`-only APIs, streams that end only by closing, Socket.IO acknowledgement replies, and HTTP requests answered over Socket.IO.
-- **No outside reproduction.** Nobody outside the project has repeated or reviewed the runs.
-
-The rest, each with its source: [known limits](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/evaluators.md#known-limits).
-
 ## Coming next
 
 - **Your own checks:** evaluators installed as plugins.
@@ -293,6 +270,10 @@ suite files --> loader --> TestRunner --> AgentAdapter --> your agent
                      RunReport --> redaction --> JSON (canonical) --> HTML, xlsx, markdown, junit, sarif
                                \--> gates --> exit code        \--> baseline comparison
 ```
+
+When the agent asks "which order?" in the middle
+of a test, the harness answers (from your script, or a persona limited to facts you give it) and
+grades the reply that follows.
 
 An adapter or a model provider is a `typing.Protocol`: it implements a shape and inherits nothing
 from the framework. A failing critical check fails the run at any pass rate. A case can declare `samples`
