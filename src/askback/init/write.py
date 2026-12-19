@@ -41,7 +41,7 @@ class Request:
     given: tuple[str, ...] = ()
     #: Headers a person gave, as `${VAR}` references.
     headers: Mapping[str, str] = field(default_factory=dict)
-    #: Seconds each message was given. None leaves the adapter's own default.
+    #: The --timeout a person gave. None leaves the adapter's own default.
     timeout_s: float | None = None
 
 
@@ -94,12 +94,15 @@ def _gap(indent: str, gap: Gap) -> list[str]:
 
 
 def _timeout(seconds: float | None) -> list[str]:
-    """The limit `init` probed with. Left out, a run would cut replies that `init` waited for."""
+    """A given --timeout: without it a run could cut replies that `init` had waited for.
+
+    One not given is not written, so the adapter's own default stands.
+    """
     if seconds is None:
         return []
     shown = int(seconds) if seconds.is_integer() else seconds
     return [
-        "  # Seconds one message may take: the --timeout that `init` ran with, or its default.",
+        "  # You gave this, as --timeout: seconds one message may take.",
         f"  timeout_s: {json.dumps(shown)}",
     ]
 

@@ -349,6 +349,15 @@ def cmd_generate(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+#: What `init` and `scan` give each message when no --timeout was given.
+PROBE_SECONDS = 60.0
+
+
+def _probe_seconds(args: argparse.Namespace) -> float:
+    """`args.timeout` stays None when it was not given: `init` writes only a limit a person chose."""
+    return PROBE_SECONDS if args.timeout is None else float(args.timeout)
+
+
 def cmd_init(args: argparse.Namespace) -> int:
     """Ask the agent a few questions and write a config with every guess marked.
 
@@ -370,7 +379,7 @@ def cmd_init(args: argparse.Namespace) -> int:
         resolve(value, where)
     if args.socketio and "${" in json.dumps(fields):
         raise AskbackError("--field cannot hold an environment variable with --socketio")
-    if args.timeout <= 0 or args.quiet_after <= 0:
+    if _probe_seconds(args) <= 0 or args.quiet_after <= 0:
         raise AskbackError("--timeout and --quiet-after must be more than 0")
     _require_library(socketio=args.socketio)
     path = Path(args.output)
@@ -391,7 +400,7 @@ def cmd_init(args: argparse.Namespace) -> int:
         question = args.message or QUESTIONS[0]
         result = probe_socketio(
             args.url, question=question, namespace=args.namespace, event=args.event,
-            headers=headers, fields=fields, timeout=args.timeout, quiet_after=args.quiet_after,
+            headers=headers, fields=fields, timeout=_probe_seconds(args), quiet_after=args.quiet_after,
         )  # fmt: skip
         sent, problem, notes, next_step = result["sent"], result["problem"], [], ""
         text = "" if problem else socketio_config(args.url, question, result, headers, args.timeout)
@@ -459,7 +468,7 @@ def _draft_http(
     """
     probed = probe_http(
         args.url, questions=[args.message] if args.message else QUESTIONS,
-        headers=headers, fields=fields, timeout=args.timeout,
+        headers=headers, fields=fields, timeout=_probe_seconds(args),
     )  # fmt: skip
     problem, found, text = probed.problem, Inference(), ""
     if not problem:
@@ -504,7 +513,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
     headers, fields = parse_headers(args.header), parse_fields(args.field)
     for value, where in ((args.url, "the URL"), (headers, "--header"), (fields, "--field")):
         resolve(value, where)
-    if args.timeout <= 0:
+    if _probe_seconds(args) <= 0:
         raise AskbackError("--timeout must be more than 0")
     _require_library(socketio=False)
     show_tracebacks(args.verbose)
@@ -533,7 +542,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
     data = parse_mapping(draft.text)
     # One attempt each: a retry would break the maximum printed above.
-    data["agent"] = {**data["agent"], "max_attempts": 1, "timeout_s": args.timeout}
+    data["agent"] = {**data["agent"], "max_attempts": 1, "timeout_s": _probe_seconds(args)}
     config = AppConfig.from_mapping(data)
     print(f"Guessed, and not checked: {', '.join(unconfirmed(config))}.")
     _print_gaps(draft.found)
@@ -1096,7 +1105,7 @@ def _add_request_options(command: argparse.ArgumentParser, secrets: str) -> None
         "--field", action="append", default=[], metavar="NAME=VALUE",
         help=f"Extra body field (repeatable), e.g. --field model=llama3. {secrets}",
     )  # fmt: skip
-    command.add_argument("--timeout", type=float, default=60.0, help="Seconds per message (default 60)")
+    command.add_argument("--timeout", type=float, help=f"Seconds per message (default {PROBE_SECONDS:g})")
 
 
 def build_parser() -> argparse.ArgumentParser:
