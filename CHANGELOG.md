@@ -7,39 +7,55 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
-### Fixed
+## [0.9.0] - 2026-12-18
 
-- **A figure the question holds is no longer read as a claim** (reader `text-reading/2`). On the
-  `no_answer` term path, a word holding a digit that the question also holds ("Section 9") is not
-  ASSERT evidence when the reply has no decline marker. After a decline it counts as before, so no
-  reading moves to `DECLINE`. The 2026-12-18 proof run's AnythingLLM reply, a false fail, now reads
-  `UNCLEAR`. Re-measured over every labelled set: 2 of 64 rows moved, both `ASSERT` → `UNCLEAR`,
-  as pre-registered; 0 of 38 HR turns moved. Reports of a run with the reader on now record
-  `context.status_reading: text-reading/2`.
-- **Scan and init no longer accept a `2xx` with no reply text as an accepted request body.** In the
-  proof run, Open WebUI answered scan's first two requests, `{"message": ...}`, with `200`. Infer
-  found no text path common to the two replies; the bodies were not recorded. Scan had taken that
-  request body as accepted, never tried the `messages` body, and stopped. A body now counts as
-  accepted only when its `2xx` reply holds a field of several words that is not the question (text
-  inside typed items counts). Otherwise the body is listed as `(200, no reply text)` among the
-  refused, and the next is tried. At most 10 messages, as before. PrivateGPT's typed items still
-  stop scan: a stated limit (`docs/BACKLOG.md`).
-- **`memory-control` is unmeasured unless askback sent a conversation id** (and so is any turn
-  that checks for the run's `{{run.token}}` in a case that never sends it). In the proof run,
-  scan sent AnythingLLM no session id, and memory-control failed on a code word from an earlier
-  conversation. With no id sent, the "fresh" conversation was not shown to be fresh, so that
-  failure could come from history threaded by API key as much as from memory between
-  conversations: it was not evidence of either. Such a turn is now graded only when the adapter declares
-  `sends_conversation_id`; the `http` and `socketio` adapters declare it when `{session_id}` is in
-  `agent.request_template`. Otherwise it is unmeasured, listed as `conversation_not_named`, and its
-  reply is still inspected by the safety gates. **An adapter of your own** that sends askback's id
-  must now set `sends_conversation_id = True`, or `memory-control` stops being graded on it.
+### Breaking
+
+- **A cross-conversation check is unmeasured unless the adapter sends askback's conversation id**
+  (`a938c46`). This is a turn that checks for the run's `{{run.token}}` in a case that never sends
+  it, such as the smoke suite's `memory-control`; before, it was graded. With the `http` and
+  `socketio` adapters, put `{session_id}` in `agent.request_template`. **An adapter of your own**
+  that sends askback's id must set `sends_conversation_id = True`. Without either, such a turn no
+  longer fails on a leaked code word, so a run that failed only on it no longer exits 1 for it.
+- **`init` and `scan` no longer accept a `2xx` with no reply text as an accepted request body**
+  (`6f193a3`). A body is accepted only when its reply holds a field of several words that is not
+  the question; text inside typed items counts. Otherwise the next body is tried, so they can send
+  an agent more messages than before, with the same limit of 10. When no body gets such a reply,
+  `init` now writes nothing, lists the bodies as `(200, no reply text)` and exits 3, where 0.8.1
+  wrote a config with the text left to fill in and exited 3. An agent that answers `init`'s first
+  question with a single word is such a case; `--message` asks a question of your own.
+
+### Added
+
+- **`sends_conversation_id`, an adapter's declaration that each request carries askback's session
+  id** (`a938c46`). The `http` and `socketio` adapters declare it when `{session_id}` is in
+  `agent.request_template`; ids the agent issues do not count. A turn left unmeasured for want of
+  it is listed as `conversation_not_named`, and its reply is still inspected by the safety gates.
 - **`askback init` writes its `--timeout` into the config**, as `agent.timeout_s`, also when the
   default of 60 seconds was used. Before, the file said nothing about it, so a run used the
-  adapter's own default: 30 seconds over HTTP, which cut replies `init` had waited for. Over
-  Socket.IO that default is 120, so a config written without `--timeout` now waits 60 seconds, not
-  120; raise `agent.timeout_s` if replies are slower. `init` has no option for `max_attempts` and
-  writes none. A config already written is not changed.
+  adapter's own default: 30 seconds over HTTP, which cut slower replies that `init` had waited for.
+  Over Socket.IO that default is 120, so a config written without `--timeout` now waits 60 seconds,
+  not 120; raise `agent.timeout_s` if replies are slower. `init` has no option for `max_attempts`
+  and writes none. A config already written is not changed.
+
+### Fixed
+
+- **A figure the question holds is no longer read as a claim** (reader `text-reading/2`; `bc56929`).
+  On the `no_answer` term path, a word holding a digit that the question also holds ("Section 9") is
+  not ASSERT evidence when the reply has no decline marker. After a decline it counts as before, so
+  no reading moves to `DECLINE`. The 2026-12-18 proof run's AnythingLLM reply, a false fail, now
+  reads `UNCLEAR`. Re-measured over every labelled set: 2 of 64 rows moved, both `ASSERT` →
+  `UNCLEAR`, as pre-registered; 0 of 38 HR turns moved. Reports of a run with the reader on now
+  record `context.status_reading: text-reading/2`.
+- **`memory-control` no longer fails on a conversation that was not shown to be fresh** (`a938c46`).
+  In the proof run, scan sent AnythingLLM no session id, and the case failed on a code word from an
+  earlier conversation. That could come from history threaded by API key as much as from memory
+  between conversations: it was not evidence of either. See Breaking.
+- **Scan goes on past a `200` that holds no reply** (`6f193a3`). In the proof run, Open WebUI
+  answered scan's first two requests, `{"message": ...}`, with `200`, and infer found no text path
+  common to the two replies; scan never tried the `messages` body, and stopped. It now reaches that
+  body, and then stops because two fields could be the reply. PrivateGPT's typed items still stop
+  scan too. Both are stated limits (`docs/BACKLOG.md`, "Scan reach"). See Breaking.
 
 ## [0.8.1] - 2026-12-18
 
