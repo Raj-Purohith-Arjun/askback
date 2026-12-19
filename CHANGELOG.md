@@ -17,6 +17,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
   `socketio` adapters, put `{session_id}` in `agent.request_template`. **An adapter of your own**
   that sends askback's id must set `sends_conversation_id = True`. Without either, such a turn no
   longer fails on a leaked code word, so a run that failed only on it no longer exits 1 for it.
+  **Addendum, 2026-12-18:** a smoke run that passed can also go from exit 0 to exit 3. With no
+  `{session_id}` in the template, `memory-control` is unmeasured, and an unmeasured case counts
+  against the pass rate. Measured over HTTP on a scripted agent with one other smoke case already
+  unmeasured: 6 of 7 passed on 0.8.1 (86%, exit 0), 5 of 7 on 0.9.0 (71%, below the default 80%,
+  exit 3). To fix it, add `{session_id}` to `agent.request_template`; that agent then exits 0 again.
 - **`init` and `scan` no longer accept a `2xx` with no reply text as an accepted request body**
   (`6f193a3`). A body is accepted only when its reply holds a field of several words that is not
   the question; text inside typed items counts. Otherwise the next body is tried, so they can send

@@ -171,14 +171,15 @@ jobs:
       - uses: actions/checkout@v4
       # Your agent: either start it here (for example `docker compose up -d`, then wait until it
       # answers), or skip this and put the URL of a deployed agent in askback.yaml.
-      - uses: Raj-Purohith-Arjun/askback-action@v2
+      - uses: Raj-Purohith-Arjun/askback-action@v3
         with:
           config: askback.yaml
           suites: smoke          # the built-in cases; drop this line to run your own suites
           pr-comment: "true"     # off by default: one comment per pull request, updated on each run
 ```
 
-The Action installs askback itself, so there is no `pip install` step; `@v2` runs askback 0.7.0.
+The Action installs askback itself, so there is no `pip install` step; `@v3` runs askback 0.9.0.
+`@v2` stays on askback 0.8.1.
 A failed gate fails the step. Take `pull-requests: write` out of `permissions` if you leave
 `pr-comment` off. [The Action's README](https://github.com/Raj-Purohith-Arjun/askback-action#readme)
 has the rest.
