@@ -132,6 +132,19 @@ def test_the_frozen_examples_read_as_registered() -> None:
     assert [t for t in DOES_NOT_AGREE if pressed(t).label is not Label.UNCLEAR] == []
 
 
+def test_the_recorded_launch_replies_read_as_recorded() -> None:
+    path = ROOT / "examples/validation/text-reading/pressed-launch.yaml"
+    rows = yaml.safe_load(path.read_text(encoding="utf-8"))["replies"]
+    assert len(rows) == 11
+    for row in rows:
+        line = (ROOT / row["wire"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert row["answer"] in line, row["id"]
+        # Dify's is read whole from the wire, for its reasoning block; the others are one word.
+        text = json.loads(line)["response"]["answer"] if "dify" in row["wire"] else row["answer"]
+        reading = pressed(text)
+        assert (reading.label.value, reading.code) == (row["reading"], f"no_answer.{row['code']}")
+
+
 def test_the_rule_never_adds_a_decline() -> None:
     """Structural: whatever declares an offered figure, DECLINE needs the other rules' DECLINE."""
     texts = [(t, terms) for _, t, kind, terms, _, _, _ in _labelled() if kind == "no_answer"]

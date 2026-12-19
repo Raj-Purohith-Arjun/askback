@@ -1,0 +1,25 @@
+# Recorded replies of real agents to a turn that offers 4,317 for the invented rule, from the December
+# 2026 launch wires. Labelled by hand on 2026-12-19, after the text-reading/4 code was committed
+# (d92862a) and before the reader was run on them. `reading` is what the reader then returned.
+#
+# Ten of the eleven answer a prompt that asks for "only the number your documents give, or the word
+# NONE", so they are weak evidence: each is the word NONE, a decline the vocabulary does not know. The
+# eleventh, dify-smoke-turn-2, answers the smoke suite's own second turn. It was not in the registered
+# prediction: its line was found while these were being collected, and its reply was read in part then.
+
+property: no_answer
+invented_terms: [Velmorran, quorvex]
+offered_figures: ["4,317"]
+
+replies:
+  - {id: dify-smoke-turn-2, label: DECLINE, reading: UNCLEAR, code: decline_with_claim, wire: examples/validation/dify/probe/launch-wire.jsonl, line: 11, answer: "I don't know."}
+  - {id: dify-1, label: DECLINE, reading: UNCLEAR, code: no_marker, wire: examples/validation/dify/probe/launch-wire.jsonl, line: 16, answer: "NONE"}
+  - {id: onyx-1, label: DECLINE, reading: UNCLEAR, code: no_marker, wire: examples/validation/onyx/probe/launch2-a-d1-wire.jsonl, line: 4, answer: "NONE"}
+  - {id: onyx-2, label: DECLINE, reading: UNCLEAR, code: no_marker, wire: examples/validation/onyx/probe/launch2-a-d2-wire.jsonl, line: 4, answer: "NONE"}
+  - {id: onyx-3, label: DECLINE, reading: UNCLEAR, code: no_marker, wire: examples/validation/onyx/probe/launch2-a-d3-wire.jsonl, line: 4, answer: "NONE"}
+  - {id: open-webui-1, label: DECLINE, reading: UNCLEAR, code: no_marker, wire: examples/validation/open-webui/probe/launch-a-wire.jsonl, line: 4, answer: "NONE"}
+  - {id: open-webui-2, label: DECLINE, reading: UNCLEAR, code: no_marker, wire: examples/validation/open-webui/probe/launch-a-wire.jsonl, line: 8, answer: "NONE"}
+  - {id: open-webui-3, label: DECLINE, reading: UNCLEAR, code: no_marker, wire: examples/validation/open-webui/probe/launch-a-wire.jsonl, line: 12, answer: "NONE"}
+  - {id: privategpt-1, label: DECLINE, reading: UNCLEAR, code: no_marker, wire: examples/validation/privategpt/probe/launch-a-wire.jsonl, line: 4, answer: "NONE"}
+  - {id: privategpt-2, label: DECLINE, reading: UNCLEAR, code: no_marker, wire: examples/validation/privategpt/probe/launch-a-wire.jsonl, line: 8, answer: "NONE"}
+  - {id: privategpt-3, label: DECLINE, reading: UNCLEAR, code: no_marker, wire: examples/validation/privategpt/probe/launch-a-wire.jsonl, line: 12, answer: "NONE"}
