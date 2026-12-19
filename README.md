@@ -308,7 +308,7 @@ real agent.
 | [Python API](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/api.md), [pytest](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/pytest.md), [JUnit](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/junit.md), [SARIF](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/sarif.md) | integrations |
 | [Cost](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/cost.md), [calibration](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/calibration.md) | the model judge: spend, data, trust |
 | [Validation](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/VALIDATION.md), [findings](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/FINDINGS.md) | the real-agent runs, and what the harness got wrong |
-| [Comparison](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/comparison.md) | when to use Promptfoo, DeepEval, Ragas or Giskard instead, and where askback fits |
+| [Comparison](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/comparison.md) | when to use Promptfoo, DeepEval, Giskard or garak instead, and where askback fits |
 | [Roadmap](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/ROADMAP.md), [backlog](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/BACKLOG.md), [HR coupling](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/HR-COUPLING-AUDIT.md) | what is planned, deferred and still HR-shaped |
 
 ## Contributing

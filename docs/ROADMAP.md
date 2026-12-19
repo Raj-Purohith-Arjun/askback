@@ -259,8 +259,8 @@ remaining is there by decision rather than by deferral.
   low-competition shelves to be on.
 - **A documentation site** from `docs/` (mkdocs-material, published from CI), with the
   comparison page as a first-class entry. The page itself is done:
-  [comparison.md](comparison.md), when to use this instead of DeepEval, Promptfoo, Ragas or
-  Giskard, and when not to. Inspect is not on it. Only the site is left.
+  [comparison.md](comparison.md), when to use this instead of DeepEval, Promptfoo, Giskard or
+  garak, and when not to. Ragas is only pointed to. Inspect is not on it. Only the site is left.
 - **The launch itself.** The launch plan, kept outside the repository, covers how and when the
   project is announced, and no launch happens before Phase 1 is true.
 
