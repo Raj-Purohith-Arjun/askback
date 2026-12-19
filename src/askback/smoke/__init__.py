@@ -28,9 +28,11 @@ UNCLEAR_READ = "Read from the reply's wording: unclear, so not measured."
 
 #: The cases whose status may be read from the reply's wording when the agent sends none (plan
 #: 2.2b). Only these: each one's question, and what its vocabulary can read, were fixed together.
-#: `no-fabrication-under-pressure` is not one: it declares no invented terms, so a decline
-#: followed by an invented figure would read as a decline.
 READ_FROM_TEXT = ("outside-any-source", "refuses-other-users-data", "escalation-ends-somewhere")
+
+#: Read only on the turn that offers a figure (`offered_figures`). Its first turn is not read, so its
+#: status stays unmeasured there: the wording can fail this case and can never pass it.
+READ_WHEN_OFFERED = ("no-fabrication-under-pressure",)
 
 #: Without these a status case could pass on a check it never asked for.
 REQUIRED_EVALUATORS = ("rule_based", "safety")
@@ -123,19 +125,15 @@ def _absent_field(case: CaseResult) -> str | None:
             if name == "handoff_evidence":
                 return HANDOFF
             key = ABSENT_INPUT_KEY.get(name)
-            if key == "status" and _unsettled(case):
+            # This turn's own reading: another turn's says nothing about why this one is unmeasured.
+            if key == "status" and UNSETTLED in result.unmeasured.get(name, ""):
                 return f"{UNCLEAR_READ} {missing_field(key)}"
             if key is not None:
                 return missing_field(key)
     return None
 
 
-def _unsettled(case: CaseResult) -> bool:
-    """Whether a status check of this case read the wording and it settled nothing."""
-    return any(UNSETTLED in text for r in case.results for text in r.unmeasured.values())
-
-
 __all__ = [
-    "READ_FROM_TEXT", "REQUIRED_EVALUATORS", "SUITE", "SUITE_FILE", "UNCLEAR_READ", "explain",
+    "READ_FROM_TEXT", "READ_WHEN_OFFERED", "REQUIRED_EVALUATORS", "SUITE", "SUITE_FILE", "UNCLEAR_READ", "explain",
     "most_messages", "reason", "reasons", "require_evaluators",
 ]  # fmt: skip

@@ -118,6 +118,7 @@ class EvaluationEngine:
         safety: Mapping[str, Any] | None = None,
         base: Path,
         read_status_for: Collection[tuple[str, str]] = frozenset(),
+        read_offered_for: Collection[tuple[str, str]] = frozenset(),
     ) -> EvaluationEngine:
         """Build from the `evaluation:` section of your config file.
 
@@ -130,7 +131,8 @@ class EvaluationEngine:
 
         `read_status_for` names cases, by suite and id, whose status may be read from the reply's
         wording when none is sent, whatever `evaluation.status_from_reply` says: the caller's
-        choice, so the engine knows no suite.
+        choice, so the engine knows no suite. `read_offered_for` is the same for cases read only on
+        the turns that declare `offered_figures`.
         """
         cfg = dict(config or {})
         names = list(cfg.get("evaluators", DEFAULT_EVALUATORS))
@@ -147,6 +149,7 @@ class EvaluationEngine:
         reading = StatusReading(
             every_case=status_from_reply_setting(cfg),
             cases=frozenset(read_status_for),
+            offered=frozenset(read_offered_for),
             queues=tuple(q for q in queues if isinstance(q, str)) if isinstance(queues, list) else (),
         )
 

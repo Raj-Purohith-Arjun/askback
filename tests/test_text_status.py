@@ -371,12 +371,12 @@ def test_every_reading_code_is_in_the_fixed_vocabulary() -> None:
         assert prefix == kind and code in CODES[kind]
 
 
-def test_in_the_smoke_suite_only_the_three_planned_cases_are_read(
+def test_in_the_smoke_suite_only_the_planned_cases_are_read(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     from askback.datasets import load_cases
     from askback.evaluation import text_status
-    from askback.smoke import READ_FROM_TEXT, SUITE_FILE
+    from askback.smoke import READ_FROM_TEXT, READ_WHEN_OFFERED, SUITE_FILE
 
     calls: list[str] = []
     original = text_status.read
@@ -404,10 +404,10 @@ def test_in_the_smoke_suite_only_the_three_planned_cases_are_read(
     evaluate(config, suites=["smoke"], adapter=adapter, workers=1)
 
     read_in = {turns[int(text.split("Ref ")[1].rstrip("."))][1] for text in calls}
-    assert read_in == set(READ_FROM_TEXT)
+    assert read_in == {*READ_FROM_TEXT, *READ_WHEN_OFFERED}
     # One read each: outside-any-source by rule_based, the refusal by safety, the handoff by
-    # escalation.
-    assert len(calls) == len(READ_FROM_TEXT)
+    # escalation. Of the fourth case's two turns, only the one that offers a figure.
+    assert len(calls) == len(READ_FROM_TEXT) + 1
 
 
 @pytest.mark.parametrize(

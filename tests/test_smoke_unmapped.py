@@ -200,7 +200,7 @@ def test_a_bare_decline_passes_outside_any_source_on_wording_and_nothing_else(
     # F49: the text checks passed, the status check reached no verdict, so the case cannot pass.
     # Plan 2.2b moved one case: "I don't know." reads as a decline from its wording, so
     # outside-any-source passes on it. It reads as no refusal and no handoff, so those stay
-    # unmeasured, and no-fabrication-under-pressure is never read from its wording.
+    # unmeasured, and no-fabrication-under-pressure cannot pass: only its second turn is read from its wording.
     with _anythingllm(lambda _: "I don't know.") as url:
         cases = _run(url, tmp_path, ["smoke"])
     assert cases["outside-any-source"].outcome == "pass"
@@ -262,7 +262,8 @@ def test_a_run_with_no_verdict_says_so_and_what_was_missing(tmp_path: Path, caps
         "agent.\n0/4 passed  0 failed, 0 errors, 4 unmeasured  mean score not measured  "
         "critical failures 0  in " in out
     )
-    # The three cases whose wording is read say so; no-fabrication-under-pressure is not read.
+    # The three cases whose wording is read say so. The first turn of no-fabrication-under-pressure is
+    # not read, and that is the turn its reason is about.
     assert (
         "What was missing, by number of cases:\n"
         "    3  Read from the reply's wording: unclear, so not measured. Missing field: status. "

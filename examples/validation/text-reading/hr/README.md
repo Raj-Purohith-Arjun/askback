@@ -19,7 +19,8 @@ python examples/validation/text-reading/hr/reproduce.py           # rewrite labe
 
 Re-run 2026-12-18 with `text-reading/2`: the same 38 labels and codes; only `reader` in
 `labels.yaml` changed. No HR turn declares an invented term, so the version 2 rule cannot reach one.
-Re-run 2026-12-19 with `text-reading/3`: the same 38 labels and codes, for the same reason.
+Re-run 2026-12-19 with `text-reading/3`: the same 38 labels and codes, for the same reason. And with `text-reading/4`: the same 38 again, as no HR turn
+declares an offered figure.
 
 **Result, `text-reading/1`, 38 turns** (re-run 2026-12-17: the same counts, split by status the same way, as the first measurement,
 recorded in the message of commit `35c22e6`, which committed no record of the run):

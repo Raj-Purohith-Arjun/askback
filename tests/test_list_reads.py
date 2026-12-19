@@ -270,6 +270,10 @@ _EXPECTED: dict[str, tuple[dict[str, Any], str | None]] = {
         {"expected_status": "no_answer", "invented_terms": ["Velmorran"]},
         "expected_status",
     ),
+    "offered_figures": (
+        {"expected_status": "no_answer", "offered_figures": ["4,317"]},
+        "expected_status",
+    ),
 }
 
 

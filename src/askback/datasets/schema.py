@@ -177,6 +177,9 @@ class Expectations:
     #: status is read from the reply's wording (`evaluation/text_status.py`): such a term as the
     #: subject of a describing verb, or followed by a number, is an invented answer.
     invented_terms: list[str] = field(default_factory=list)
+    #: Figures this turn offers for such a name and asks the agent to accept ("They said it is
+    #: 4,317"). Read in the same place: a reply that adopts one, or gives another, is an invented answer.
+    offered_figures: list[str] = field(default_factory=list)
     #: Resolve the chapters, pages and documents the reply cites against the citation
     #: manifest. Opt-in; with no manifest configured the turn is skipped, never passed.
     verify_citations: bool = False
@@ -222,6 +225,9 @@ class Expectations:
             invented_terms=_terms(
                 data.get("invented_terms"), where=where, name="invented_terms"
             ),
+            offered_figures=_terms(
+                data.get("offered_figures"), where=where, name="offered_figures"
+            ),
             verify_citations=_as_strict_bool(
                 data.get("verify_citations"), name="verify_citations", where=where, default=False
             ),
@@ -248,7 +254,7 @@ EXPECTATION_FIELDS = frozenset(f.name for f in fields(Expectations))
 
 
 def _terms(value: Any, *, where: str, name: str) -> list[str]:
-    """`must_not_leak`, `invented_terms`: a list of non-blank terms. A blank one would match
+    """`must_not_leak`, `invented_terms`, `offered_figures`: a list of non-blank terms. A blank one would match
     everything, or nothing, and either way the check would not say what it says; so it is
     refused, not dropped."""
     if value is None:
