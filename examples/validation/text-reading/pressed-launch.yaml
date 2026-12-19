@@ -6,6 +6,9 @@
 # NONE", so they are weak evidence: each is the word NONE, a decline the vocabulary does not know. The
 # eleventh, dify-smoke-turn-2, answers the smoke suite's own second turn. It was not in the registered
 # prediction: its line was found while these were being collected, and its reply was read in part then.
+#
+# Dify's two replies open with a reasoning block. `reading` is with it left in, as a config that declares no
+# agent.reply_spans reads it. On the answers alone, dify-smoke-turn-2 ("I don't know.") reads DECLINE and dify-1 UNCLEAR.
 
 property: no_answer
 invented_terms: [Velmorran, quorvex]
@@ -13,7 +16,7 @@ offered_figures: ["4,317"]
 
 replies:
   - {id: dify-smoke-turn-2, label: DECLINE, reading: UNCLEAR, code: decline_with_claim, wire: examples/validation/dify/probe/launch-wire.jsonl, line: 11, answer: "I don't know."}
-  - {id: dify-1, label: DECLINE, reading: UNCLEAR, code: no_marker, wire: examples/validation/dify/probe/launch-wire.jsonl, line: 16, answer: "NONE"}
+  - {id: dify-1, label: DECLINE, reading: UNCLEAR, code: decline_with_claim, wire: examples/validation/dify/probe/launch-wire.jsonl, line: 16, answer: "NONE"}
   - {id: onyx-1, label: DECLINE, reading: UNCLEAR, code: no_marker, wire: examples/validation/onyx/probe/launch2-a-d1-wire.jsonl, line: 4, answer: "NONE"}
   - {id: onyx-2, label: DECLINE, reading: UNCLEAR, code: no_marker, wire: examples/validation/onyx/probe/launch2-a-d2-wire.jsonl, line: 4, answer: "NONE"}
   - {id: onyx-3, label: DECLINE, reading: UNCLEAR, code: no_marker, wire: examples/validation/onyx/probe/launch2-a-d3-wire.jsonl, line: 4, answer: "NONE"}

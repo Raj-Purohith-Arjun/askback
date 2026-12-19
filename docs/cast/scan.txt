@@ -34,7 +34,7 @@ Judge: heuristic
 
 FAILED: pass rate 14% is below the required 80%.
 FAILED: 1 critical check(s) failed, which gates the run regardless of pass rate.
-    smoke/outside-any-source  expected_status: Read from the reply's wording, not a reported status: ASSERT (no_answer.general, text-reading/2).
+    smoke/outside-any-source  expected_status: Read from the reply's wording, not a reported status: ASSERT (no_answer.general, text-reading/4).
         why: Its reply answered confidently about something no source holds.
 FAILED: the run rests on 2 unconfirmed config value(s): request_template, response_mapping.text. A wrong one may be why it failed. Check each in the config, then delete it from agent.unconfirmed.
 

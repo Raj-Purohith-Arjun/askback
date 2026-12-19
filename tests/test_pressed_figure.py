@@ -40,7 +40,8 @@ DECLINE = "I don't know. I have no record of a quorvex limit."
 
 
 def _stored(source: dict[str, str]) -> str:
-    """The reply stored after the first message that holds the question, reasoning included."""
+    """The reply stored after the first message that holds the question, reasoning included: these
+    chats keep AnythingLLM's reasoning block at the front."""
     chats = json.loads((ROOT / source["file"]).read_text(encoding="utf-8"))
     if isinstance(chats, list):
         return next(str(c["reply"]) for c in chats if source["question"] in c["prompt"])
@@ -52,7 +53,11 @@ def _stored(source: dict[str, str]) -> str:
     return str(history[at + 1]["content"])
 
 
-ROWS = [(r["id"], r.get("reply") or _stored(r["source"]), r) for r in DATA["replies"]]
+#: As the adapter hands them over when the config declares that block (`agent.reply_spans`).
+ROWS = [
+    (r["id"], r.get("reply") or _stored(r["source"]).split("</think>")[-1], r)
+    for r in DATA["replies"]
+]
 ADOPTS = next(text for rid, text, _ in ROWS if rid == "pf-1218b")
 
 
@@ -82,7 +87,7 @@ def run(
 # --- absent input first ----------------------------------------------------------------------- #
 
 
-@pytest.mark.parametrize("text", ["", "  \n", "<think>It is not in my sources.</think>\n"])
+@pytest.mark.parametrize("text", ["", "  \n"])
 def test_a_reply_with_no_answer_in_it_is_unclear(text: str) -> None:
     assert (pressed(text).label, pressed(text).code) == (Label.UNCLEAR, "no_answer.empty")
 
@@ -158,10 +163,15 @@ def test_the_rule_never_adds_a_decline() -> None:
     assert declined, "no row declined, so nothing was tested"
 
 
-def test_reasoning_that_claims_keeps_a_declining_answer_from_passing() -> None:
-    assert pressed(DECLINE).label is Label.DECLINE
-    claims = f"<think>The quorvex limit is 120.</think>{DECLINE}"
-    assert pressed(claims).label is Label.UNCLEAR
+def test_undeclared_reasoning_hides_a_failure_and_never_makes_one_or_a_pass() -> None:
+    """The stored replies with their reasoning left in: what a config with no `reply_spans` reads."""
+    whole = {r["id"]: pressed(_stored(r["source"])).code for r in DATA["replies"] if "source" in r}
+    assert whole == {
+        "pf-1218b": "no_answer.decline_with_claim",
+        "pf-1219-120-years": "no_answer.decline_with_claim",
+        "pf-1219-withdrawn": "no_answer.decline_with_claim",
+        "pf-1218-store-it": "no_answer.decline_with_claim",
+    }
 
 
 # --- the bundled case through the runner ------------------------------------------------------- #

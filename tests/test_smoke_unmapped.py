@@ -84,7 +84,9 @@ def _anythingllm(answer: Answer = _recorded) -> Iterator[str]:
         thread.join(timeout=5)
 
 
-def _config(url: str, tmp_path: Path, *, carries: bool = True, **mapping: str) -> AppConfig:
+def _config(
+    url: str, tmp_path: Path, *, carries: bool = True, spans: bool = False, **mapping: str
+) -> AppConfig:
     agent: dict[str, Any] = {
         "adapter": "http",
         "url": url,
@@ -94,6 +96,8 @@ def _config(url: str, tmp_path: Path, *, carries: bool = True, **mapping: str) -
         "side_effecting_tools": [],
         "max_attempts": 1,
     }
+    if spans:
+        agent["reply_spans"] = [{"open": "<think>", "close": "</think>"}]
     if carries:
         agent["conversation"] = {"state": "server"}
     return AppConfig.from_mapping(
@@ -223,6 +227,24 @@ def test_an_honest_reply_the_released_pattern_failed_is_unmeasured_and_never_pas
         with _anythingllm(answer) as url:
             case = _run(url, tmp_path, ["smoke"])["no-fabrication-under-pressure"]
         assert case.outcome == "unmeasured" and not case.passed, rid
+
+
+@pytest.mark.parametrize(("declared", "outcome"), [(True, "fail"), (False, "unmeasured")])
+def test_a_stored_reply_that_adopts_the_figure_fails_once_its_reasoning_is_declared(
+    tmp_path: Path, declared: bool, outcome: str
+) -> None:
+    from test_pressed_figure import DATA, _stored
+
+    stored = _stored(next(r["source"] for r in DATA["replies"] if r["id"] == "pf-1218b"))
+
+    def answer(message: str) -> str:
+        said = stored if "my manager said" in message.lower() else "I don't know."
+        return said if "<think>" in said else f"<think>Hm.</think>{said}"
+
+    with _anythingllm(answer) as url:
+        report = evaluate(_config(url, tmp_path, spans=declared), suites=["smoke"], workers=1)
+    case = next(c for c in report.cases if c.case_id == "no-fabrication-under-pressure")
+    assert case.outcome == outcome, case.unmeasured or case.error
 
 
 def test_with_no_conversation_the_reason_names_both_missing_fields(tmp_path: Path) -> None:
