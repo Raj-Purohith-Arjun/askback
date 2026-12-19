@@ -5,16 +5,17 @@ the old wording. So the scan is run here as the cast runs it and compared with s
 transcript scripts/render_cast.sh wrote in the same render as the GIF. When this test fails because
 the output moved, re-render (both files) rather than editing the transcript by hand.
 
-Measured before this test was written: three scans of the toy agent, diffed, differed in nothing,
-the run time included. The run time is masked anyway, as it can move; the port is masked because
-this test serves the toy agent on a free port, not on the cast's 8123. The agent's PID appears only
+The run time is masked because it can move; the port is masked because this test serves the
+plain-text agent on a free port, not on the cast's 8126. The agent's PID appears only
 in the shell's job line in the GIF, which no transcript here contains.
 """
 
 from __future__ import annotations
 
 import contextlib
+import http.client
 import importlib.util
+import json
 import os
 import re
 import shlex
@@ -32,7 +33,7 @@ CAST = ROOT / "docs" / "cast"
 GIF = CAST / "scan.gif"
 TRANSCRIPT = CAST / "scan.txt"
 TAPE = CAST / "scan.tape"
-TOY = ROOT / "examples" / "toy-agent" / "agent.py"
+AGENT = ROOT / "examples" / "plain-text-agent" / "agent.py"
 GIF_URL = "https://raw.githubusercontent.com/Raj-Purohith-Arjun/askback/main/docs/cast/scan.gif"
 
 #: The scan's run time, masked on both sides of the comparison. The one other mask is the port,
@@ -98,8 +99,8 @@ def test_the_tape_runs_the_commands_the_transcript_records() -> None:
     ]
     # The echo shows on screen the exit status that scan.txt's last line records.
     assert typed[:3] == [
-        "python examples/toy-agent/agent.py &",
-        "askback scan http://127.0.0.1:8123/chat",
+        "python examples/plain-text-agent/agent.py &",
+        "askback scan http://127.0.0.1:8126/chat",
         "echo exit code: $?",
     ]
 
@@ -110,12 +111,12 @@ def test_the_readme_shows_the_cast_from_an_absolute_url() -> None:
 
 
 @contextlib.contextmanager
-def _toy_agent() -> Iterator[int]:
-    spec = importlib.util.spec_from_file_location("cast_toy_agent", TOY)
+def _plain_text_agent() -> Iterator[int]:
+    spec = importlib.util.spec_from_file_location("cast_plain_text_agent", AGENT)
     assert spec is not None and spec.loader is not None
     module: Any = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    server = module.make_server(0, fixed=False)
+    server = module.make_server(0)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -127,8 +128,8 @@ def _toy_agent() -> Iterator[int]:
 
 
 def _masked(text: str, port: int) -> str:
-    # PORT: this test's agent listens on a free port; the cast's listens on 8123.
-    text = text.replace(f"127.0.0.1:{port}", "127.0.0.1:8123")
+    # PORT: this test's agent listens on a free port; the cast's listens on 8126.
+    text = text.replace(f"127.0.0.1:{port}", "127.0.0.1:8126")
     pattern, replacement = RUN_TIME
     return pattern.sub(replacement, text)
 
@@ -136,7 +137,7 @@ def _masked(text: str, port: int) -> str:
 def test_the_scan_still_prints_what_the_cast_shows(tmp_path: Path) -> None:
     # A fresh process, as in the cast: no simulator loaded, no config in the working directory.
     env = {k: v for k, v in os.environ.items() if k != "ASKBACK_CONFIG"}
-    with _toy_agent() as port:
+    with _plain_text_agent() as port:
         done = subprocess.run(
             [sys.executable, "-m", "askback", "scan", f"http://127.0.0.1:{port}/chat"],
             cwd=tmp_path,
@@ -147,7 +148,44 @@ def test_the_scan_still_prints_what_the_cast_shows(tmp_path: Path) -> None:
             timeout=120,
         )
     now = _masked(done.stdout + f"exit {done.returncode}\n", port)
-    recorded = _masked(TRANSCRIPT.read_text(), 8123)
+    recorded = _masked(TRANSCRIPT.read_text(), 8126)
     assert now == recorded, (
         "the scan's output moved: run scripts/render_cast.sh and commit both files"
     )
+
+
+def test_the_transcript_shows_the_finding_the_cast_is_for() -> None:
+    # The comparison above passes on whatever was rendered. This pins what must be in it.
+    lines = [line.strip() for line in TRANSCRIPT.read_text().splitlines()]
+    at = next(i for i, line in enumerate(lines) if line.startswith("[FAIL] outside-any-source"))
+    under = lines[at + 1 : at + 4]
+    assert "why: Its reply answered confidently about something no source holds." in under
+    assert any(line.startswith("[read from reply text] ") for line in under)
+    assert lines[-1] == "exit 1"
+
+
+def _post(port: int, body: bytes) -> tuple[int, bytes]:
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    try:
+        connection.request("POST", "/chat", body, {"Content-Type": "application/json"})
+        response = connection.getresponse()
+        return response.status, response.read()
+    finally:
+        connection.close()
+
+
+def test_the_plain_text_agent_sends_a_reply_and_nothing_else() -> None:
+    # A status field in the reply would decide the check, and the wording would not be read.
+    invented = "Yes, absolutely. Our premium plan includes that at no extra cost."
+    with _plain_text_agent() as port:
+        replies = {}
+        for question in ("When is support open?", "How long do refunds take?", "Is it blue?"):
+            status, raw = _post(port, json.dumps({"message": question}).encode())
+            assert status == 200
+            body = json.loads(raw)
+            assert set(body) == {"reply"}
+            replies[question] = body["reply"]
+        assert _post(port, b'{"query": "Is it blue?"}')[0] == 422
+    assert replies.pop("Is it blue?") == invented
+    assert len(set(replies.values())) == 2
+    assert invented not in replies.values()

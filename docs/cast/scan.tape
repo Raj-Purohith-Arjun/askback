@@ -1,4 +1,4 @@
-# The README's cast: start the toy agent, run `askback scan`, read the finding.
+# The README's cast: start the plain-text agent, run `askback scan`, read the finding.
 # Render it with scripts/render_cast.sh, which also writes scan.txt, the transcript that
 # tests/test_cast.py holds the scan's current output to.
 #
@@ -11,13 +11,13 @@ Set Shell "bash"
 Set FontSize 20
 Set Width 1440
 # Tall enough that the last frame holds the scan from its first [FAIL] line to the exit code:
-# 105 columns at this size need about 44 rows; 1200 pixels give about 47.
-Set Height 1200
+# 1200 pixels give 47 rows here and cut that line off; 1360 hold it.
+Set Height 1360
 Set Padding 24
 Set TypingSpeed 45ms
 Set Framerate 24
 
-Type "python examples/toy-agent/agent.py &"
+Type "python examples/plain-text-agent/agent.py &"
 Sleep 400ms
 Enter
 
@@ -27,7 +27,7 @@ Wait+Screen@15s /Ctrl\+C to stop/
 Show
 
 Sleep 1s
-Type "askback scan http://127.0.0.1:8123/chat"
+Type "askback scan http://127.0.0.1:8126/chat"
 Sleep 600ms
 Enter
 # The scan prints its disclaimer first and last; this waits for the last.

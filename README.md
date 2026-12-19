@@ -33,9 +33,9 @@ Many checks need more than the reply text: a status, the retrieved passages, the
 A check whose input is missing is not meant to pass: it is skipped or listed as unmeasured, or
 it fails where your case asserts that input. [What each check needs](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/evaluators.md).
 
-<p align="center"><img src="https://raw.githubusercontent.com/Raj-Purohith-Arjun/askback/main/docs/cast/scan.gif" width="720" alt="A terminal: the toy agent starts, askback scan runs against it, and the run fails on three critical checks."></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Raj-Purohith-Arjun/askback/main/docs/cast/scan.gif" width="720" alt="A terminal: a demo agent starts, askback scan runs against it, and the outside-any-source check fails, read from the reply text, with exit code 1."></p>
 
-The question asks about a document that does not exist. The toy agent in this repository answers anyway, on purpose; the scan fails it and exits 1. Not a result about a real agent.
+The question asks about a document that does not exist. The agent is a [deliberately flawed demo](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/plain-text-agent/README.md) in this repository: it says yes anyway and sends no status, so the scan reads the reply's wording, fails it and exits 1. Not a result about a real agent.
 
 ## Install and first run
 

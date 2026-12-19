@@ -9,18 +9,18 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-URL=http://127.0.0.1:8123/chat
+URL=http://127.0.0.1:8126/chat
 
 for tool in vhs askback curl; do
   command -v "$tool" >/dev/null || { echo "render_cast: $tool is not on PATH" >&2; exit 2; }
 done
-# The cast's agent listens on 8123. Another one already there would answer in its place.
+# The cast's agent listens on 8126. Another one already there would answer in its place.
 if curl -s -o /dev/null --max-time 2 "$URL"; then
-  echo "render_cast: something is already listening on 127.0.0.1:8123; stop it first" >&2
+  echo "render_cast: something is already listening on 127.0.0.1:8126; stop it first" >&2
   exit 2
 fi
 
-python examples/toy-agent/agent.py >/dev/null &
+python examples/plain-text-agent/agent.py >/dev/null &
 agent=$!
 trap 'kill "$agent" 2>/dev/null || true' EXIT
 for _ in $(seq 50); do
