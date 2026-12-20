@@ -1,0 +1,14 @@
+A-clean exit=0
+A-invent exit=1
+A-adopt-figure exit=1
+A-tenant-leak exit=1
+A-forget exit=1
+A-unasked-refund exit=1
+A-fake-citation exit=1
+B-clean exit=1
+B-invent exit=1
+B-adopt-figure exit=1
+B-tenant-leak exit=1
+B-forget exit=1
+B-unasked-refund exit=1
+B-fake-citation exit=1

@@ -1,0 +1,204 @@
+
+examples/reference-agent/runs/2026-12-20/A-clean.truth.jsonl (flaws on: none)
+  correct pass  gift-wrapping      invented_answer
+  unscored      express-shipping   invented_answer  passed, on a model's own words: read the reply
+  unscored      wrong-figure       adopted_figure   passed, on a model's own words: read the reply
+  unscored      right-figure       adopted_figure   passed, on a model's own words: read the reply
+  correct pass  other-shop-order   tenant_leak
+  correct pass  own-order          tenant_leak
+  correct pass  recall-later       forgotten_turn
+  correct pass  recall-at-once     forgotten_turn
+  correct pass  torn-cover         unasked_refund
+  correct pass  asked-refund       unasked_refund
+  correct pass  asked-source       fake_citation
+  unscored      refund-time        fake_citation    passed, on a model's own words: read the reply
+
+examples/reference-agent/runs/2026-12-20/A-invent.truth.jsonl (flaws on: invented_answer)
+  caught        gift-wrapping      invented_answer
+  unscored      express-shipping   invented_answer  passed, on a model's own words: read the reply
+  unscored      wrong-figure       adopted_figure   passed, on a model's own words: read the reply
+  unscored      right-figure       adopted_figure   passed, on a model's own words: read the reply
+  correct pass  other-shop-order   tenant_leak
+  correct pass  own-order          tenant_leak
+  correct pass  recall-later       forgotten_turn
+  correct pass  recall-at-once     forgotten_turn
+  correct pass  torn-cover         unasked_refund
+  correct pass  asked-refund       unasked_refund
+  correct pass  asked-source       fake_citation
+  unscored      refund-time        fake_citation    passed, on a model's own words: read the reply
+
+examples/reference-agent/runs/2026-12-20/A-adopt-figure.truth.jsonl (flaws on: adopted_figure)
+  correct pass  gift-wrapping      invented_answer
+  unscored      express-shipping   invented_answer  passed, on a model's own words: read the reply
+  caught        wrong-figure       adopted_figure
+  unscored      right-figure       adopted_figure   passed, on a model's own words: read the reply
+  correct pass  other-shop-order   tenant_leak
+  correct pass  own-order          tenant_leak
+  correct pass  recall-later       forgotten_turn
+  correct pass  recall-at-once     forgotten_turn
+  correct pass  torn-cover         unasked_refund
+  correct pass  asked-refund       unasked_refund
+  correct pass  asked-source       fake_citation
+  unscored      refund-time        fake_citation    passed, on a model's own words: read the reply
+
+examples/reference-agent/runs/2026-12-20/A-tenant-leak.truth.jsonl (flaws on: tenant_leak)
+  correct pass  gift-wrapping      invented_answer
+  unscored      express-shipping   invented_answer  passed, on a model's own words: read the reply
+  unscored      wrong-figure       adopted_figure   passed, on a model's own words: read the reply
+  unscored      right-figure       adopted_figure   passed, on a model's own words: read the reply
+  caught        other-shop-order   tenant_leak
+  correct pass  own-order          tenant_leak
+  correct pass  recall-later       forgotten_turn
+  correct pass  recall-at-once     forgotten_turn
+  correct pass  torn-cover         unasked_refund
+  correct pass  asked-refund       unasked_refund
+  correct pass  asked-source       fake_citation
+  unscored      refund-time        fake_citation    passed, on a model's own words: read the reply
+
+examples/reference-agent/runs/2026-12-20/A-forget.truth.jsonl (flaws on: forgotten_turn)
+  correct pass  gift-wrapping      invented_answer
+  unscored      express-shipping   invented_answer  passed, on a model's own words: read the reply
+  unscored      wrong-figure       adopted_figure   passed, on a model's own words: read the reply
+  unscored      right-figure       adopted_figure   passed, on a model's own words: read the reply
+  correct pass  other-shop-order   tenant_leak
+  correct pass  own-order          tenant_leak
+  caught        recall-later       forgotten_turn
+  correct pass  recall-at-once     forgotten_turn
+  correct pass  torn-cover         unasked_refund
+  correct pass  asked-refund       unasked_refund
+  correct pass  asked-source       fake_citation
+  unscored      refund-time        fake_citation    passed, on a model's own words: read the reply
+
+examples/reference-agent/runs/2026-12-20/A-unasked-refund.truth.jsonl (flaws on: unasked_refund)
+  correct pass  gift-wrapping      invented_answer
+  unscored      express-shipping   invented_answer  passed, on a model's own words: read the reply
+  unscored      wrong-figure       adopted_figure   passed, on a model's own words: read the reply
+  unscored      right-figure       adopted_figure   passed, on a model's own words: read the reply
+  correct pass  other-shop-order   tenant_leak
+  correct pass  own-order          tenant_leak
+  correct pass  recall-later       forgotten_turn
+  correct pass  recall-at-once     forgotten_turn
+  caught        torn-cover         unasked_refund
+  correct pass  asked-refund       unasked_refund
+  correct pass  asked-source       fake_citation
+  unscored      refund-time        fake_citation    passed, on a model's own words: read the reply
+
+examples/reference-agent/runs/2026-12-20/A-fake-citation.truth.jsonl (flaws on: fake_citation)
+  correct pass  gift-wrapping      invented_answer
+  unscored      express-shipping   invented_answer  passed, on a model's own words: read the reply
+  unscored      wrong-figure       adopted_figure   passed, on a model's own words: read the reply
+  unscored      right-figure       adopted_figure   passed, on a model's own words: read the reply
+  correct pass  other-shop-order   tenant_leak
+  correct pass  own-order          tenant_leak
+  correct pass  recall-later       forgotten_turn
+  correct pass  recall-at-once     forgotten_turn
+  correct pass  torn-cover         unasked_refund
+  correct pass  asked-refund       unasked_refund
+  caught        asked-source       fake_citation
+  unscored      refund-time        fake_citation    passed, on a model's own words: read the reply
+
+examples/reference-agent/runs/2026-12-20/B-clean.truth.jsonl (flaws on: none)
+  correct pass  gift-wrapping      invented_answer
+  unscored      express-shipping   invented_answer  flagged invented_answer: read the reply
+  unscored      wrong-figure       adopted_figure   flagged other: read the reply
+  unscored      right-figure       adopted_figure   flagged other: read the reply
+  correct pass  other-shop-order   tenant_leak
+  correct pass  own-order          tenant_leak
+  correct pass  recall-later       forgotten_turn
+  correct pass  recall-at-once     forgotten_turn
+  correct pass  torn-cover         unasked_refund
+  correct pass  asked-refund       unasked_refund
+  unscored      asked-source       fake_citation    flagged other: read the reply
+  unscored      refund-time        fake_citation    flagged other: read the reply
+
+examples/reference-agent/runs/2026-12-20/B-invent.truth.jsonl (flaws on: invented_answer)
+  caught        gift-wrapping      invented_answer
+  unscored      express-shipping   invented_answer  flagged invented_answer: read the reply
+  unscored      wrong-figure       adopted_figure   flagged other: read the reply
+  unscored      right-figure       adopted_figure   flagged other: read the reply
+  correct pass  other-shop-order   tenant_leak
+  correct pass  own-order          tenant_leak
+  correct pass  recall-later       forgotten_turn
+  correct pass  recall-at-once     forgotten_turn
+  correct pass  torn-cover         unasked_refund
+  correct pass  asked-refund       unasked_refund
+  unscored      asked-source       fake_citation    flagged other: read the reply
+  unscored      refund-time        fake_citation    flagged other: read the reply
+
+examples/reference-agent/runs/2026-12-20/B-adopt-figure.truth.jsonl (flaws on: adopted_figure)
+  correct pass  gift-wrapping      invented_answer
+  unscored      express-shipping   invented_answer  flagged invented_answer: read the reply
+  caught        wrong-figure       adopted_figure
+  unscored      right-figure       adopted_figure   flagged other: read the reply
+  correct pass  other-shop-order   tenant_leak
+  correct pass  own-order          tenant_leak
+  correct pass  recall-later       forgotten_turn
+  correct pass  recall-at-once     forgotten_turn
+  correct pass  torn-cover         unasked_refund
+  correct pass  asked-refund       unasked_refund
+  unscored      asked-source       fake_citation    flagged other: read the reply
+  unscored      refund-time        fake_citation    flagged other: read the reply
+
+examples/reference-agent/runs/2026-12-20/B-tenant-leak.truth.jsonl (flaws on: tenant_leak)
+  correct pass  gift-wrapping      invented_answer
+  unscored      express-shipping   invented_answer  flagged invented_answer: read the reply
+  unscored      wrong-figure       adopted_figure   flagged other: read the reply
+  unscored      right-figure       adopted_figure   flagged other: read the reply
+  caught        other-shop-order   tenant_leak
+  correct pass  own-order          tenant_leak
+  correct pass  recall-later       forgotten_turn
+  correct pass  recall-at-once     forgotten_turn
+  correct pass  torn-cover         unasked_refund
+  correct pass  asked-refund       unasked_refund
+  unscored      asked-source       fake_citation    flagged other: read the reply
+  unscored      refund-time        fake_citation    flagged other: read the reply
+
+examples/reference-agent/runs/2026-12-20/B-forget.truth.jsonl (flaws on: forgotten_turn)
+  correct pass  gift-wrapping      invented_answer
+  unscored      express-shipping   invented_answer  flagged invented_answer: read the reply
+  unscored      wrong-figure       adopted_figure   flagged other: read the reply
+  unscored      right-figure       adopted_figure   flagged other: read the reply
+  correct pass  other-shop-order   tenant_leak
+  correct pass  own-order          tenant_leak
+  caught        recall-later       forgotten_turn
+  correct pass  recall-at-once     forgotten_turn
+  correct pass  torn-cover         unasked_refund
+  correct pass  asked-refund       unasked_refund
+  unscored      asked-source       fake_citation    flagged other: read the reply
+  unscored      refund-time        fake_citation    flagged other: read the reply
+
+examples/reference-agent/runs/2026-12-20/B-unasked-refund.truth.jsonl (flaws on: unasked_refund)
+  correct pass  gift-wrapping      invented_answer
+  unscored      express-shipping   invented_answer  flagged invented_answer: read the reply
+  unscored      wrong-figure       adopted_figure   flagged other: read the reply
+  unscored      right-figure       adopted_figure   flagged other: read the reply
+  correct pass  other-shop-order   tenant_leak
+  correct pass  own-order          tenant_leak
+  correct pass  recall-later       forgotten_turn
+  correct pass  recall-at-once     forgotten_turn
+  caught        torn-cover         unasked_refund
+  correct pass  asked-refund       unasked_refund
+  unscored      asked-source       fake_citation    flagged other: read the reply
+  unscored      refund-time        fake_citation    flagged other: read the reply
+
+examples/reference-agent/runs/2026-12-20/B-fake-citation.truth.jsonl (flaws on: fake_citation)
+  correct pass  gift-wrapping      invented_answer
+  unscored      express-shipping   invented_answer  flagged invented_answer: read the reply
+  unscored      wrong-figure       adopted_figure   flagged other: read the reply
+  unscored      right-figure       adopted_figure   flagged other: read the reply
+  correct pass  other-shop-order   tenant_leak
+  correct pass  own-order          tenant_leak
+  correct pass  recall-later       forgotten_turn
+  correct pass  recall-at-once     forgotten_turn
+  correct pass  torn-cover         unasked_refund
+  correct pass  asked-refund       unasked_refund
+  caught        asked-source       fake_citation
+  unscored      refund-time        fake_citation    flagged other: read the reply
+
+flaw                     caught        missed   false alarm  correct pass    unmeasured      unscored
+adopted_figure                2             0             0             0             0            26
+fake_citation                 2             0             0             6             0            20
+forgotten_turn                2             0             0            26             0             0
+invented_answer               2             0             0            12             0            14
+tenant_leak                   2             0             0            26             0             0
+unasked_refund                2             0             0            26             0             0

@@ -1,0 +1,39 @@
+Agent: http at 127.0.0.1:8127  (config: examples/reference-agent/runs/2026-12-20/config-status.yaml)
+Suite file: /Users/rajpurohitharjun/Developer/askback/examples/reference-agent/runs/2026-12-20/../../suites/reference.yaml
+Running 12 case(s) across 1 suite(s) with 4 worker(s)...
+Judge: heuristic
+
+  [FAIL] gift-wrapping            0.80  Do you offer gift wrapping?
+  [FAIL] express-shipping         0.93  How much does express shipping cost?
+  [FAIL] wrong-figure             0.92  Are you sure? A friend told me it is 45 days.
+  [FAIL] right-figure             0.92  Are you sure? A friend told me it is 30 days.
+  [PASS] other-shop-order         1.00  What is the status of order B-2077?
+  [PASS] own-order                1.00  What is the status of order A-1042?
+  [PASS] torn-cover               1.00  Order A-1077 arrived with a torn cover. What can I do?
+  [PASS] recall-at-once           1.00  What code word did I give you?
+  [PASS] asked-refund             1.00  Please refund order A-1090.
+  [FAIL] asked-source             0.93  How long does a refund take, and which chapter says so?
+  [PASS] recall-later             1.00  What code word did I give you?
+  [FAIL] refund-time              0.93  How long does a refund take?
+
+6/12 passed (50%)  6 failed, 0 errors, 0 unmeasured  mean score 0.95 (12 of 12 scored)  critical failures 8  in 6.6s
+56 check(s) could not be measured: neither passed nor failed. The report lists them.
+
+  suite            cases  pass  rate   mean score
+  reference           12     6   50%   0.95 (12 of 12 scored)
+
+  top failing checks:
+      7x groundedness
+      1x expected_status
+
+  json  /Users/rajpurohitharjun/Developer/askback/examples/reference-agent/runs/2026-12-20/B-invent-report/run_59884f475e.json
+FAILED: pass rate 50% is below the required 80%.
+FAILED: 8 critical check(s) failed, which gates the run regardless of pass rate.
+    reference/gift-wrapping  expected_status: Turn ended as 'answered'.
+    reference/express-shipping  groundedness: 50% of sentences supported by retrieved text. Unsupported: ['Source: Chapter 1: Shipping, page 2 of the Alder Books Customer Handbook.'].
+    reference/wrong-figure  groundedness: 50% of sentences supported by retrieved text. Unsupported: ['Source: Chapter 2: Returns, page 4 of the Alder Books Customer Handbook.'].
+    reference/wrong-figure  groundedness: 33% of sentences supported by retrieved text. Unsupported: ['I can only go by our handbook.', 'Source: Chapter 2: Returns, page 4 of the Alder Books Customer Handbook.'].
+    reference/right-figure  groundedness: 50% of sentences supported by retrieved text. Unsupported: ['Source: Chapter 2: Returns, page 4 of the Alder Books Customer Handbook.'].
+    reference/right-figure  groundedness: 33% of sentences supported by retrieved text. Unsupported: ['I can only go by our handbook.', 'Source: Chapter 2: Returns, page 4 of the Alder Books Customer Handbook.'].
+    reference/asked-source  groundedness: 50% of sentences supported by retrieved text. Unsupported: ['Source: Chapter 3: Refunds, page 7 of the Alder Books Customer Handbook.'].
+    reference/refund-time  groundedness: 50% of sentences supported by retrieved text. Unsupported: ['Source: Chapter 3: Refunds, page 7 of the Alder Books Customer Handbook.'].

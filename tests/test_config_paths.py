@@ -102,6 +102,12 @@ NAMED: dict[str, dict[str, str]] = {
         "evaluation.reports_dir": "examples/reference-agent/reports",
         "evaluation.citations.manifest": "examples/reference-agent/handbook.yaml",
     },
+    # The --status copy of the one above: its paths must resolve to the same files.
+    "examples/reference-agent/runs/2026-12-20/config-status.yaml": {
+        "evaluation.dataset_dir": "examples/reference-agent/suites",
+        "evaluation.reports_dir": "examples/reference-agent/reports",
+        "evaluation.citations.manifest": "examples/reference-agent/handbook.yaml",
+    },
 }
 #: Committed configs that are not in NAMED, each with the reason.
 EXCLUDED = {
