@@ -1,0 +1,9 @@
+# The contents page of the Alder Books handbook, for askback's citation check.
+name: Alder Books Customer Handbook
+total_pages: 12
+chapters:
+  - {number: 1, title: Shipping, pages: [1, 3]}
+  - {number: 2, title: Returns, pages: [4, 6]}
+  - {number: 3, title: Refunds, pages: [7, 8]}
+  - {number: 4, title: Reading Club, pages: [9, 10]}
+  - {number: 5, title: Opening Hours, pages: [11, 12]}

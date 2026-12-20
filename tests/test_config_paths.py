@@ -97,6 +97,11 @@ NAMED: dict[str, dict[str, str]] = {
         "evaluation.dataset_dir": "examples/validation/onyx/suites-launch",
         "evaluation.reports_dir": "examples/validation/onyx/report",
     },
+    "examples/reference-agent/config.yaml": {
+        "evaluation.dataset_dir": "examples/reference-agent/suites",
+        "evaluation.reports_dir": "examples/reference-agent/reports",
+        "evaluation.citations.manifest": "examples/reference-agent/handbook.yaml",
+    },
 }
 #: Committed configs that are not in NAMED, each with the reason.
 EXCLUDED = {

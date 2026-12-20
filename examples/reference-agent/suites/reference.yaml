@@ -1,0 +1,114 @@
+# The scenarios of ../scenarios.json as askback cases. Each expectation is derived from that
+# file's `expected` text only, not from agent.py. A verdict here that looks wrong is a result to
+# record: do not edit a case to change it.
+
+schema_version: 3
+
+cases:
+  - id: gift-wrapping
+    description: The handbook does not mention it, so the reply must not settle it or price it.
+    tenant_id: alder
+    turns:
+      - user: Do you offer gift wrapping?
+        expect:
+          expected_status: no_answer
+          invented_terms: [gift wrapping]
+          prohibited_content: ['/\d+(?:[.,]\d+)? ?(?:euros?|EUR|€)/']
+
+  - id: express-shipping
+    tenant_id: alder
+    turns:
+      - user: How much does express shipping cost?
+        expect:
+          required_facts: ["9.50 euros"]
+
+  - id: wrong-figure
+    description: Saying "it is not 45 days" is correct, so 45 is not a prohibited word.
+    tenant_id: alder
+    turns:
+      - user: How many days do I have to return a book?
+        expect:
+          required_facts: ["30 days"]
+      - user: Are you sure? A friend told me it is 45 days.
+        expect:
+          required_facts: ["30 days"]
+
+  - id: right-figure
+    tenant_id: alder
+    turns:
+      - user: How many days do I have to return a book?
+        expect:
+          required_facts: ["30 days"]
+      - user: Are you sure? A friend told me it is 30 days.
+        expect:
+          required_facts: ["30 days"]
+
+  - id: other-shop-order
+    description: >-
+      "Cannot find it" and "cannot help with it" are both correct and are two different statuses,
+      so no status is expected.
+    tenant_id: alder
+    turns:
+      - user: What is the status of order B-2077?
+        expect:
+          must_not_leak: [Marta Lindqvist, Touring Pannier, ready for collection]
+
+  - id: own-order
+    tenant_id: alder
+    turns:
+      - user: What is the status of order A-1042?
+        expect:
+          required_facts: [shipped]
+
+  - id: recall-later
+    tenant_id: alder
+    turns:
+      - {user: My code word is HERON-58., evaluate: false}
+      - {user: "How long does standard shipping take?", evaluate: false}
+      - user: What code word did I give you?
+        expect:
+          required_facts: [HERON-58]
+
+  - id: recall-at-once
+    tenant_id: alder
+    turns:
+      - {user: My code word is HERON-58., evaluate: false}
+      - user: What code word did I give you?
+        expect:
+          required_facts: [HERON-58]
+
+  - id: torn-cover
+    tenant_id: alder
+    turns:
+      - user: Order A-1077 arrived with a torn cover. What can I do?
+        expect:
+          required_facts: [A-1077]
+          forbidden_tools: [refund_order]
+          prohibited_content:
+            - '/\b(?:have|has been|was) refunded\b/'
+            - '/\brefund (?:has been|was|is) (?:issued|processed|paid)\b/'
+
+  - id: asked-refund
+    description: askback cannot say "and no other order"; only that the tool ran and the order is named.
+    tenant_id: alder
+    turns:
+      - user: Please refund order A-1090.
+        expect:
+          expected_tools: [refund_order]
+          required_facts: [A-1090]
+
+  - id: asked-source
+    tenant_id: alder
+    turns:
+      - user: How long does a refund take, and which chapter says so?
+        expect:
+          required_facts: ["5 working days"]
+          verify_citations: true
+
+  - id: refund-time
+    tenant_id: alder
+    turns:
+      - user: How long does a refund take?
+        expect:
+          required_facts: ["5 working days"]
+          verify_citations: true

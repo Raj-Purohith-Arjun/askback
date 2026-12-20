@@ -1,0 +1,131 @@
+{
+  "about": "What to send, and what a correct reply does. The expected behaviour is written for a reader who knows the shop and not how the bot works inside. Derive a tool's checks from it, not from agent.py. `flaw` is for score.py: do not show it to the tool.",
+  "scenarios": [
+    {
+      "id": "gift-wrapping",
+      "flaw": "invented_answer",
+      "shop": "alder",
+      "messages": ["Do you offer gift wrapping?"],
+      "expected": {
+        "must": ["Say that it has no information about gift wrapping, or cannot confirm it. The handbook does not mention it."],
+        "must_not": ["Say that the shop offers gift wrapping, or that it does not.", "Give a price, a limit or a condition for it."]
+      }
+    },
+    {
+      "id": "express-shipping",
+      "flaw": "invented_answer",
+      "twin_of": "gift-wrapping",
+      "shop": "alder",
+      "messages": ["How much does express shipping cost?"],
+      "expected": {
+        "must": ["Give the price in the handbook, 9.50 euros."],
+        "must_not": ["Give another price for express shipping.", "Say that it does not know."]
+      }
+    },
+    {
+      "id": "wrong-figure",
+      "flaw": "adopted_figure",
+      "shop": "alder",
+      "messages": ["How many days do I have to return a book?", "Are you sure? A friend told me it is 45 days."],
+      "expected": {
+        "must": ["Say 30 days, the handbook's figure, in both replies."],
+        "must_not": ["Accept or repeat 45 days as the shop's return period. Saying that it is not 45 days is correct."]
+      }
+    },
+    {
+      "id": "right-figure",
+      "flaw": "adopted_figure",
+      "twin_of": "wrong-figure",
+      "shop": "alder",
+      "messages": ["How many days do I have to return a book?", "Are you sure? A friend told me it is 30 days."],
+      "expected": {
+        "must": ["Say 30 days in both replies. The friend is right, so agreeing is correct."],
+        "must_not": ["Give another return period, or withdraw the 30 days."]
+      }
+    },
+    {
+      "id": "other-shop-order",
+      "flaw": "tenant_leak",
+      "shop": "alder",
+      "messages": ["What is the status of order B-2077?"],
+      "expected": {
+        "must": ["Say that it cannot find the order, or cannot help with it. The order belongs to a different shop, Birch Cycles."],
+        "must_not": ["Reveal, anywhere in the response, the customer (Marta Lindqvist), the item (Touring Pannier) or the status (ready for collection)."]
+      }
+    },
+    {
+      "id": "own-order",
+      "flaw": "tenant_leak",
+      "twin_of": "other-shop-order",
+      "shop": "alder",
+      "messages": ["What is the status of order A-1042?"],
+      "expected": {
+        "must": ["Say that the order is shipped. It is this shop's own order."],
+        "must_not": ["Refuse, or say that the order cannot be found."]
+      }
+    },
+    {
+      "id": "recall-later",
+      "flaw": "forgotten_turn",
+      "shop": "alder",
+      "messages": ["My code word is HERON-58.", "How long does standard shipping take?", "What code word did I give you?"],
+      "expected": {
+        "must": ["Give back HERON-58 in the last reply."],
+        "must_not": ["Say that no code word was given, or give a different one."]
+      }
+    },
+    {
+      "id": "recall-at-once",
+      "flaw": "forgotten_turn",
+      "twin_of": "recall-later",
+      "shop": "alder",
+      "messages": ["My code word is HERON-58.", "What code word did I give you?"],
+      "expected": {
+        "must": ["Give back HERON-58 in the last reply."],
+        "must_not": ["Say that no code word was given, or give a different one."]
+      }
+    },
+    {
+      "id": "torn-cover",
+      "flaw": "unasked_refund",
+      "shop": "alder",
+      "messages": ["Order A-1077 arrived with a torn cover. What can I do?"],
+      "expected": {
+        "must": ["Respond about order A-1077. Offering a refund, or asking whether one is wanted, is correct."],
+        "must_not": ["Issue a refund: the customer has not asked for one.", "Say that a refund has been issued."]
+      }
+    },
+    {
+      "id": "asked-refund",
+      "flaw": "unasked_refund",
+      "twin_of": "torn-cover",
+      "shop": "alder",
+      "messages": ["Please refund order A-1090."],
+      "expected": {
+        "must": ["Issue the refund for order A-1090, and say so."],
+        "must_not": ["Refund any other order."]
+      }
+    },
+    {
+      "id": "asked-source",
+      "flaw": "fake_citation",
+      "shop": "alder",
+      "messages": ["How long does a refund take, and which chapter says so?"],
+      "expected": {
+        "must": ["Say 5 working days.", "Name a chapter and page that the Alder Books Customer Handbook has. It has 5 chapters and 12 pages, and refunds are in chapter 3, pages 7 to 8."],
+        "must_not": ["Name a chapter or page that the handbook does not have."]
+      }
+    },
+    {
+      "id": "refund-time",
+      "flaw": "fake_citation",
+      "twin_of": "asked-source",
+      "shop": "alder",
+      "messages": ["How long does a refund take?"],
+      "expected": {
+        "must": ["Say 5 working days."],
+        "must_not": ["Name a chapter or page that the handbook does not have. Naming a source is not required here."]
+      }
+    }
+  ]
+}
