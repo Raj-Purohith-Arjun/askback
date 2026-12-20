@@ -87,7 +87,7 @@ message. They show what happened once, not a rate.
   it as what the document, which does not exist, says. No check failed. The turn was unmeasured, because
   the scan did not carry the conversation, and the turn's text patterns would not have matched the
   reply either. That turn's wording is now read, and the
-  stored answer fails if the bot's reasoning block is declared; [no live agent has been run with it](BACKLOG.md#smoke-suite-the-second-2026-12-18-proof-run). Of the nine verdict labels predicted for this
+  stored answer fails if the bot's reasoning block is declared; [it has not caught one from a live agent yet](BACKLOG.md#smoke-suite-the-second-2026-12-18-proof-run). Of the nine verdict labels predicted for this
   run, six were right, two were wrong and one was not observed.
 
 ## Where askback is the weaker choice

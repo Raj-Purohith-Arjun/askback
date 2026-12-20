@@ -1,0 +1,38 @@
+# Written by `askback init`.
+#   GUESS            inferred from replies. Check it, then delete its name from
+#                    agent.unconfirmed. A run cannot pass while a name is left there.
+#   GUESS, OFF       inferred and optional. Uncomment it only if it is right.
+#   COULD NOT INFER  you need to fill this in, or leave it out if you do not use it.
+agent:
+  adapter: http
+  # You gave this.
+  url: "http://127.0.0.1:3001/api/v1/workspace/proof-1219b-declared/chat"
+  # You gave this, as --timeout: seconds one message may take.
+  timeout_s: 300
+  # GUESS: {message: ...} was accepted (200).
+  request_template:
+    message: "{message}"
+    # GUESS: a code word came back in 2 of 2 messages with the sessionId it was given under, and in 0 of 2 with a fresh one.
+    sessionId: "{session_id}"
+  # Only what is declared here is read from a reply.
+  response_mapping:
+    # GUESS: the only multi-word text in 2 of 2 replies.
+    text: textResponse
+    # GUESS, OFF: a field of that kind of name, empty in 2 of 2 replies that worked.
+    # error: error
+  # GUESS: a code word came back in 2 of 2 messages with the sessionId it was given under, and in 0 of 2 with a fresh one.
+  conversation: {"state": "server"}
+  # GUESS, OFF: opened and closed inside the reply in 2 of 2 replies. Declare it only if that text is not part of the answer.
+  # reply_spans: [{"open": "<think>", "close": "</think>"}]
+  # Who each turn is sent as: the headers you gave. A case with no user_id runs as
+  # test_user. A probe cannot know a second user; cross-user checks need one.
+  principal_headers:
+    test_user: {"Authorization": "Bearer ${ALLM_TOKEN}"}
+  # COULD NOT INFER: which of the agent's tools act on the world. `[]` states that none does.
+  # side_effecting_tools: []
+  # A run cannot pass while this list has entries. Check each one, then delete it.
+  unconfirmed: [request_template, response_mapping.text, request_template.sessionId, conversation]
+
+evaluation:                      # paths are relative to this file
+  dataset_dir: suites            # your own suites. `--suite smoke` needs none
+  reports_dir: reports

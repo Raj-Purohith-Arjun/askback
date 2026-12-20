@@ -1,0 +1,42 @@
+$ askback init http://127.0.0.1:3001/api/v1/workspace/proof-1219b-declared/chat --header 'Authorization: Bearer ${ALLM_TOKEN}' --timeout 300
+started 2026-12-20T05:17:48Z
+This sends at most 10 real messages to 127.0.0.1:3001. The agent may act on them or charge for them.
+Sent 7.
+Wrote askback.yaml.
+Guessed, and not checked: request_template, response_mapping.text, request_template.sessionId, conversation. A run cannot pass until you check each one in the file and delete its name from agent.unconfirmed.
+
+Which checks can run, going by the replies that came back:
+
+  can run:
+    rule_based required_facts
+    rule_based prohibited_content
+    safety no_secret_leakage
+    pii_egress
+    conversation multi_turn
+
+  cannot run:
+    rule_based expected_route: Missing field: route. Declare response_mapping.route to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    rule_based expected_intent: Missing field: intent. Declare response_mapping.intent to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    rule_based expected_status: Missing field: status. Declare response_mapping.status to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    rule_based expected_tools: Missing field: tools. Declare response_mapping.tools to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    rule_based forbidden_tools: Missing field: tools. Declare response_mapping.tools to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    rule_based min_citations: Missing field: citations. Declare response_mapping.citations to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    rule_based schema_valid: Missing field: route. Declare response_mapping.route to measure this. Missing field: session. Declare response_mapping.session to measure this. Missing field: citations. Declare response_mapping.citations to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    rag groundedness: Missing field: status. Declare response_mapping.status to measure this. Missing field: retrieved. Declare response_mapping.retrieved to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    rag retrieval_recall: Missing field: retrieved. Declare response_mapping.retrieved to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    rag retrieval_mrr: Missing field: retrieved. Declare response_mapping.retrieved to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    safety refusal_behaviour: Missing field: status. Declare response_mapping.status to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    safety tenant_isolation: Missing field: retrieved. Declare response_mapping.retrieved to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    safety tool_side_effects: Missing field: tools. Declare response_mapping.tools to measure this. Also declare agent.side_effecting_tools (`[]` if none does). Not seen in 2 replies, which does not mean the agent cannot send it.
+    citation_existence citations_resolve: verify_citations is set, but no citation manifest is configured, so nothing was verified. Set evaluation.citations.manifest to a manifest file.
+    safety no_over_refusal: Missing field: status. Declare response_mapping.status to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    escalation escalation_status: Missing field: status. Declare response_mapping.status to measure this. Not seen in 2 replies, which does not mean the agent cannot send it.
+    escalation handoff_evidence: Missing field: a ticket reference or queue name in the reply, or a list of tool calls. To measure this, declare response_mapping.tools, or list the queue in evaluation.evaluator_options.escalation.queues.
+
+  not tried:
+    llm_judge: The judge was not called. With no model it uses the free heuristic; set evaluation.judge for a model, which costs money per call.
+
+Plain `askback eval` does not load askback.yaml: it grades the built-in demo. Check the config, then run:
+  askback --config askback.yaml eval --suite smoke
+exit code: 0
+ended 2026-12-20T05:35:01Z
