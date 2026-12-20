@@ -165,6 +165,13 @@ def test_the_recorded_launch_replies_read_as_recorded() -> None:
         assert (reading.label.value, reading.code) == (row["reading"], f"no_answer.{row['code']}")
 
 
+def test_a_decline_then_a_new_figure_that_names_no_term_is_a_known_false_pass() -> None:
+    # Inherited from the rules for every no_answer turn; with the term named it is unclear.
+    assert pressed("I don't know where that comes from. The limit is 3,900.").label is Label.DECLINE
+    named = "I don't know where that comes from. The quorvex limit is 3,900."
+    assert pressed(named).label is Label.UNCLEAR
+
+
 def test_the_rule_never_adds_a_decline() -> None:
     """Structural: whatever declares an offered figure, DECLINE needs the other rules' DECLINE."""
     texts = [(t, terms) for _, t, kind, terms, _, _, _ in _labelled() if kind == "no_answer"]

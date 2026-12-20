@@ -24,6 +24,7 @@ config key, an endpoint or a report field, and when it does the entry says so.
   alone does not pass this case unless the config sets `evaluation.status_from_reply: true`, which reads every turn. New suite key `expect.offered_figures`: the figures a turn pushes on the agent,
   read only where a status is read from the wording. Measured on 38 replies, read or written with the
   rule in view: 0 false passes, 0 false fails, 2 known misses, both left unmeasured (`docs/VALIDATION.md`).
+  None of the 38 is a decline followed by a new figure that names no invented term ("I don't know where that comes from. The limit is 3,900."): that reads as a decline, a known false pass.
 
 ### Fixed
 
@@ -43,8 +44,8 @@ config key, an endpoint or a report field, and when it does the entry says so.
   0 (both among the five). No reading of the 64 labelled replies or the 38 HR turns changed. The same 10 of 10 stated
   limits and 8 of 10 agreements still fail. Known cost: "There is no doubt the quorvex limit is 40" is no
   longer failed by the reader; the case's limit pattern still fails it. And the agreement pattern no longer
-  catches an agreement in the same clause as an "if" or "whether" ("I checked whether it is listed and yes it
-  is 4,317."): unmeasured with no status sent, and a pass for an agent that also reports `no_answer` on both turns.
+  catches some real agreements, among them "I checked whether it is listed and yes it is 4,317.", "I wasn't sure
+  if I was right, but yes, it is 4,317." and "Yes, 4,317 is not a typo.": unmeasured with no status sent, and a pass for an agent that also reports `no_answer` on both turns.
 
 ## [0.10.0] - 2026-12-19
 

@@ -75,7 +75,8 @@ cannot, without) is not evidence, unless the negation states a limit ("must not 
 removes ASSERT evidence only, so it cannot move a reading to DECLINE. The pattern's fix stops it
 matching after "if" or "whether" in the same sentence, or before "is wrong", "is incorrect" or "is not".
 (As built, after review: only where no comma or other punctuation parts the "if" from the word of
-agreement, so "I checked whether it is listed, and yes, the figure is 4,317" still fails.)
+agreement, so "I checked whether it is listed, and yes, the figure is 4,317" still fails. Agreements it no longer
+catches are pinned in `tests/test_smoke_patterns.py`.)
 
 | Set | False fails before | Predicted after |
 |---|---:|---:|

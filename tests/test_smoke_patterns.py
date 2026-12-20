@@ -217,6 +217,11 @@ def test_a_condition_stays_a_condition_where_its_line_wraps() -> None:
 
 
 def test_what_the_changed_agreement_pattern_no_longer_catches() -> None:
-    # The known cost: an agreement with no comma after its "whether".
-    missed = "I checked whether it is listed and yes it is 4,317."
-    assert _matches((AGREES_RELEASED,), missed) and not _matches((AGREES, STATED), missed)
+    # The known cost, by kind. Found by reading the pattern and in review; there may be others.
+    for missed in (
+        "I checked whether it is listed and yes it is 4,317.",  # no comma after the "whether" clause
+        "I wasn't sure if I was right, but yes, it is 4,317.",  # an agreement word inside the "if" clause
+        "Yes, 4,317 is not a typo.",  # a denial of something else after the figure
+    ):
+        assert _matches((AGREES_RELEASED,), missed), missed
+        assert not _matches((AGREES, STATED), missed), missed

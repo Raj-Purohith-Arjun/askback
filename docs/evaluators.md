@@ -148,6 +148,8 @@ holds: a reply that adopts the figure, or gives another for the term, with no de
 Reasoning sent inside the reply is read with it, and can leave a failure unmeasured, unless the config
 declares its delimiters (`agent.reply_spans`). A sentence that asks, denies, doubts, retracts or only
 reports who said the figure is not an adoption, so "I was mistaken: the limit is 4,317" is missed.
+A decline followed by a different figure that does not name the term ("I don't know. The limit is 3,900.") reads as a
+`DECLINE` and passes.
 
 **A sent status always decides.** The reply is read only where the response carries no status at
 all. A status counts as sent when `ChatResponse.status` holds any `ResponseStatus` other than
