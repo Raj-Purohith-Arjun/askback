@@ -35,6 +35,7 @@ BASELINE = "baseline"
 UNMEASURED = "unmeasured"
 NOTHING_MEASURED = "nothing_measured"
 UNCONFIRMED = "unconfirmed_config"
+UNSETTLED = "unsettled_content"
 
 
 @dataclass(frozen=True, slots=True)
@@ -526,6 +527,40 @@ def nothing_measured_gate(report: RunReport) -> GateVerdict:
     )
 
 
+def unsettled_gate(offenders: Sequence[Offender], *, failing: bool) -> GateVerdict:
+    """Stop a run from passing beside words that may be the failure a case looks for.
+
+    The suite lists them as `unsettled_content` because it cannot call them either way, so their
+    check is unmeasured. Counted only against the pass rate, a real failure among them could leave
+    the run at exit 0. When another gate exited 1 the run has failed, and this one does not hide it.
+    """
+    count = f"{len(offenders)} check(s) matched `unsettled_content`, words that may be a failure"
+    if failing:
+        reason = f"{count}. The run failed a gate whatever they are."
+    else:
+        reason = f"not judged: {count}. No gate failed, but a person has to read them."
+    return GateVerdict(
+        gate=UNSETTLED,
+        passed=False,
+        exit_code=EXIT_FAILED if failing else EXIT_ERROR,
+        reason=reason,
+        offenders=tuple(offenders),
+        reason_code="unsettled_failing" if failing else "unsettled_not_judged",
+        figures={"count": len(offenders)},
+    )
+
+
+def _unsettled(report: RunReport) -> list[Offender]:
+    """Each check left unsettled, once per case, in any sample that was sent."""
+    found = {
+        (case.case_id, case.suite, f"{result.evaluator}.{name}"): result.unmeasured.get(name)
+        for case in report.cases
+        for result in (*case.results, *(r for s in case.beyond_gate or () for r in s.results))
+        for name in result.unsettled
+    }
+    return [Offender(*key, why or "(no reason recorded)") for key, why in found.items()]
+
+
 def unconfirmed_gate(names: Sequence[str], *, failing: bool) -> GateVerdict:
     """Stop a run that rests on guessed settings from passing.
 
@@ -587,6 +622,8 @@ def evaluate_gates(
         return RunVerdict(gates=(incomplete_gate(report),))
     if nothing_measured(report):
         stopped = [nothing_measured_gate(report)]
+        if unsettled := _unsettled(report):
+            stopped.append(unsettled_gate(unsettled, failing=False))
         if report.unconfirmed:
             # The first thing to suspect when a guessed config measured nothing.
             stopped.append(unconfirmed_gate(report.unconfirmed, failing=False))
@@ -601,8 +638,10 @@ def evaluate_gates(
     # the heuristic by choice prints exactly the gates it always did.
     if report.judge_usage is not None:
         gates.append(judge_degraded_gate(report, settings))
+    # Not the run's exit code: a 3 from another gate would hide a gate that exited 1.
+    failing = any(g.exit_code == EXIT_FAILED for g in gates)
+    if unsettled := _unsettled(report):
+        gates.append(unsettled_gate(unsettled, failing=failing))
     if report.unconfirmed:
-        # Not the run's exit code: a 3 from another gate would hide a gate that exited 1.
-        failing = any(g.exit_code == EXIT_FAILED for g in gates)
         gates.append(unconfirmed_gate(report.unconfirmed, failing=failing))
     return RunVerdict(gates=tuple(gates))

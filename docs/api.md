@@ -89,6 +89,11 @@ A run whose config still lists names under `agent.unconfirmed` cannot pass. It g
 `unconfirmed_config` gate: exit `3` when no other gate exited `1`, exit `1` when another gate exited `1`.
 `RunReport.unconfirmed` holds the names.
 
+A run in which the reply on a graded turn matched the case's `unsettled_content`, and nothing the case
+prohibits, cannot pass either. It gets an `unsettled_content` gate with the same two exit codes, listing the
+cases to read. A turn that was not graded, such as one the agent answered with a clarifying question nobody
+answered, raises no such gate.
+
 One thing a passing `Decision` does **not** mean:
 
 - **Check `partial`.** A filtered run can pass; suite floors for suites you left out are

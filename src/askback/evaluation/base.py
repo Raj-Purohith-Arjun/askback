@@ -184,6 +184,10 @@ class EvalResult:
     #: A measured failure anywhere in the case outranks it: the case reads fail. An empty list
     #: the agent did send is input, and is graded.
     declared_absent: list[str] = field(default_factory=list)
+    #: The checks in `unmeasured` that met the suite's `unsettled_content`: words that may be the
+    #: failure the case looks for. A run that holds one is not judged (`gates.unsettled_gate`). Named
+    #: here and not read from the reason, which `metrics_only` withholds.
+    unsettled: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         # A result that graded nothing did not pass (finding F41). Every skip used to carry
@@ -228,6 +232,8 @@ class EvalResult:
             data["declared_unmeasured"] = list(self.declared_unmeasured)
         if self.declared_absent:
             data["declared_absent"] = list(self.declared_absent)
+        if self.unsettled:
+            data["unsettled"] = list(self.unsettled)
         if self.degraded is not None:
             data["degraded"] = self.degraded
         if self.judge is not None:
@@ -253,6 +259,7 @@ class EvalResult:
             skip_reason=data.get("skip_reason"),
             declared_unmeasured=[str(n) for n in data.get("declared_unmeasured", [])],
             declared_absent=[str(n) for n in data.get("declared_absent", [])],
+            unsettled=[str(n) for n in data.get("unsettled", [])],
         )
 
 
@@ -342,6 +349,7 @@ class Evaluator(ABC):
         reason: str | None = None,
         declared: Collection[str] = (),
         absent: Collection[str] = (),
+        unsettled: Collection[str] = (),
     ) -> EvalResult:
         """Assemble a result: mean score, and pass only when every check passed.
 
@@ -351,7 +359,8 @@ class Evaluator(ABC):
         checks the case wrote an expectation for; those of them in `unmeasured` hold the
         turn at unmeasured (see `EvalResult.declared_unmeasured`). `absent` names declared
         checks in `unmeasured` whose input the agent never sent; those make the turn an
-        error instead (see `EvalResult.declared_absent`).
+        error instead (see `EvalResult.declared_absent`). `unsettled` names those that met the
+        suite's `unsettled_content` (see `EvalResult.unsettled`).
         """
         gaps = dict(unmeasured or {})
         missing = [name for name in gaps if name in absent]
@@ -366,6 +375,7 @@ class Evaluator(ABC):
                 skip_reason=reason,
                 declared_unmeasured=held,
                 declared_absent=missing,
+                unsettled=list(unsettled),
             )
         return EvalResult(
             unmeasured=gaps,
@@ -375,6 +385,7 @@ class Evaluator(ABC):
             checks=list(checks),
             declared_unmeasured=held,
             declared_absent=missing,
+            unsettled=list(unsettled),
         )
 
     @staticmethod

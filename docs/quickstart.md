@@ -85,7 +85,7 @@ echo $?        # 1   (Windows PowerShell: $LASTEXITCODE)
 | `0` | every gate passed |
 | `1` | a case failed a gate: pass rate (with at least one failed case), a critical check, or a per-suite floor |
 | `2` | a regression against the baseline (only with `--compare-baseline`) |
-| `3` | the run could not be judged: a config error, a missing file (a baseline asked for with `--compare-baseline` included), an exhausted judge budget, a run in which no check reached a verdict (every case errored, say), a pass rate below the required one with no failed case (only errored and unmeasured cases; this outranks a regression), or a run in which no gate failed but which rests on [unconfirmed config values](#writing-a-config-with-askback-init) |
+| `3` | the run could not be judged: a config error, a missing file (a baseline asked for with `--compare-baseline` included), an exhausted judge budget, a run in which no check reached a verdict (every case errored, say), a pass rate below the required one with no failed case (only errored and unmeasured cases; this outranks a regression), or a run in which no gate failed but which rests on [unconfirmed config values](#writing-a-config-with-askback-init) or holds a graded reply that matched a suite's `unsettled_content` |
 
 A report was written to `examples/toy-agent/reports/` (ignored by git). Open the JSON
 to see every check behind each verdict.

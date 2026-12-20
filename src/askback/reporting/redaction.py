@@ -75,6 +75,8 @@ _METRIC_KEYS = frozenset({
     "samples_planned", "min_passing_samples", "passing_samples", "flaky", "index",
     "session_id", "evaluated", "evaluator", "skipped", "judge", "name", "severity",
     "declared_unmeasured", "declared_absent",
+    # Check names. Withheld, a run that cannot be judged would exit 0 in this mode.
+    "unsettled",
     # All-samples mode: counts, check names and severities only.
     "samples_run", "gate_closed_at", "k_of_n", "checks_k_of_n",
     # What a check's verdict rests on: one of two fixed words askback writes, never reply text.

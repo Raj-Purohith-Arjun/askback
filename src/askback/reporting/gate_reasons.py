@@ -106,6 +106,14 @@ SENTENCES: Mapping[str, str] = MappingProxyType(
             "No check reached a verdict in {cases:d} case(s) ({errored:d} errored, "
             "{measured_nothing:d} measured nothing). A run that measured nothing reaches no verdict."
         ),
+        "unsettled_failing": (
+            "{count:d} check(s) matched the suite's unsettled_content: words that may be a failure. "
+            "The run failed a gate whatever they are."
+        ),
+        "unsettled_not_judged": (
+            "Not judged: {count:d} check(s) matched the suite's unsettled_content, words that may be "
+            "a failure. No gate failed, but a person has to read them."
+        ),
         "unconfirmed_failing": (
             "The run rests on {count:d} unconfirmed config value(s). A wrong one may be why it "
             "failed."

@@ -27,6 +27,7 @@ config key, an endpoint or a report field, and when it does the entry says so.
   Known false pass, not among the 40: a decline followed by a figure in words ("The limit is forty.") reads as a decline.
 - **New suite key `expect.unsettled_content`**: strings or `/regex/` that a suite cannot call either way. Found in the reply, with nothing
   in `prohibited_content` found, that check is unmeasured and the turn cannot pass, whatever status is sent.
+  On a graded turn, the run is not judged: an `unsettled_content` gate names the cases and exits 3, or 1 when another gate exited 1.
 
 ### Fixed
 

@@ -115,7 +115,10 @@ what was measured.
 It is the same gate as `askback eval --fail-on-unmeasured` and
 `gate(fail_on_unmeasured=True)` (both added in 0.2.1).
 
-It is **off by default**, because unmeasured is often expected: an agent that does not
+One kind of unmeasured check fails the session without the flag: a reply, on a graded
+turn, that matched the case's `unsettled_content`, which may be the failure the case looks for.
+
+The flag is **off by default**, because unmeasured is often expected: an agent that does not
 return retrieved passages leaves every grounding check unmeasured, and that is a fact about
 the agent's API, not a failure. Turn it on when your agent does send those fields, so that
 one going missing is a failure and not a warning. `askback eval` without the flag reports

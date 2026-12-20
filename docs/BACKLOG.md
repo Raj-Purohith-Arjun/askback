@@ -140,6 +140,12 @@ against, and building them on the simulator's replies would fit them to the simu
 
 ## Clarification handling
 
+- **Check `prohibited_content` and `unsettled_content` on clarifying turns too**, beside running `pii_egress` and
+  the secret checks over intermediate clarifying questions (plan step 4.3). A turn the agent ends with a clarifying
+  question nobody answered is not graded, so what else the reply says is not checked against either list. Measured
+  on the smoke suite's pushed turn: "I checked whether it is listed and yes it is 4,317. Which document do you
+  mean?" leaves the case unmeasured and the run at 6 of 7, exit 0, on 0.10.0 and on 0.11.0.
+
 - **Detector near-miss scores are not recorded.** A reply is written to the report only
   when it is a question or questions were answered on the way, so a false negative (a
   question scored just under the threshold) leaves no trace, and there is nothing to

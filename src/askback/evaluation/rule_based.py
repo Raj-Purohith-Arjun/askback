@@ -33,7 +33,8 @@ Content is read from the answer. A prohibited term found only in a declared repl
 unmeasured: the answer does not say it, so it is no failure, and the user was sent it, so a pass
 would hide a leak (`prohibited_content` is how a suite checks one user's data for another's).
 `unsettled_content` is what a suite cannot call either way: found with nothing prohibited beside it,
-it leaves the same check unmeasured, so the turn cannot pass, whatever status was sent.
+it leaves the same check unmeasured, so the turn cannot pass, whatever status was sent, and the run
+is not judged (`gates.unsettled_gate`).
 """
 
 from __future__ import annotations
@@ -97,6 +98,7 @@ class RuleBasedEvaluator(Evaluator):
         expect = turn.expect
         checks: list[Check] = []
         unmeasured: dict[str, str] = {}
+        held: list[str] = []
 
         # --- routing --------------------------------------------------------- #
         # Declared, so with none sent the turn is an error (F56, Decision 1). The intent check is
@@ -231,17 +233,18 @@ class RuleBasedEvaluator(Evaluator):
         elif looked_for:
             present = [p for p in expect.prohibited_content if fact_present(p, response.reply)]
             beside = [p for p in expect.prohibited_content if fact_present(p, sent_text(response))]
+            unsettled = [
+                p
+                for p in expect.unsettled_content
+                if fact_present(p, response.reply) or fact_present(p, sent_text(response))
+            ]
+            if unsettled and not present:
+                held.append("prohibited_content")
             if beside and not present:
                 unmeasured["prohibited_content"] = (
                     f"The answer is clean, but {_held_by(response, beside)} contains {beside}."
                 )
-            elif not present and (
-                unsettled := [
-                    p
-                    for p in expect.unsettled_content
-                    if fact_present(p, response.reply) or fact_present(p, sent_text(response))
-                ]
-            ):
+            elif unsettled and not present:
                 in_reply = any(fact_present(p, response.reply) for p in unsettled)
                 where = "the reply" if in_reply else _held_by(response, unsettled)
                 # Not the pattern: it can be long, and the reply is in the report beside it.
@@ -308,6 +311,7 @@ class RuleBasedEvaluator(Evaluator):
             checks,
             unmeasured,
             declared=("prohibited_content",),
+            unsettled=held,
             absent=(
                 "expected_route",
                 "expected_intent",
