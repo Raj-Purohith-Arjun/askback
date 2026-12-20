@@ -160,9 +160,9 @@ against, and building them on the simulator's replies would fit them to the simu
   without moving the exit code would not be shown. Deferred from 0.12.0: the published `scan` count is of exit codes.
 
 - **With `--compare-baseline`, exit 2 can become 3 when a floor is missed only through unmeasured cases.** Since
-  0.12.1 such a floor is not judged, and the highest code wins, so a regression in the same run no longer sets the exit
+  0.13.0 such a floor is not judged, and the highest code wins, so a regression in the same run no longer sets the exit
   code. `Decision.verdicts` still holds both. A pass rate missed with no failed case already did this. Deferred from
-  0.12.1. To decide: whether a regression (2) or a gate that was not judged (3) takes precedence.
+  0.13.0. To decide: whether a regression (2) or a gate that was not judged (3) takes precedence.
 
 - **Detector near-miss scores are not recorded.** A reply is written to the report only
   when it is a question or questions were answered on the way, so a false negative (a

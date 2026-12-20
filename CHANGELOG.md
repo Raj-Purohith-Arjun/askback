@@ -7,7 +7,7 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
-## [0.12.1] - 2026-12-20
+## [0.13.0] - 2026-12-20
 
 ### Breaking
 
