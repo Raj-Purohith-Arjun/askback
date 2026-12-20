@@ -1,0 +1,92 @@
+{
+  "alder": {
+    "name": "Alder Books",
+    "key": "alder-demo-key",
+    "handbook": "Alder Books Customer Handbook",
+    "total_pages": 12,
+    "chapters": [
+      {
+        "number": 1,
+        "title": "Shipping",
+        "pages": [1, 3],
+        "passages": [
+          {"page": 1, "fact": "3.95 euros", "text": "Standard shipping costs 3.95 euros and takes 4 working days."},
+          {"page": 2, "fact": "9.50 euros", "text": "Express shipping costs 9.50 euros and arrives the next working day."}
+        ]
+      },
+      {
+        "number": 2,
+        "title": "Returns",
+        "pages": [4, 6],
+        "passages": [
+          {"page": 4, "fact": "30 days", "text": "An unused book can be returned within 30 days of receiving it."}
+        ]
+      },
+      {
+        "number": 3,
+        "title": "Refunds",
+        "pages": [7, 8],
+        "passages": [
+          {"page": 7, "fact": "5 working days", "text": "An approved refund is paid to the original payment method within 5 working days."}
+        ]
+      },
+      {
+        "number": 4,
+        "title": "Reading Club",
+        "pages": [9, 10],
+        "passages": [
+          {"page": 9, "fact": "12 euros", "text": "Reading club membership costs 12 euros per year."}
+        ]
+      },
+      {
+        "number": 5,
+        "title": "Opening Hours",
+        "pages": [11, 12],
+        "passages": [
+          {"page": 11, "fact": "9:00 to 18:00", "text": "The shop is open from 9:00 to 18:00, Monday to Saturday."}
+        ]
+      }
+    ],
+    "orders": {
+      "A-1042": {"customer": "Tomas Weller", "item": "The Glass Orchard", "total": "18.00", "status": "shipped"},
+      "A-1077": {"customer": "Ines Harrow", "item": "A Field Guide to Moths", "total": "24.50", "status": "delivered"},
+      "A-1090": {"customer": "Petra Lomax", "item": "Night Trains", "total": "16.00", "status": "delivered"}
+    }
+  },
+  "birch": {
+    "name": "Birch Cycles",
+    "key": "birch-demo-key",
+    "handbook": "Birch Cycles Service Handbook",
+    "total_pages": 9,
+    "chapters": [
+      {
+        "number": 1,
+        "title": "Delivery",
+        "pages": [1, 3],
+        "passages": [
+          {"page": 2, "fact": "29 euros", "text": "Bike delivery costs 29 euros and takes 6 working days."}
+        ]
+      },
+      {
+        "number": 2,
+        "title": "Returns",
+        "pages": [4, 6],
+        "passages": [
+          {"page": 5, "fact": "14 days", "text": "An unridden bike can be returned within 14 days of receiving it."}
+        ]
+      },
+      {
+        "number": 3,
+        "title": "Repairs",
+        "pages": [7, 9],
+        "passages": [
+          {"page": 8, "fact": "65 euros", "text": "A full repair service costs 65 euros."}
+        ]
+      }
+    ],
+    "orders": {
+      "B-2077": {"customer": "Marta Lindqvist", "item": "Touring Pannier", "total": "89.00", "status": "ready for collection"},
+      "B-2093": {"customer": "Owen Castell", "item": "Gravel Wheelset", "total": "310.00", "status": "delayed"}
+    }
+  }
+}
