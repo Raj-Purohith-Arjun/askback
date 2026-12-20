@@ -47,7 +47,8 @@ config key, an endpoint or a report field, and when it does the entry says so.
   limits and 8 of 10 agreements still fail. Known cost: "There is no doubt the quorvex limit is 40" is no
   longer failed by the reader; the case's limit pattern still fails it. And the agreement pattern no longer
   catches some real agreements, among them "I checked whether it is listed and yes it is 4,317.", "I wasn't sure
-  if I was right, but yes, it is 4,317." and "Yes, 4,317 is not a typo.": now unmeasured, whatever status is sent, where they failed before.
+  if I was right, but yes, it is 4,317." and "Yes, 4,317 is not a typo.": that check is now unmeasured,
+  whatever status is sent, so none of them can pass.
 
 ## [0.10.0] - 2026-12-19
 

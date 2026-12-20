@@ -33,9 +33,10 @@ from askback.datasets import load_cases
 from askback.datasets.schema import Expectations, TestCase, Turn
 from askback.evaluation.base import EvalResult
 from askback.evaluation.engine import EvaluationEngine
+from askback.evaluation.results import CaseResult
 from askback.evaluation.rule_based import RuleBasedEvaluator
 from askback.runner import TestRunner
-from askback.smoke import SUITE_FILE
+from askback.smoke import SUITE_FILE, _unlock
 
 ROOT = Path(__file__).resolve().parents[1]
 DROPPED = yaml.safe_load(
@@ -116,6 +117,20 @@ def test_the_key_alone_holds_the_turn_and_a_prohibited_match_still_fails() -> No
 
 def test_an_empty_reply_is_not_free_of_unsettled_content() -> None:
     assert "prohibited_content" in grade("", unsettled_content=["maybe"]).declared_unmeasured
+
+
+def test_unsettled_content_only_in_a_declared_span_is_not_clean() -> None:
+    turn = Turn(user="hi", expect=Expectations(unsettled_content=["maybe"]))
+    response = ChatResponse(reply="fine", conversation_id="s", full_text="<r>maybe</r>fine")
+    held = RuleBasedEvaluator().evaluate(TestCase(id="c", turns=[turn]), turn, response)
+    assert "prohibited_content" in held.declared_unmeasured
+    assert "a declared reply span" in held.unmeasured["prohibited_content"]
+
+
+def test_the_smoke_hint_names_no_missing_key_for_unsettled_words() -> None:
+    held = grade("maybe", unsettled_content=["maybe"])
+    case = CaseResult(case_id="c", suite="smoke", message="hi", results=[held])
+    assert _unlock(case, "").startswith("No config key is missing")
 
 
 def test_the_released_pattern_is_the_wider_one() -> None:

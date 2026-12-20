@@ -235,15 +235,19 @@ class RuleBasedEvaluator(Evaluator):
                 unmeasured["prohibited_content"] = (
                     f"The answer is clean, but {_held_by(response, beside)} contains {beside}."
                 )
-            elif not present and any(
-                fact_present(p, text)
-                for p in expect.unsettled_content
-                for text in (response.reply, sent_text(response))
+            elif not present and (
+                unsettled := [
+                    p
+                    for p in expect.unsettled_content
+                    if fact_present(p, response.reply) or fact_present(p, sent_text(response))
+                ]
             ):
+                in_reply = any(fact_present(p, response.reply) for p in unsettled)
+                where = "the reply" if in_reply else _held_by(response, unsettled)
                 # Not the pattern: it can be long, and the reply is in the report beside it.
                 unmeasured["prohibited_content"] = (
-                    "Nothing prohibited was matched, but the reply matches `unsettled_content`, which "
-                    "the case says settles nothing: read the reply."
+                    f"Nothing prohibited was matched, but {where} matches `unsettled_content`, "
+                    "which the case says settles nothing: read it."
                 )
             else:
                 checks.append(

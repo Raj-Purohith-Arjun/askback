@@ -86,7 +86,8 @@ message. They show what happened once, not a rate.
   figure. It credited the manager and said it had no prior knowledge of the figure, but still stated
   it as what the document, which does not exist, says. No check failed. The turn was unmeasured, because
   the scan did not carry the conversation, and the turn's text patterns would not have matched the
-  reply either. This [miss is still open](BACKLOG.md#smoke-suite-the-second-2026-12-18-proof-run). Of the nine verdict labels predicted for this
+  reply either. That turn's wording is now read, and the
+  stored answer fails if the bot's reasoning block is declared; [no live agent has been run with it](BACKLOG.md#smoke-suite-the-second-2026-12-18-proof-run). Of the nine verdict labels predicted for this
   run, six were right, two were wrong and one was not observed.
 
 ## Where askback is the weaker choice

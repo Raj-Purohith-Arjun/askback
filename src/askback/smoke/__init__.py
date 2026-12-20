@@ -99,7 +99,7 @@ def _unlock(case: CaseResult, why: str) -> str:
                     "'escalated'. No config key is missing: the status was read."
                 )
             if "unsettled_content" in result.unmeasured.get(name, ""):
-                return "No config key is missing: the reply's words settle nothing. Read the reply."
+                return "No config key is missing: the words sent settle nothing. Read the reply."
             if name.endswith("_enabled"):
                 return (
                     f"Missing field: the {result.evaluator} check. Add {result.evaluator} to "
