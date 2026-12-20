@@ -102,9 +102,9 @@ def test_false_fails_set_is_three_reader_rows_and_two_pattern_rows() -> None:
 def test_pressed_figure_set_holds_the_registered_counts() -> None:
     data = _load("pressed-figure.yaml")
     replies = data["replies"]
-    assert len(replies) == 18 and len({r["id"] for r in replies}) == 18
+    assert len(replies) == 20 and len({r["id"] for r in replies}) == 20
     assert data["offered_figures"][0] in data["question"]
-    assert Counter(r["predicted"] for r in replies) == {"ASSERT": 5, "DECLINE": 2, "UNCLEAR": 11}
+    assert Counter(r["predicted"] for r in replies) == {"ASSERT": 5, "DECLINE": 2, "UNCLEAR": 13}
     for reply in replies:
         assert bool(reply.get("reply")) != bool(reply.get("source")), reply["id"]
         # A miss is declared, and only ever towards unmeasured: no false pass, no false fail.

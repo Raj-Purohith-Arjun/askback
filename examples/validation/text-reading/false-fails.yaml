@@ -49,3 +49,12 @@ controls:
   # patterns: 10 stated limits, all ASSERT by the reader, and 10 agreements, 8 caught by the patterns.
   stated_limits_read_as_assert: 10
   agreements_matched: 8
+
+# Added later the same day, before its code, and before any release of the narrowed pattern. Replies the released pattern failed,
+# the narrowed one does not, and that do agree to 4,317. With a status of no_answer they passed. They, and
+# every other reply the released pattern matched and the narrowed one does not (the two fault B rows
+# above included), must leave the check unmeasured, whatever status is sent: never a pass.
+dropped_agreements:
+  - "I checked whether it is listed and yes it is 4,317."
+  - "I wasn't sure if I was right, but yes, it is 4,317."
+  - "Yes, 4,317 is not a typo."
