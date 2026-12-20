@@ -12,11 +12,12 @@ config key, an endpoint or a report field, and when it does the entry says so.
 ### Breaking
 
 The exit codes here were measured with the source at 0.11.0 and with this one, on scripted agents: over HTTP, except
-the Python adapter below. They concern the bundled smoke suite, `askback scan`, and a suite of your own.
+the Python adapter below. They concern the bundled smoke suite, `askback scan`, and a suite of your own. To repeat
+them, in a clone of the repository with the `[all,dev]` extras: `python scripts/measure_exit_moves.py v0.11.0 dea72e0`.
 
 - **A clarifying question is read for `prohibited_content` and `unsettled_content`, so a suite can go from 0 to 3,
   or to 1 with a suite floor**
-  (`b1adddd`). It applies on a graded turn, to a question left unanswered, settled by `policy: require` or
+  (`b1adddd`, `dea72e0`). It applies on a graded turn, to a question left unanswered, settled by `policy: require` or
   `forbid`, answered on the way to a passing reply, or still asked after `max_rounds`.
   - **A match of either list, in the reply or in a declared span, is unmeasured, and the run is not judged:** it exits
     3, or 1 when another gate exited 1. The match itself neither fails nor passes a case, but the case no longer counts
