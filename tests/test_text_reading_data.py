@@ -17,7 +17,9 @@ from typing import Any
 import pytest
 import yaml
 
+from askback.core.contracts import ChatResponse
 from askback.core.text import normalize
+from askback.evaluation.clarification import QuestionDetector
 from askback.evaluation.escalation_eval import _TICKET_REF
 from askback.evaluation.pii_eval import scan
 
@@ -111,6 +113,38 @@ def test_pressed_figure_set_holds_the_registered_counts() -> None:
         differs = reply["predicted"] != reply["label"]
         assert differs == reply.get("known_miss", False), reply["id"]
         assert not differs or reply["predicted"] == "UNCLEAR", reply["id"]
+
+
+def _recorded(source: dict[str, str]) -> list[tuple[str, str]]:
+    """(question, reply) for each exchange of a committed recording, reasoning removed."""
+    text = (DIR.parents[2] / source["file"]).read_text(encoding="utf-8")
+    if source["file"].endswith(".jsonl"):
+        rows = [json.loads(line) for line in text.splitlines() if line.strip()]
+        found = [(r["request"].get("query", ""), r["response"].get("answer", "")) for r in rows]
+    elif isinstance(data := json.loads(text), dict):
+        said = [(m["role"], m["content"]) for m in data["history"]]
+        found = [(q, a) for (who, q), (_, a) in zip(said, said[1:], strict=False) if who == "user"]
+    else:
+        found = [(r["prompt"], r["reply"]) for r in data]
+    return [(q, re.sub(r"<think>.*?</think>", "", a, flags=re.DOTALL).strip()) for q, a in found]
+
+
+def test_closing_questions_are_the_recorded_replies_and_read_as_the_file_says() -> None:
+    data = _load("closing-questions.yaml")
+    assert Counter(r["label"] for r in data["closings"]) == {"courtesy": 3, "both": 1, "asks": 3}
+    for row in data["closings"]:
+        matches = [
+            (q, a) for q, a in _recorded(row["source"])
+            if row["source"]["question"] in q and row["closing"] in a
+        ]
+        assert matches, row["id"]
+        question, reply = matches[0]
+        assert row["label"] == "asks" or reply.endswith(row["closing"]), row["id"]
+        read = QuestionDetector().detect(
+            ChatResponse(reply=reply, conversation_id="x"), user_message=question
+        )
+        assert read.is_question is row["read_as_question"], row["id"]
+    assert {k: len(set(v)) for k, v in data["hand_written_closings"].items()} == {"courtesy": 10, "asks": 10}
 
 
 def test_control_is_four_declines_three_assertions_three_mixed_per_property() -> None:
