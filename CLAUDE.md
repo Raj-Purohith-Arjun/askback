@@ -166,6 +166,7 @@ examples/hr/     the HR example: config, datasets (101 cases), corpus, intents, 
                  generated (an unreviewed `askback generate` draft, which does not load)
 examples/        toy-agent (HTTP), socketio-agent (a Flask-SocketIO example with a login hook),
                  issued-session-agent (an agent that issues its session ids),
+                 reference-agent (a bot with switchable flaws and an answer key, to score tools),
                  python-adapter, custom-evaluator
 docs/            quickstart, first-suite, adapters, evaluators, calibration, cost,
                  HR-COUPLING-AUDIT.md, BACKLOG.md (deferred work and why)

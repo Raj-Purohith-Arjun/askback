@@ -7,6 +7,12 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Added
+
+- **`examples/reference-agent`: a support bot with an answer key.** Six flaws, each behind its own switch and
+  off by default, and a log of which ones happened, so a tool's verdicts can be scored as caught, missed, false alarm
+  or unmeasured. It is a fixture in the repository, not in the wheel, and no run with a real model has been recorded yet.
+
 ## [0.13.0] - 2026-12-20
 
 ### Breaking
