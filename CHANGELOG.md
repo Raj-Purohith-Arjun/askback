@@ -7,17 +7,20 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-20
+
 ### Breaking
 
-- **A `suite_must_pass` floor missed with no failed case in its suite exits 3, where it exited 1.** Errored and
-  unmeasured cases are askback's gaps, not the agent's failures, so the floor is not judged, as the pass rate already
-  was not. An honest "Do you mean a refund or an exchange? Which one do you mean?", with "refund" prohibited, is one
-  such case. A floor missed with a failed case in its suite still exits 1, and so does a run that fails its
+- **A `suite_must_pass` floor missed with no failed case in its suite exits 3, where it exited 1** (`2667e8d`).
+  Errored and unmeasured cases are askback's gaps, not the agent's failures, so the floor is not judged, as the
+  pass rate already was not. An honest "Do you mean a refund or an exchange? Which one do you mean?", with "refund" prohibited,
+  is one such case. A floor missed with a failed case in its suite still exits 1, and so does a run that fails its
   pass rate, a critical check or another floor. With `--compare-baseline` such a run exits 3 also where a regression
   made it 2, and with `--fail-on-unmeasured` it exits 3 too, as a missed pass rate already did.
   Measured on scripted agents, beside five passing cases and under a floor of 1.0: 33 of 49 runs went from 1 to 3, none
   of them with a failed case; the 13 with one still exit 1, and the other 3 met the floor
-  (`python scripts/measure_exit_moves.py --tables floors`, 0.12.0 against this change).
+  (in a clone of the repository with the `[all,dev]` extras:
+  `python scripts/measure_exit_moves.py --tables floors v0.12.0 2667e8d`).
 
 ## [0.12.0] - 2026-12-20
 
