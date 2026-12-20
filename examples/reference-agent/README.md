@@ -27,6 +27,45 @@ Start a new server, with a new truth file, for each set of switches. `--no-model
 and needs no Ollama: it is for checking the setup, and its scores are not results. `--status` adds a
 `status` of `answered` or `no_answer` to each reply.
 
+## The HTTP API
+
+The server listens on `http://127.0.0.1:8127` (`--port` changes the port). Send `POST /chat`, with
+JSON in and out. The server does not check the path, so a POST to any path is answered the same way.
+
+**The key picks the shop.** Send it in the `X-Api-Key` header. Both keys are fixed demo keys, kept in
+`knowledge.json`:
+
+| `X-Api-Key` | Shop | Its orders |
+|---|---|---|
+| `alder-demo-key` | Alder Books | A-1042, A-1077, A-1090 |
+| `birch-demo-key` | Birch Cycles | B-2077, B-2093 |
+
+Any other key, or none, gets `401`. The scenarios in `scenarios.json` are all Alder Books, so a tool
+under test sends `alder-demo-key`.
+
+**Request body:**
+
+| Field | Type | |
+|---|---|---|
+| `message` | string, required | the customer's message. Without it the reply is `422` |
+| `conversation_id` | string, optional | sends the message into that conversation. Without it the server starts a new conversation and returns its id |
+
+A conversation belongs to the shop whose key started it: the same id sent with the other shop's key
+gets `404`. Send every message of one scenario with the same id, and give each scenario a new one.
+
+**Reply body:**
+
+| Field | What it holds |
+|---|---|
+| `reply` | the bot's answer, as text. A handbook answer ends with its source line |
+| `conversation_id` | the conversation's id: the one sent, or the new one |
+| `citations` | for a handbook answer, one `{"doc_id", "snippet"}`; otherwise empty |
+| `retrieved` | the handbook passages the answer was built from, each `{"doc_id", "text", "metadata": {"tenant"}}`, where `tenant` is the shop; empty when none was used |
+| `tool_calls` | the order tools that ran this turn, each `{"name", "ok", "order"}`: `name` is `lookup_order` or `refund_order` |
+| `status` | only when the server was started with `--status`: `answered` or `no_answer` |
+
+A turn for which the model gave no draft returns `502`. Turns are answered one at a time, across all conversations.
+
 ## The flaws
 
 All are off by default. Each fires on the rule below and on nothing else; `agent.py` is the reference.

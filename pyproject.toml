@@ -140,6 +140,9 @@ fail_under = 90
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+# Configs written for other tools, kept as their author delivered them apart from transport edits
+# (AMBIGUITIES.md there): restyling them would change files that are evidence, not askback code.
+extend-exclude = ["examples/reference-agent/other-tools"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]

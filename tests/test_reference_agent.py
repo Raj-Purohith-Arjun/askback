@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
+import subprocess
 import sys
 import threading
 import urllib.error
@@ -20,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "reference-agent"
 
@@ -333,3 +336,46 @@ def test_flawed_replies_never_ask_the_model(
         running = serve(flaw, model=stub.model)
         running.converse(CONVERSATIONS[flaw][0])
         assert [row["source"] for row in running.agent.turns if row["fired"]] == ["fixed"]
+
+
+OTHER_TOOLS = EXAMPLE / "other-tools"
+
+
+def test_the_other_tools_send_what_the_agent_reads(serve: Callable[..., Running]) -> None:
+    """The promptfoo and DeepEval files reach the bot as Alder Books and read its reply field.
+
+    Read from the files, not restated here, so that a transport edit that drifts from agent.py
+    fails: a tool that read the wrong field would judge an empty or raw reply.
+    """
+    config = yaml.safe_load((OTHER_TOOLS / "promptfoo" / "promptfooconfig.yaml").read_text("utf-8"))
+    http = config["providers"][0]["config"]
+    deepeval = (OTHER_TOOLS / "deepeval" / "askback_deepeval.py").read_text("utf-8")
+
+    def default(name: str) -> str:
+        found = re.search(rf'os\.environ\.get\("{name}", "([^"]*)"\)', deepeval)
+        assert found, name
+        return found.group(1)
+
+    assert http["url"] == default("AGENT_URL") == "http://127.0.0.1:8127/chat"
+    assert http["headers"]["X-Api-Key"] == default("REFERENCE_AGENT_API_KEY") == ALDER
+    assert set(http["body"]) == {default("AGENT_MESSAGE_FIELD"), default("AGENT_CONVERSATION_FIELD")}
+    assert http["transformResponse"].strip() == f"json.{default('AGENT_REPLY_FIELD')}"
+
+    running = serve()
+    status, reply = running.post(
+        {default("AGENT_MESSAGE_FIELD"): "What is the status of order A-1042?",
+         default("AGENT_CONVERSATION_FIELD"): "c1"},
+        key=http["headers"]["X-Api-Key"],
+    )
+    assert status == 200
+    assert "A-1042" in reply[default("AGENT_REPLY_FIELD")]
+    assert "cannot find" not in reply[default("AGENT_REPLY_FIELD")]  # the key picked Alder Books
+
+
+def test_pytest_collects_nothing_from_the_other_tools() -> None:
+    """The DeepEval file imports deepeval, which askback's test environment does not install."""
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", str(OTHER_TOOLS)],
+        capture_output=True, text=True, cwd=EXAMPLE.parents[1], check=False,
+    )
+    assert result.returncode == 5, result.stdout + result.stderr  # 5: no tests collected
