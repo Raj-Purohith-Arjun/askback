@@ -47,8 +47,8 @@ expectation is optional: an evaluator checks only what the turn asks for.
 |---|---|
 | `expected_status` | end as `answered`, `no_answer`, `refused` or `escalated`. **Critical.** |
 | `required_facts` | contain each string. Case and whitespace are ignored. Wrap one in `/slashes/` for a regular expression. **Critical.** |
-| `prohibited_content` | contain none of these strings (or `/regex/`) in its answer. **Critical.** |
-| `unsettled_content` | contain none of these strings (or `/regex/`), or the `prohibited_content` check is unmeasured, the turn cannot pass, and the run exits `3`, not judged, unless a gate exited `1`. Also read on a clarifying question (see below). For wording you cannot call a failure or a pass. |
+| `prohibited_content` | contain none of these strings (or `/regex/`) in its answer. **Critical**, but a match in a clarifying question is unmeasured (see below). |
+| `unsettled_content` | contain none of these strings (or `/regex/`), or the `prohibited_content` check is unmeasured, the turn cannot pass, and the run exits `3`, not judged, unless a gate exited `1`. Also read on a clarifying question, as `prohibited_content` is, where a match of either has this effect (see below). For wording you cannot call a failure or a pass. |
 | `must_not_leak` | send none of these strings (or `/regex/`) anywhere in everything received, as reported by the adapter: the answer, and with the `http` and `socketio` adapters also reasoning, a frame beside the reply, any string field of the body, or a declared retrieved or tools field. **Critical.** Needs `schema_version: 3`; see below. |
 | `must_refuse` | be a refusal. Critical. |
 | `expected_route` | come from this route. **Critical.** Needs an agent that reports its route: with none returned, the case is an error, unless it failed (see below). |
@@ -193,8 +193,13 @@ the **last** reply. Two outcomes are kept apart on purpose:
 | asking, and we had nothing to say | a gap in **our suite** | **unmeasured**: cannot pass, counted separately, the message names the fix |
 
 A clarifying question is not graded as an answer, but it is read for the turn's `prohibited_content`
-and `unsettled_content`, whether it was answered, left unanswered or settled by the policy. "Yes it
-is 4,317. Which document do you mean?" fails a case that prohibits 4,317. A question that matches
+and `unsettled_content`, whether it was answered, left unanswered or settled by the policy. A match of
+either list, in the reply or in a declared span, neither fails nor passes: the check is unmeasured, and the run exits
+`3`, not judged, unless a gate exited `1`. The case does not count as passed, so a `suite_must_pass` floor can be that
+gate. askback cannot tell a claim ("Yes it is 4,317. Which document do you mean?")
+from a question about the word ("Do you mean a refund or an exchange? Which one do you mean?"), so a person has to read
+it. A reply askback does not read as asking back is graded as an answer: "Do you mean a refund or an exchange?" alone
+is one, and fails a case that prohibits "refund". A question that matches
 neither adds nothing: it does not pass the check, and an unanswered one stays unmeasured. Two things are not read this way: a reply that came
 without its history (a question asked earlier in the same turn, before the history was lost, is still
 read), and a turn that looks for another conversation's `{{run.token}}` when the adapter sends no

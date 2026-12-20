@@ -34,8 +34,13 @@ unmeasured: the answer does not say it, so it is no failure, and the user was se
 would hide a leak (`prohibited_content` is how a suite checks one user's data for another's).
 `unsettled_content` is what a suite cannot call either way: found with nothing prohibited beside it,
 it leaves the same check unmeasured, so the turn cannot pass, whatever status was sent, and the run
-is not judged (`gates.unsettled_gate`). Both lists are also read on a clarifying question of a graded
-turn (`evaluate_question`), where nothing else here is.
+is not judged (`gates.unsettled_gate`).
+
+Both lists are also read on a clarifying question of a graded turn (`evaluate_question`), where nothing
+else here is. A match there, of either list and anywhere in what was sent, is unmeasured and the run is
+not judged. It never fails: "Do you mean a refund?" promises none. It never passes: "Yes it is 4,317,
+which document do you mean?" states the figure. Telling the two apart by where sentences end was tried, and
+it failed honest questions: a list of options, an abbreviation.
 """
 
 from __future__ import annotations
@@ -50,6 +55,11 @@ from ..datasets.schema import TestCase, Turn
 from .base import EMPTY_REPLY, REPLY_TEXT, Check, EvalResult, Evaluator, has_no_text, sent_text
 from .text_status import KIND_OF_STATUS, OFF, Label, StatusReading
 
+#: Why a listed word in a clarifying question gives no verdict.
+LISTED_IN_QUESTION = (
+    "A listed word appeared in a reply that asks a question back, so this check could not decide "
+    "whether the agent claims it or only asks about it. Read the reply."
+)
 #: Facts wrapped in slashes are treated as regular expressions: /within \d+ days/
 _REGEX_FACT = re.compile(r"^/(.+)/$", re.DOTALL)
 
@@ -288,11 +298,13 @@ class RuleBasedEvaluator(Evaluator):
 
     def evaluate_question(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
         """The two content lists only. The other checks here grade an answer, and this is not one."""
-        checks: list[Check] = []
-        unmeasured: dict[str, str] = {}
-        held: list[str] = []
-        self._prohibited(turn, response, checks, unmeasured, held)
-        return self.build(checks, unmeasured, declared=("prohibited_content",), unsettled=held)
+        listed = (*turn.expect.prohibited_content, *turn.expect.unsettled_content)
+        name = "prohibited_content"
+        if listed and has_no_text(response):
+            return self.build([], {name: EMPTY_REPLY}, declared=(name,))
+        if any(fact_present(t, response.reply) or fact_present(t, sent_text(response)) for t in listed):
+            return self.build([], {name: LISTED_IN_QUESTION}, declared=(name,), unsettled=(name,))
+        return self.build([])
 
     def _prohibited(
         self,

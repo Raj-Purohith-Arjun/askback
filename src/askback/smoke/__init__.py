@@ -98,7 +98,7 @@ def _unlock(case: CaseResult, why: str) -> str:
                     f"Missing: a reported handoff. The agent's status was {case.status!r}, not "
                     "'escalated'. No config key is missing: the status was read."
                 )
-            if "unsettled_content" in result.unmeasured.get(name, ""):
+            if name in result.unsettled:
                 return "No config key is missing: the words sent settle nothing. Read the reply."
             if name.endswith("_enabled"):
                 return (

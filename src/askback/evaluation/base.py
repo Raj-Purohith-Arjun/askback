@@ -184,9 +184,9 @@ class EvalResult:
     #: A measured failure anywhere in the case outranks it: the case reads fail. An empty list
     #: the agent did send is input, and is graded.
     declared_absent: list[str] = field(default_factory=list)
-    #: The checks in `unmeasured` that met the suite's `unsettled_content`: words that may be the
-    #: failure the case looks for. A run that holds one is not judged (`gates.unsettled_gate`). Named
-    #: here and not read from the reason, which `metrics_only` withholds.
+    #: The checks in `unmeasured` that met words that may be the failure the case looks for: the
+    #: suite's `unsettled_content`, or any word it lists in a reply that asks a question back. A run that
+    #: holds one is not judged (`gates.unsettled_gate`). Named here and not read from the reason, which `metrics_only` withholds.
     unsettled: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -368,8 +368,8 @@ class Evaluator(ABC):
         checks the case wrote an expectation for; those of them in `unmeasured` hold the
         turn at unmeasured (see `EvalResult.declared_unmeasured`). `absent` names declared
         checks in `unmeasured` whose input the agent never sent; those make the turn an
-        error instead (see `EvalResult.declared_absent`). `unsettled` names those that met the
-        suite's `unsettled_content` (see `EvalResult.unsettled`).
+        error instead (see `EvalResult.declared_absent`). `unsettled` names those that met
+        words that may be a failure (see `EvalResult.unsettled`).
         """
         gaps = dict(unmeasured or {})
         missing = [name for name in gaps if name in absent]

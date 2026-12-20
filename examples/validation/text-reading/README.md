@@ -111,7 +111,9 @@ figure for it when the reply holds no known decline. The term path has the same 
 
 ## `closing-questions.yaml`, part 1: measured 2026-12-20
 
-The predictions are in the file and are not edited.
+The predictions are in the file and are not edited. Later the same day it was decided that a listed word in
+a clarifying question is unmeasured, never a failure, because failing on it also failed honest questions. The
+file holds that beside each prediction as `decided`; the table below is the first measurement, before it.
 
 | Measured | Predicted | Observed |
 |---|---|---|

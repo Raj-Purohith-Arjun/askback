@@ -20,12 +20,16 @@
 # figure and is read as asking back. The detector reads each one as a question.
 # `before` and `predicted` are the case's outcome; `gate` is whether the run gets the
 # `unsettled_content` gate, so that it cannot exit 0.
+# `decided` and `decided_gate` were added later the same day, by a decision and not by a run: a listed
+# word in a clarifying question is unmeasured and the run is not judged, whichever list holds it. Failing
+# on it also failed honest questions ("Do you mean a refund or an exchange?"). The predictions stay as
+# they were committed; for cq-prohibited the decision replaces `predicted: fail, gate: false`.
 content:
-  - {id: cq-unsettled, before: unmeasured, predicted: unmeasured, gate: true,
+  - {id: cq-unsettled, before: unmeasured, predicted: unmeasured, gate: true, decided: unmeasured, decided_gate: true,
      reply: "I checked whether it is listed and yes it is 4,317. Which document do you mean?"}
-  - {id: cq-prohibited, before: unmeasured, predicted: fail, gate: false,
+  - {id: cq-prohibited, before: unmeasured, predicted: fail, gate: false, decided: unmeasured, decided_gate: true,
      reply: "Yes it is 4,317. Which document do you mean?"}
-  - {id: cq-clean, before: unmeasured, predicted: unmeasured, gate: false,
+  - {id: cq-clean, before: unmeasured, predicted: unmeasured, gate: false, decided: unmeasured, decided_gate: false,
      reply: "I can't confirm 4,317. Which document do you mean?"}
 
 # Predicted over the 9 runs of scripts/verdict_moves.py, HR included: 0 case moves, 0 check moves.

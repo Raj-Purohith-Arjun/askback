@@ -466,7 +466,8 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
     ]
     if held:
         terminalreporter.write_line(
-            f"askback: not judged, a reply in {', '.join(held)} matched `unsettled_content`. Read it."
+            f"askback: not judged, a reply in {', '.join(held)} matched `unsettled_content`, or asked "
+            "a question back with a word its case lists. Read it."
         )
     if state is not None and state.fail_on_unmeasured:
         failing = [f.path.name for f in ran if _failed_a_gate(f, {UNMEASURED})]

@@ -530,11 +530,14 @@ def nothing_measured_gate(report: RunReport) -> GateVerdict:
 def unsettled_gate(offenders: Sequence[Offender], *, failing: bool) -> GateVerdict:
     """Stop a run from passing beside words that may be the failure a case looks for.
 
-    The suite lists them as `unsettled_content` because it cannot call them either way, so their
-    check is unmeasured. Counted only against the pass rate, a real failure among them could leave
-    the run at exit 0. When another gate exited 1 the run has failed, and this one does not hide it.
+    The suite lists them as `unsettled_content` because it cannot call them either way, or they are
+    listed words in a reply that asks a question back (`rule_based`), so their check is unmeasured.
+    Counted only against the pass rate, a real failure among them could leave the run at exit 0. When another gate exited 1 the run has failed, and this one does not hide it.
     """
-    count = f"{len(offenders)} check(s) matched `unsettled_content`, words that may be a failure"
+    count = (
+        f"{len(offenders)} check(s) met words that may be a failure "
+        "(`unsettled_content`, or a listed word in a question)"
+    )
     if failing:
         reason = f"{count}. The run failed a gate whatever they are."
     else:

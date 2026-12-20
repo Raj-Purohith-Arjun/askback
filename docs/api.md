@@ -89,8 +89,9 @@ A run whose config still lists names under `agent.unconfirmed` cannot pass. It g
 `unconfirmed_config` gate: exit `3` when no other gate exited `1`, exit `1` when another gate exited `1`.
 `RunReport.unconfirmed` holds the names.
 
-A run in which the reply on a graded turn, or a clarifying question on one, matched the case's
-`unsettled_content`, and nothing the case prohibits, cannot pass either. It gets an `unsettled_content` gate with the same two exit codes, listing the
+A run in which the reply on a graded turn matched the case's `unsettled_content`, and nothing the case
+prohibits, cannot pass either. Nor can one in which a clarifying question on a graded turn matched
+`unsettled_content` or `prohibited_content`. It gets an `unsettled_content` gate with the same two exit codes, listing the
 cases to read. A reply left unmeasured because its history was not carried raises no such gate, though a
 clarifying question asked earlier in that turn can. Nor does a turn left unmeasured because no conversation
 id was sent for a check on another conversation.

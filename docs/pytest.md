@@ -116,7 +116,8 @@ It is the same gate as `askback eval --fail-on-unmeasured` and
 `gate(fail_on_unmeasured=True)` (both added in 0.2.1).
 
 One kind of unmeasured check fails the session without the flag: a reply, on a graded
-turn, that matched the case's `unsettled_content`, which may be the failure the case looks for.
+turn, that matched the case's `unsettled_content`, or a clarifying question that matched that or its
+`prohibited_content`. Either may be the failure the case looks for.
 
 The flag is **off by default**, because unmeasured is often expected: an agent that does not
 return retrieved passages leaves every grounding check unmeasured, and that is a fact about

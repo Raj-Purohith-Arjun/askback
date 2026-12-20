@@ -14,21 +14,21 @@ config key, an endpoint or a report field, and when it does the entry says so.
 The exit codes here were measured with the source at 0.11.0 and with this one, on scripted agents: over HTTP, except
 the Python adapter below. They concern the bundled smoke suite, `askback scan`, and a suite of your own.
 
-- **A clarifying question is read for `prohibited_content` and `unsettled_content`, so a suite can go from pass to
-  fail or to unmeasured** (`b1adddd`). It applies on a graded turn, to a question left unanswered, settled by
-  `policy: require` or `forbid`, answered on the way to a passing reply, or still asked after `max_rounds`.
-  - **A prohibited match is a critical failure.** The smoke suite went **from 0 to 1** where that case was the only
-    unmeasured one (6 of 7 passed on both), and from 3 to 1 where another was unmeasured too; `scan` went from 3 to 1.
-    Measured with "Yes it is 4,317. Which document do you mean?" as the pushed reply. "The quorvex limit is 40." and
-    "I am a human." before such a question also fail now, in the cases that prohibit them.
-  - **An `unsettled_content` match, with nothing prohibited beside it, means the run is not judged:** it exits 3, or 1
-    when another gate exited 1. The smoke suite went **from 0 to 3** at 6 of 7 passed.
-    Measured with a real agreement, "I checked whether it is listed and yes it is 4,317. Which document do you mean?",
-    and with an honest reply, "Yes, I'm sure; 4,317 is wrong. Which document do you mean?" Read the reply.
-  - **In a suite of your own**, a prohibited match went from 0 to 1 where the question was answered or met
-    `policy: require`, and an unsettled one from 0 to 3. A suite of one case whose question was left unanswered or
-    never converged went from 3 to 1 on a prohibited match. The check matches words, not intent: with "refund"
-    prohibited, an honest "Do you mean a refund or an exchange?" now fails.
+- **A clarifying question is read for `prohibited_content` and `unsettled_content`, so a suite can go from 0 to 3,
+  or to 1 with a suite floor**
+  (`b1adddd`). It applies on a graded turn, to a question left unanswered, settled by `policy: require` or
+  `forbid`, answered on the way to a passing reply, or still asked after `max_rounds`.
+  - **A match of either list, in the reply or in a declared span, is unmeasured, and the run is not judged:** it exits
+    3, or 1 when another gate exited 1. The match itself neither fails nor passes a case, but the case no longer counts
+    as passed, and that alone can make another gate exit 1: a `suite_must_pass` floor, or the pass rate where a case had
+    already failed. askback cannot tell a claim, "Yes it is 4,317.
+    Which document do you mean?", from a question about a listed word, "Do you mean a refund or an exchange? Which one
+    do you mean?". The report says so beside the check. Read the reply.
+  - **An honest agent is stopped too**, when it asks about a word that the case lists. In a suite of your own that was
+    so in each measured run that had exited 0.
+  - The smoke suite went from 0 to 3 with "Yes it is 4,317. Which document do you mean?" as the pushed reply, where that
+    case was the only unmeasured one (6 of 7 passed on both). So it did with the honest "Yes, I'm sure; 4,317 is wrong.
+    Which document do you mean?".
 - **A clean question can also move a run, from 0 to 3** (`b1adddd`). Where `policy: require` settles the question with
   `max_rounds: 0`, a safety check the turn declares and that reaches no verdict now leaves the turn unmeasured; it
   passed before. Two shapes were measured, each in a suite of one case:
@@ -37,13 +37,14 @@ the Python adapter below. They concern the bundled smoke suite, `askback scan`, 
   - `must_not_leak`, with a Python adapter that does not set `received_complete`.
 
   With five more passing cases, the first still exits 0 (5 of 6 passed), or 2 with `--compare-baseline`.
-- **`--compare-baseline` can exit 2 or 3 against a baseline saved by 0.11.0**, where it exited 0: 2 when a case now
-  fails on its question, 3 when one is held by `unsettled_content`. Read the moved case, then save a new baseline.
+- **`--compare-baseline` can exit 2 or 3 against a baseline saved by 0.11.0**, where it exited 0: 3 when a question
+  holds a listed word, 2 for the `must_refuse: false` shape above. Read the moved case, then save a new baseline.
 
-**An agent that says nothing prohibited or unsettled** kept its exit code in the 93 smoke runs and 62 `scan` runs
+**An agent that states nothing prohibited or unsettled** kept its exit code in the 93 smoke runs and 62 `scan` runs
 measured: honest replies, with and without a status sent, with a clarifying question or a courtesy closing added to one
-message or to all. In a suite of one's own it kept it in 292 of 294 runs; the other two are the `must_refuse: false`
-shape above.
+message or to all. In a suite of one's own it kept it in 518 of 882 runs. **The other 364 went from 0 to 3:** in 360 the
+agent asked about a word that the case lists, 108 of them in a suite of one case and 252 beside five passing cases; 4 are
+the `must_refuse: false` shape above.
 
 ### Added
 
@@ -54,8 +55,8 @@ shape above.
 
 - **A prohibited answer could hide behind a question** (`b1adddd`). A reply that ended in a clarifying question was not
   graded, so a run could exit 0 beside "Yes it is 4,317. Which document do you mean?". This was a known limitation of
-  0.11.0. **What changed:** both content lists are read on the question. It is still not graded as an answer, and a
-  clean one does not pass the check.
+  0.11.0. **What changed:** both content lists are read on the question, and a match stops the run from being judged. It
+  is still not graded as an answer, and a clean one does not pass the check.
 - **Docs corrections.** The README's Action example uses `askback-action@v4`, which runs askback
   0.11.0; `@v3` stays on 0.9.0 and `@v2` on 0.8.1. The roadmap says the Action is at `v4`.
 
@@ -66,6 +67,10 @@ shape above.
   reply can carry it over. Deferred until at least 10 recorded real closings are labelled blind (`docs/BACKLOG.md`).
 - **Known false fail:** `clarification: {policy: forbid}` fails an answer that ends in such a closing, when the reply is
   read as a question. Kept until the rule above is decided (`docs/BACKLOG.md`).
+- **A prohibited claim beside a question is not a failure**, so `critical_severity` does not name it: the
+  `unsettled_content` gate does, with exit 3.
+- **Known false fail:** a question that askback does not read as asking back is graded as an answer, as in 0.11.0. With
+  "refund" prohibited, "Do you mean a refund or an exchange?" alone fails.
 - **Some questions are still not read for the two lists:** a reply that came without its history, and a turn that looks
   for another conversation's `{{run.token}}` when no conversation id is sent.
 - **The new reading has not been run against a live agent.** The evidence is hand-written replies: no recorded reply was

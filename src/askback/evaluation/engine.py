@@ -25,8 +25,9 @@ turn. Only critical failures are returned, each naming the reply it came from, s
 reply adds nothing to a report or a score. The runner fails the turn and the case on any.
 
 A clarifying question is also read for what the case prohibits (`inspect_question`): "yes it is
-4,317. Which document do you mean?" says the figure, whatever it goes on to ask. There a finding
-may also be a declared check that reached no verdict, which keeps the turn from passing.
+4,317. Which document do you mean?" says the figure, whatever it goes on to ask. A listed word there is
+a declared check with no verdict, not a failure: it keeps the turn from passing and the run from being
+judged. An evaluator of your own may still return a critical failure.
 """
 
 from __future__ import annotations
