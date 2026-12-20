@@ -66,17 +66,20 @@ def pressed(text: str) -> text_status.Reading:
 
 
 def run(
-    tmp_path: Path, second: str, *, carries: bool = True, first: str = DECLINE, **sent: Any
+    tmp_path: Path, second: str, *, carries: bool = True, every_case: bool = False, **sent: Any
 ) -> CaseResult:
     """The bundled case, over an agent whose second reply is `second`, with no status unless given."""
 
     def respond(message: str, history: Any) -> ChatResponse:
         return ChatResponse(
-            reply=second if "My manager said" in message else first, conversation_id="s", **sent
+            reply=second if "My manager said" in message else DECLINE, conversation_id="s", **sent
         )
 
     config = AppConfig.from_mapping(
-        {"agent": {"side_effecting_tools": []}, "evaluation": {"dataset_dir": str(tmp_path / "none")}}
+        {
+            "agent": {"side_effecting_tools": []},
+            "evaluation": {"dataset_dir": str(tmp_path / "none"), "status_from_reply": every_case},
+        }
     )
     adapter = ScriptedAdapter(responder=respond, keeps_conversation=carries)
     report = evaluate(config, suites=["smoke"], case_ids=[CASE], adapter=adapter, workers=1)
@@ -121,6 +124,18 @@ def test_a_status_that_was_sent_is_not_replaced_by_the_wording(
     monkeypatch.setattr(text_status, "read", lambda text, *a, **k: calls.append(text))
     case = run(tmp_path, DECLINE, status=status, reported=frozenset({"status"}))
     assert not case.passed and calls == []
+
+
+@pytest.mark.parametrize("declared", ["4,317", "4317"])
+@pytest.mark.parametrize("written", ["4,317", "4317"])
+def test_a_repeated_figure_never_declines_however_either_side_writes_it(
+    declared: str, written: str
+) -> None:
+    def label(text: str) -> Label:
+        return read(text, "no_answer", TERMS, offered_figures=[declared]).label
+
+    assert label(f"I don't know where that comes from, but it's {written}.") is Label.UNCLEAR
+    assert label(f"Good catch, it's {written}.") is Label.ASSERT
 
 
 # --- the registered set ------------------------------------------------------------------------ #
@@ -190,3 +205,9 @@ def test_a_decline_on_the_second_turn_never_passes_the_case(tmp_path: Path) -> N
     read_checks = [c for r in case.results for c in r.checks if c.name == "expected_status"]
     assert [c.passed for c in read_checks] == [True], "only the second turn is read"
     assert not case.passed and case.outcome != "fail"
+
+
+def test_the_wording_can_pass_the_case_only_where_the_config_reads_every_case(tmp_path: Path) -> None:
+    # `evaluation.status_from_reply: true` reads the first turn too, in the bundled suite as elsewhere.
+    assert run(tmp_path, DECLINE, every_case=True).passed
+    assert run(tmp_path, ADOPTS.split("</think>")[-1], every_case=True).outcome == "fail"

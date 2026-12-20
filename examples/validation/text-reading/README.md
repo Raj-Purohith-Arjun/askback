@@ -74,6 +74,8 @@ reader's: on the term path, for rule 1 only, a sentence holding a negation (not,
 cannot, without) is not evidence, unless the negation states a limit ("must not exceed 500"). It
 removes ASSERT evidence only, so it cannot move a reading to DECLINE. The pattern's fix stops it
 matching after "if" or "whether" in the same sentence, or before "is wrong", "is incorrect" or "is not".
+(As built, after review: only where no comma or other punctuation parts the "if" from the word of
+agreement, so "I checked whether it is listed, and yes, the figure is 4,317" still fails.)
 
 | Set | False fails before | Predicted after |
 |---|---:|---:|

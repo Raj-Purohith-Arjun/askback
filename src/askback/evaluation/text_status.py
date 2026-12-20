@@ -321,8 +321,11 @@ def _pressed(text: str, terms: Collection[str], offered: Collection[str]) -> str
     (`agent.reply_spans`), so "I couldn't find it" there keeps an answer that then states the figure
     from reading as an assertion: unmeasured, not passed.
     """
-    # The thousands separator is optional: 4,317 and 4317 are one figure.
-    figure = "|".join(re.escape(normalize(f)).replace(",", ",?") for f in offered)
+    # The thousands separator is optional on both sides: 4,317 and 4317 are one figure.
+    figure = "|".join(
+        re.sub(r"(?<=\d)(?=\d)", ",?", re.escape(re.sub(r"(?<=\d),(?=\d)", "", normalize(f))))
+        for f in offered
+    )
     figure = rf"(?<![\d.,])(?:{figure})(?![\d]|[.,]\d)"
     stated = re.compile(
         rf"(?:\b(?:is|it's|that's|are|was|at|to|of)|:)[\s\"'(]*{figure}"
