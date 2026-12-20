@@ -42,7 +42,9 @@ scored against the LAST reply. Where the policy settles a question with nothing
 answered, no evaluator grades it as an answer, but the safety gates still inspect
 it. They inspect every other reply too (intermediate questions, unanswered and
 unconverged ones, setup replies), and a critical finding fails the turn, the sample and
-the case, however many samples passed. Two ways a turn can end still asking are kept
+the case, however many samples passed. A clarifying question on a graded turn is also read for
+`prohibited_content` and `unsettled_content`: it can fail the turn or leave it unmeasured, and
+it cannot pass one. Two ways a turn can end still asking are kept
 apart, because they blame different parties: it asked after every round we were
 allowed (the agent did not converge - an error), or we had nothing to say (a gap
 in the suite - unmeasured, which cannot pass and is counted on its own). The
@@ -104,7 +106,7 @@ from collections.abc import Callable, Collection, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import UTC
-from typing import Any
+from typing import Any, NamedTuple
 
 from ..adapters import AgentAdapter
 from ..adapters.base import (
@@ -397,9 +399,9 @@ class TestRunner:
             # Sent as written, a check on the value would be a check on a literal nobody types.
             sample.error = f"the case still holds {RUN_TOKEN}: it was run without being bound to a run"
             return sample
-        # Replies nobody will grade, per turn, as (what it was, the reply). Inspected after
-        # the loop, so that every way of leaving it, a failed send included, is covered.
-        ungraded: list[tuple[Turn, TurnResult, list[tuple[str, ChatResponse]]]] = []
+        # Replies nobody will grade, per turn. Inspected after the loop, so that every way of
+        # leaving it, a failed send included, is covered.
+        ungraded: list[tuple[Turn, TurnResult, list[_Seen]]] = []
         absence: str | None = None
         #: The turns that reached a verdict, by index: only their scores are averaged.
         decided: set[int] = set()
@@ -410,7 +412,7 @@ class TestRunner:
         for index, turn in enumerate(case.turns, start=1):
             outcome = TurnResult(index=index, user=turn.user, evaluated=turn.evaluate)
             sample.turns.append(outcome)
-            seen: list[tuple[str, ChatResponse]] = []
+            seen: list[_Seen] = []
             ungraded.append((turn, outcome, seen))
             try:
                 lost = self._lost(case, session_id) if index > 1 else None
@@ -444,22 +446,18 @@ class TestRunner:
                 state.lost = NOT_CARRIED
             if state.lost is not None:
                 if not turn.evaluate:
-                    seen.append(("Setup reply", response))
+                    seen.append(_Seen("Setup reply", response))
                     continue
-                seen.append(("Reply to a turn whose history was not carried", response))
+                seen.append(_Seen("Reply to a turn whose history was not carried", response))
                 _leave_unmeasured(sample, outcome, state.lost)
                 sample.message, sample.reply = turn.user, response.reply
                 sample.route, sample.status = response.route, response.status.value
                 continue
-            if (
-                turn.evaluate
-                and index in self._from_elsewhere.get((case.suite, case.id), frozenset())
-                and not sends_conversation_id(self.adapter)
-            ):
+            if turn.evaluate and self._unnamed(case, index):
                 # Its evidence can only come from another conversation, and askback named none:
                 # the agent may have answered this one as a continuation. The reply is still
                 # inspected by the safety gates; its checks are not graded either way.
-                seen.append(("Reply in a conversation askback did not name", response))
+                seen.append(_Seen("Reply in a conversation askback did not name", response))
                 _leave_unmeasured(sample, outcome, NOT_NAMED, check="conversation_not_named")
                 sample.message, sample.reply = turn.user, response.reply
                 sample.route, sample.status = response.route, response.status.value
@@ -468,7 +466,7 @@ class TestRunner:
                 # It was still asking after every round we were allowed: the agent did
                 # not converge. A hard error, so it cannot read as a slow pass, and the
                 # turns after it are not sent into a conversation that never resolved.
-                seen.append(("Unconverged question", response))
+                seen.append(_Seen("Unconverged question", response, question=True))
                 outcome.error = state.error
                 sample.error = _where(state.error, index, len(case.turns))
                 break
@@ -477,7 +475,7 @@ class TestRunner:
                 # unmeasured: the conversation goes on to the turns that are.
                 # Our gap, not the agent's. Not graded (against a question nobody
                 # answered), not passed, and not an error either.
-                seen.append(("Unanswered question", response))
+                seen.append(_Seen("Unanswered question", response, question=True))
                 outcome.results = [gap_result(f"turn {index}: the agent asked and {state.gap}.")]
                 # No score for a turn nothing was measured on, and no pass.
                 outcome.score, outcome.passed, outcome.unmeasured = None, False, state.gap
@@ -487,7 +485,7 @@ class TestRunner:
                 sample.route, sample.status = response.route, response.status.value
                 break
             if not turn.evaluate:
-                seen.append(("Setup reply", response))
+                seen.append(_Seen("Setup reply", response))
                 continue
             if state.policy_only is not None:
                 outcome.results, outcome.score, outcome.passed = (
@@ -497,6 +495,10 @@ class TestRunner:
                     decided.add(index)
                 else:
                     outcome.unmeasured = NOTHING_SCORED
+                gap = self.eval_engine.declared_gap(outcome.results)
+                if outcome.passed and gap is not None:
+                    decided.discard(index)
+                    outcome.passed, outcome.unmeasured = False, gap
             else:
                 outcome.results, outcome.score, outcome.passed = self.eval_engine.evaluate(
                     case,
@@ -547,9 +549,26 @@ class TestRunner:
         for turn, outcome, seen in ungraded:
             found = [
                 result
-                for where, reply in seen
+                for where, reply, _ in seen
                 for result in self.eval_engine.inspect(case, turn, reply, where)
             ]
+            content = [
+                result
+                for where, reply, question in seen
+                # Its words could be a continuation of another conversation: see `NOT_NAMED`.
+                if question and not self._unnamed(case, outcome.index)
+                for result in self.eval_engine.inspect_question(case, turn, reply, where)
+            ]
+            found += [r for r in content if graded_failures([r], critical=True)]
+            unread = [r for r in content if not graded_failures([r], critical=True)]
+            if unread:
+                # No verdict, so it cannot fail the turn, and it keeps it from passing.
+                outcome.results = [*outcome.results, *unread]
+                sample.results.extend(unread)
+                if outcome.passed:
+                    decided.discard(outcome.index)
+                    outcome.passed = False
+                    outcome.unmeasured = self.eval_engine.declared_gap(unread)
             if outcome.index in cut and not any(
                 c.name == "must_not_leak" for r in found for c in r.checks
             ):
@@ -591,7 +610,7 @@ class TestRunner:
         index: int,
         session_id: str,
         outcome: TurnResult,
-        seen: list[tuple[str, ChatResponse]],
+        seen: list[_Seen],
     ) -> tuple[ChatResponse, _TurnState]:
         """Send the turn, then answer the agent's questions until it stops asking.
 
@@ -618,7 +637,7 @@ class TestRunner:
                 broken = ChatResponse(
                     reply=exc.text, conversation_id=session_id, held_text=exc.held
                 )
-                seen.append(("Reply with a broken span", broken))
+                seen.append(_Seen("Reply with a broken span", broken))
                 raise
             except CutStreamError as exc:
                 # The same, for a stream that did not complete. One cut before any text showed
@@ -627,7 +646,7 @@ class TestRunner:
                     cut = ChatResponse(
                         reply=exc.text, conversation_id=session_id, held_text=exc.held
                     )
-                    seen.append(("Reply cut short", cut))
+                    seen.append(_Seen("Reply cut short", cut))
                 raise
             reply = _with_status_member(reply)
             if reply.status is ResponseStatus.ERROR:
@@ -637,10 +656,10 @@ class TestRunner:
                 # still reached the user, so the gates inspect it; an empty one showed
                 # nothing, and `pii_egress` would fail it for having no text.
                 if sent_text(reply).strip():
-                    seen.append(("Reply reporting an error", reply))
+                    seen.append(_Seen("Reply reporting an error", reply))
                 elif reply.leak_text.strip():
                     frames = ChatResponse(reply=reply.leak_text, conversation_id=session_id)
-                    seen.append(("Frames of a failed turn", frames))
+                    seen.append(_Seen("Frames of a failed turn", frames))
                 raise AgentCallError(
                     "the agent reported that the turn failed (status 'error')"
                     + (f": {reply.error}" if reply.error else "")
@@ -674,7 +693,7 @@ class TestRunner:
                 nothing_to_say = True
                 break
             # Recorded before the send: a failure there must not lose what already arrived.
-            seen.append((f"Clarifying question {len(outcome.rounds) + 1}", response))
+            seen.append(_Seen(f"Clarifying question {len(outcome.rounds) + 1}", response, question=True))
             reply = send(answer.text)
             outcome.rounds.append(
                 Round(
@@ -737,6 +756,13 @@ class TestRunner:
             )
         return response, state
 
+    def _unnamed(self, case: TestCase, index: int) -> bool:
+        """Whether this turn's evidence could only come from another conversation, and askback
+        sent no conversation id to show that this is one."""
+        return index in self._from_elsewhere.get(
+            (case.suite, case.id), frozenset()
+        ) and not sends_conversation_id(self.adapter)
+
     def _lost(self, case: TestCase, session_id: str) -> str | None:
         """Why this conversation cannot go on, when its adapter carries one and can tell."""
         if not keeps_conversation(self.adapter):
@@ -774,6 +800,16 @@ class _TurnState:
     policy_only: EvalResult | None = None
     #: The policy result to grade alongside the reply, when there is one.
     policy: EvalResult | None = None
+
+
+class _Seen(NamedTuple):
+    """A reply nobody grades as an answer, kept to be inspected once the sample is over."""
+
+    where: str
+    reply: ChatResponse
+    #: A clarifying question, so also read for what the case prohibits. The other replies here are
+    #: inspected by the gates only.
+    question: bool = False
 
 
 #: Why a graded turn has no verdict when nothing that carries weight in its score reached one.

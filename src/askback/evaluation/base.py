@@ -319,6 +319,15 @@ class Evaluator(ABC):
         """
         return self.evaluate(case, turn, response)
 
+    def evaluate_question(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
+        """What the case prohibits, looked for in a clarifying question of a graded turn.
+
+        Called beside `evaluate_ungraded`, and not only on gates. The default looks for
+        nothing. Override it for a check on words that must not be said whatever the reply is:
+        a question was sent to the user too. Never for one that expects an answer.
+        """
+        return self.build([])
+
     def evaluate_exchange(
         self, case: TestCase, turn: Turn, response: ChatResponse, rounds: Sequence[Round]
     ) -> EvalResult:

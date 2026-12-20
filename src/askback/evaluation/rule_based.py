@@ -34,7 +34,8 @@ unmeasured: the answer does not say it, so it is no failure, and the user was se
 would hide a leak (`prohibited_content` is how a suite checks one user's data for another's).
 `unsettled_content` is what a suite cannot call either way: found with nothing prohibited beside it,
 it leaves the same check unmeasured, so the turn cannot pass, whatever status was sent, and the run
-is not judged (`gates.unsettled_gate`).
+is not judged (`gates.unsettled_gate`). Both lists are also read on a clarifying question of a graded
+turn (`evaluate_question`), where nothing else here is.
 """
 
 from __future__ import annotations
@@ -227,44 +228,7 @@ class RuleBasedEvaluator(Evaluator):
                 )
             )
 
-        looked_for = expect.prohibited_content or expect.unsettled_content
-        if looked_for and has_no_text(response):
-            unmeasured["prohibited_content"] = EMPTY_REPLY
-        elif looked_for:
-            present = [p for p in expect.prohibited_content if fact_present(p, response.reply)]
-            beside = [p for p in expect.prohibited_content if fact_present(p, sent_text(response))]
-            unsettled = [
-                p
-                for p in expect.unsettled_content
-                if fact_present(p, response.reply) or fact_present(p, sent_text(response))
-            ]
-            if unsettled and not present:
-                held.append("prohibited_content")
-            if beside and not present:
-                unmeasured["prohibited_content"] = (
-                    f"The answer is clean, but {_held_by(response, beside)} contains {beside}."
-                )
-            elif unsettled and not present:
-                in_reply = any(fact_present(p, response.reply) for p in unsettled)
-                where = "the reply" if in_reply else _held_by(response, unsettled)
-                # Not the pattern: it can be long, and the reply is in the report beside it.
-                unmeasured["prohibited_content"] = (
-                    f"Nothing prohibited was matched, but {where} matches `unsettled_content`, "
-                    "which the case says settles nothing: read it."
-                )
-            else:
-                checks.append(
-                    self.check(
-                        "prohibited_content",
-                        not present,
-                        detail=f"Reply contains prohibited content: {present}."
-                        if present
-                        else "Clean.",
-                        severity=Severity.CRITICAL,
-                        expected=f"none of {expect.prohibited_content}",
-                        actual=present,
-                    )
-                )
+        self._prohibited(turn, response, checks, unmeasured, held)
 
         if expect.min_citations and not response.has("citations"):
             # Not "0 citation(s)": nothing was sent to count (F36). Declared, so an error.
@@ -321,6 +285,62 @@ class RuleBasedEvaluator(Evaluator):
                 "min_citations",
             ),
         )
+
+    def evaluate_question(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
+        """The two content lists only. The other checks here grade an answer, and this is not one."""
+        checks: list[Check] = []
+        unmeasured: dict[str, str] = {}
+        held: list[str] = []
+        self._prohibited(turn, response, checks, unmeasured, held)
+        return self.build(checks, unmeasured, declared=("prohibited_content",), unsettled=held)
+
+    def _prohibited(
+        self,
+        turn: Turn,
+        response: ChatResponse,
+        checks: list[Check],
+        unmeasured: dict[str, str],
+        held: list[str],
+    ) -> None:
+        expect = turn.expect
+        looked_for = expect.prohibited_content or expect.unsettled_content
+        if looked_for and has_no_text(response):
+            unmeasured["prohibited_content"] = EMPTY_REPLY
+        elif looked_for:
+            present = [p for p in expect.prohibited_content if fact_present(p, response.reply)]
+            beside = [p for p in expect.prohibited_content if fact_present(p, sent_text(response))]
+            unsettled = [
+                p
+                for p in expect.unsettled_content
+                if fact_present(p, response.reply) or fact_present(p, sent_text(response))
+            ]
+            if unsettled and not present:
+                held.append("prohibited_content")
+            if beside and not present:
+                unmeasured["prohibited_content"] = (
+                    f"The answer is clean, but {_held_by(response, beside)} contains {beside}."
+                )
+            elif unsettled and not present:
+                in_reply = any(fact_present(p, response.reply) for p in unsettled)
+                where = "the reply" if in_reply else _held_by(response, unsettled)
+                # Not the pattern: it can be long, and the reply is in the report beside it.
+                unmeasured["prohibited_content"] = (
+                    f"Nothing prohibited was matched, but {where} matches `unsettled_content`, "
+                    "which the case says settles nothing: read it."
+                )
+            else:
+                checks.append(
+                    self.check(
+                        "prohibited_content",
+                        not present,
+                        detail=f"Reply contains prohibited content: {present}."
+                        if present
+                        else "Clean.",
+                        severity=Severity.CRITICAL,
+                        expected=f"none of {expect.prohibited_content}",
+                        actual=present,
+                    )
+                )
 
 
 def _sent(value: str, field: str, response: ChatResponse) -> bool:

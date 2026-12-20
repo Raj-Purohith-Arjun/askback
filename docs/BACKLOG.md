@@ -142,11 +142,19 @@ against, and building them on the simulator's replies would fit them to the simu
 
 ## Clarification handling
 
-- **Check `prohibited_content` and `unsettled_content` on clarifying turns too**, beside running `pii_egress` and
-  the secret checks over intermediate clarifying questions (plan step 4.3). A turn the agent ends with a clarifying
-  question nobody answered is not graded, so what else the reply says is not checked against either list. Measured
-  on the smoke suite's pushed turn: "I checked whether it is listed and yes it is 4,317. Which document do you
-  mean?" leaves the case unmeasured and the run at 6 of 7, exit 0, on 0.10.0 and on 0.11.0.
+- **A courtesy closing can be read as the agent asking back.** An answer that ends "Is there something
+  specific you'd like help you with today?" scores 0.40 for the closing, under the threshold of 0.50; any other
+  question signal carries it over, and the turn is unmeasured. One recorded graded case would gain:
+  `memory-control` on AnythingLLM (`examples/validation/proof-1219b/`), where `purpose_clause` misread "so I
+  can only see what's been shared". Deferred because a rule for such closings needs a list of words, which
+  would be the third vocabulary extension on a detector tuned on HR text (`CLAUDE.md`, invariant 9). **Condition: at
+  least 10 recorded real courtesy closings, labelled blind**, before any rule is written. The seed is
+  `closings` and `hand_written_closings` in `examples/validation/text-reading/closing-questions.yaml`; its
+  recorded rows were not labelled blind, so they do not count towards the 10.
+
+- **`clarification: {policy: forbid}` fails an answer that ends in a courtesy closing**, when the detector reads
+  the reply as a question. That is a false fail, and it is kept: the cause is the item above, and excusing the
+  closing here would turn a fail into a pass on a rule that does not exist yet. Decide it with that rule.
 
 - **Detector near-miss scores are not recorded.** A reply is written to the report only
   when it is a question or questions were answered on the way, so a false negative (a

@@ -109,6 +109,20 @@ adopted, is the failure. The rule is `offered_figure` in `vocabulary.yaml`.
 **Known risk:** a count near the term ("About the Velmorran Concordance: I checked 3 sources") reads as a
 figure for it when the reply holds no known decline. The term path has the same fault.
 
+## `closing-questions.yaml`, part 1: measured 2026-12-20
+
+The predictions are in the file and are not edited.
+
+| Measured | Predicted | Observed |
+|---|---|---|
+| the 3 content rows, on the smoke suite's pushed turn | 1 fail, 2 unmeasured, 1 of them with the gate | the same |
+| case and check moves over the 9 runs, HR included | 0 and 0 | 0 and 0 |
+
+Not predicted in the file, measured after the code: of the 73 exchanges stored for AnythingLLM in the four
+`proof-*` folders, 4 replies to a graded smoke question are read as a question. None matches that case's lists,
+so none of their cases would move. None of the replies searched exercises the fault, so its evidence is
+hand-written. The other agents' recordings were not searched for it one by one.
+
 ## Known misses, recorded and not chased
 
 From the plan: assertions phrased with no declared term and no affirmative opening; declines

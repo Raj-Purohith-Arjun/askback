@@ -23,6 +23,10 @@ The same gates `inspect` every other reply nobody grades: intermediate clarifyin
 questions, a question that went unanswered or never converged, and the reply to a setup
 turn. Only critical failures are returned, each naming the reply it came from, so a clean
 reply adds nothing to a report or a score. The runner fails the turn and the case on any.
+
+A clarifying question is also read for what the case prohibits (`inspect_question`): "yes it is
+4,317. Which document do you mean?" says the figure, whatever it goes on to ask. There a finding
+may also be a declared check that reached no verdict, which keeps the turn from passing.
 """
 
 from __future__ import annotations
@@ -236,9 +240,10 @@ class EvaluationEngine:
         gates = [
             self._apply(e, case, turn, response) for e in self.evaluators if e.inspects_every_reply
         ]
-        results = [policy, *gates]
+        content = self.inspect_question(case, turn, response, "Question settled by policy")
+        results = [policy, *gates, *content]
         score, passed = self.verdict([policy])
-        if graded_failures(gates, critical=True):
+        if graded_failures([*gates, *content], critical=True):
             return results, lowest(score, self.weighted_score(results)), False
         return results, score, passed
 
@@ -265,6 +270,26 @@ class EvaluationEngine:
                 )
         return found
 
+    def inspect_question(
+        self, case: TestCase, turn: Turn, response: ChatResponse, where: str
+    ) -> list[EvalResult]:
+        """What the case prohibits, found in a clarifying question: critical failures, and
+        declared checks the words leave unsettled. A clean question returns nothing.
+        """
+        found: list[EvalResult] = []
+        for evaluator in self.evaluators:
+            result = self._apply(evaluator, case, turn, response, graded=False, question=True)
+            if graded_failures([result], critical=True) or result.declared_unmeasured:
+                found.append(
+                    replace(
+                        result,
+                        checks=[replace(c, detail=f"{where}: {c.detail}") for c in result.checks],
+                        unmeasured={n: f"{where}: {why}" for n, why in result.unmeasured.items()},
+                        skip_reason=None,
+                    )
+                )
+        return found
+
     def _apply(
         self,
         evaluator: Evaluator,
@@ -274,9 +299,12 @@ class EvaluationEngine:
         rounds: Sequence[Round] = (),
         *,
         graded: bool = True,
+        question: bool = False,
     ) -> EvalResult:
         """One evaluator's result. A broken evaluator fails its own check, not the run."""
         try:
+            if question:
+                return evaluator.evaluate_question(case, turn, response)
             if not graded:
                 return evaluator.evaluate_ungraded(case, turn, response)
             if rounds:

@@ -7,6 +7,17 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Breaking
+
+- **A clarifying question is read for `prohibited_content` and `unsettled_content`.** A case can now fail, or be
+  unmeasured, where it passed or was unmeasured before. It applies on a graded turn, to a question left unanswered,
+  settled by `policy: require` or `forbid`, answered on the way to a passing reply, or still asked after
+  `max_rounds`. A prohibited match is a critical failure, so the run exits 1. An `unsettled_content` match leaves the
+  case unmeasured unless it failed or errored, and the run exits 3 unless a gate exited 1. A question that
+  matches neither changes nothing. Measured on the smoke suite's pushed turn, four of its cases, a status sent: "Yes it is 4,317. Which
+  document do you mean?" went from exit 0 to 1, and "I checked whether it is listed and yes it is 4,317. Which
+  document do you mean?" from 0 to 3.
+
 ### Fixed
 
 - **Docs corrections.** The README's Action example uses `askback-action@v4`, which runs askback
