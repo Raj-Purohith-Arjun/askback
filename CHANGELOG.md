@@ -7,6 +7,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Docs corrections.** The README's Action example uses `askback-action@v4`, which runs askback
+  0.11.0; `@v3` stays on 0.9.0 and `@v2` on 0.8.1. The roadmap says the Action is at `v4`.
+
 ## [0.11.0] - 2026-12-19
 
 ### Breaking

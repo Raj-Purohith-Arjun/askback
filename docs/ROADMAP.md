@@ -207,7 +207,7 @@ could not be measured, without opening an editor.
 *Cost: 2–3 weeks. Each item is a distribution channel, not a feature.*
 
 *Status, 2026-12-19:* shipped, except evaluator plugin discovery; the list below is the plan as
-written. The Action is now at `v3`. Its pull-request comment shipped in `v2.3.0` and was shown on a
+written. The Action is now at `v4`. Its pull-request comment shipped in `v2.3.0` and was shown on a
 real pull request on 2026-12-17 (`askback-action#4`, a throwaway from a branch of that repository,
 closed unmerged): one comment, updated by the second push. A pull request from a fork has not been
 shown on GitHub.
