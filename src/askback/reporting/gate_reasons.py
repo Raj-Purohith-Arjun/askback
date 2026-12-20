@@ -59,6 +59,10 @@ SENTENCES: Mapping[str, str] = MappingProxyType(
             "Suite pass rate {rate:.0%} is below its required {required:.0%} "
             "({passed:d} of {total:d} passed)."
         ),
+        "floor_not_judged": (
+            "Not judged: suite pass rate {rate:.0%} is below its required {required:.0%}, but no case "
+            "in it failed ({errors:d} errored, {unmeasured:d} unmeasured)."
+        ),
         "floor_not_run": (
             "The suite requires {required:.0%} and did not run. A floor that cannot be measured "
             "is not a pass."

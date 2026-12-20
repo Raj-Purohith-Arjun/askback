@@ -156,11 +156,6 @@ against, and building them on the simulator's replies would fit them to the simu
   the reply as a question. That is a false fail, and it is kept: the cause is the item above, and excusing the
   closing here would turn a fail into a pass on a rule that does not exist yet. Decide it with that rule.
 
-- **An honest question that holds a listed word can make a run exit 1, not 3.** The case is unmeasured, not failed,
-  but it does not count as passed, so a `suite_must_pass` floor of 1.0 is breached, and that gate exits 1. So is the pass
-  rate where a case had already failed. A floor treats any unmeasured case this way. Deferred from 0.12.0: no case
-  passes or fails wrongly. To decide: whether a floor breached only by unmeasured cases should exit 3, as the pass rate does.
-
 - **`scripts/measure_exit_moves.py` compares exit codes alone for `scan`**, which writes no report. A case that moved
   without moving the exit code would not be shown. Deferred from 0.12.0: the published `scan` count is of exit codes.
 

@@ -19,7 +19,8 @@ from typing import Any
 
 from ..core.config import max_degraded
 from .base import Check
-from .results import CaseResult, RunReport
+from .results import ERROR, FAIL, CaseResult, RunReport
+from .results import UNMEASURED as NO_VERDICT
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -259,6 +260,35 @@ def _floor_breached(
     )
 
 
+def _floor_not_judged(report: RunReport, breached: GateVerdict) -> GateVerdict:
+    """`breached`, for a suite in which no case failed: the gap is askback's, as in `pass_rate_gate`."""
+    missed = [c.outcome for c in report.cases if c.suite == breached.subject and not c.passed]
+    errors, unmeasured = missed.count(ERROR), missed.count(NO_VERDICT)
+    rate, minimum = breached.figures["rate"], breached.figures["required"]
+    return GateVerdict(
+        gate=SUITE_FLOOR,
+        passed=False,
+        exit_code=EXIT_ERROR,
+        reason=(
+            f"not judged: suite '{breached.subject}' pass rate {rate:.0%} is below its required "
+            f"{minimum:.0%}, but no case in it failed: {errors} errored, {unmeasured} unmeasured."
+        ),
+        reason_code="floor_not_judged",
+        figures={**breached.figures, "errors": errors, "unmeasured": unmeasured},
+        offenders=breached.offenders,
+        subject=breached.subject,
+    )
+
+
+def _failed_in(report: RunReport, suite: str) -> bool:
+    """Whether a case in `suite` failed. A report that does not split its counts cannot say none did."""
+    return any(
+        not case.passed and (case.outcome == FAIL or not report.counts_split)
+        for case in report.cases
+        if case.suite == suite
+    )
+
+
 def _floor_absent(suite: str, minimum: float, selection_filtered: bool) -> GateVerdict:
     """A named suite that did not run. Never a pass; sometimes not an error."""
     if selection_filtered:
@@ -290,7 +320,11 @@ def _floor_absent(suite: str, minimum: float, selection_filtered: bool) -> GateV
 
 
 def suite_floor_gates(
-    report: RunReport, settings: Mapping[str, Any], *, selection_filtered: bool = False
+    report: RunReport,
+    settings: Mapping[str, Any],
+    *,
+    selection_filtered: bool = False,
+    failing: bool = False,
 ) -> list[GateVerdict]:
     """One verdict per `suite_must_pass` entry.
 
@@ -302,6 +336,9 @@ def suite_floor_gates(
     the floor is reported unchecked; in an unfiltered run the suite has gone
     missing from the datasets, which makes the floor unmeasurable - an operator
     problem, not a failing agent.
+
+    A floor missed with no failed case in the suite is not judged, unless the run is `failing`:
+    then the pass rate, a critical check or another floor exited 1, and a 3 here would hide it.
     """
     floors = settings.get("suite_must_pass") or {}
     if not isinstance(floors, Mapping):
@@ -345,7 +382,10 @@ def suite_floor_gates(
         rate = float(data["pass_rate"])
         passed, total = int(data["passed"]), int(data["total"])
         if rate < minimum:
-            verdicts.append(_floor_breached(report, name, rate, minimum, passed, total))
+            missed = _floor_breached(report, name, rate, minimum, passed, total)
+            if not failing and not _failed_in(report, name):
+                missed = _floor_not_judged(report, missed)
+            verdicts.append(missed)
         else:
             verdicts.append(
                 GateVerdict(
@@ -632,11 +672,13 @@ def evaluate_gates(
             stopped.append(unconfirmed_gate(report.unconfirmed, failing=False))
         return RunVerdict(gates=tuple(stopped))
 
-    gates = [
-        pass_rate_gate(report, settings),
-        critical_severity_gate(report),
-        *suite_floor_gates(report, settings, selection_filtered=selection_filtered),
-    ]
+    gates = [pass_rate_gate(report, settings), critical_severity_gate(report)]
+    floors = suite_floor_gates(report, settings, selection_filtered=selection_filtered)
+    if any(g.exit_code == EXIT_FAILED for g in (*gates, *floors)):
+        floors = suite_floor_gates(
+            report, settings, selection_filtered=selection_filtered, failing=True
+        )
+    gates += floors
     # Only a run a model judge took part in has anything to degrade from; a run on
     # the heuristic by choice prints exactly the gates it always did.
     if report.judge_usage is not None:

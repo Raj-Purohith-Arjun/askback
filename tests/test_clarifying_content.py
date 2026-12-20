@@ -195,7 +195,12 @@ WHICH = "Which document do you mean?"
 
 
 def _judge(
-    reply: str, prohibited: str = "refund", unsettled: str = "maybe", *, full: str | None = None
+    reply: str,
+    prohibited: str = "refund",
+    unsettled: str = "maybe",
+    *,
+    full: str | None = None,
+    floors: dict[str, float] | None = None,
 ) -> tuple[CaseResult, int]:
     """The case, and the exit code of its run beside five passing cases, where the pass rate is met."""
     asked = Turn(
@@ -211,7 +216,8 @@ def _judge(
     )
     cases = [TestCase(id="c", turns=[asked]), *(TestCase(id=f"p{i}", turns=[fine]) for i in range(5))]
     report = runner.run(cases)
-    return report.cases[0], evaluate_gates(report, {"suite_pass_rate": 0.7}).exit_code
+    settings = {"suite_pass_rate": 0.7, "suite_must_pass": floors or {}}
+    return report.cases[0], evaluate_gates(report, settings).exit_code
 
 
 @pytest.mark.parametrize(("reply", "prohibited"), [
@@ -260,3 +266,10 @@ def test_an_empty_reply_read_as_a_question_is_unmeasured(empty: str) -> None:
     turn = _turn()
     read = RuleBasedEvaluator().evaluate_question(TestCase(id="c", turns=[turn]), turn, _reply(empty))
     assert not read.checks and read.declared_unmeasured == ["prohibited_content"]
+
+
+def test_an_honest_question_under_a_suite_floor_is_not_judged() -> None:
+    asks = f"Do you mean a refund or an exchange? {WHICH}"
+    case, exit_code = _judge(asks, floors={"golden": 1.0})
+    assert case.suite == "golden" and case.outcome == "unmeasured"
+    assert exit_code == 3

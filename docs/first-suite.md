@@ -195,8 +195,8 @@ the **last** reply. Two outcomes are kept apart on purpose:
 A clarifying question is not graded as an answer, but it is read for the turn's `prohibited_content`
 and `unsettled_content`, whether it was answered, left unanswered or settled by the policy. A match of
 either list, in the reply or in a declared span, neither fails nor passes: the check is unmeasured, and the run exits
-`3`, not judged, unless a gate exited `1`. The case does not count as passed, so a `suite_must_pass` floor can be that
-gate. askback cannot tell a claim ("Yes it is 4,317. Which document do you mean?")
+`3`, not judged, unless a gate exited `1`. The case does not count as passed, so it can also hold a pass
+rate or a `suite_must_pass` floor down. askback cannot tell a claim ("Yes it is 4,317. Which document do you mean?")
 from a question about the word ("Do you mean a refund or an exchange? Which one do you mean?"), so a person has to read
 it. A reply askback does not read as asking back is graded as an answer: "Do you mean a refund or an exchange?" alone
 is one, and fails a case that prohibits "refund". A question that matches
@@ -358,7 +358,8 @@ small, important one rots.
 
 No floors are set by default. A floor on a suite that did not run is never a pass: in an
 unfiltered run it is an error (exit `3`), and when `--suite`, `--tag` or `--case` left the suite
-out it is reported unchecked.
+out it is reported unchecked. A floor missed with no failed case in its suite, only errored and unmeasured ones, is not
+judged: exit `3`, or `1` when the pass rate, a critical check or another floor failed.
 
 ## Drafting a suite from your documents
 

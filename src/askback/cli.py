@@ -17,8 +17,8 @@ and, for the HR example simulator in a source checkout (they need --config):
 `eval` exits 1 when the run fails any of its gates - global pass rate, critical
 severity, or a per-suite floor - so it works as a CI gate. Exit 2 is a regression
 against the baseline. Exit 3 means the run could not be judged (bad config, a floor
-on a suite that did not run, an exhausted judge budget), which is an operator
-problem, not a failing agent.
+on a suite that did not run, a floor or pass rate missed with no failed case, an exhausted
+judge budget), which is an operator problem, not a failing agent.
 Built on argparse to keep the core dependency-free.
 """
 

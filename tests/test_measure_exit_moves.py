@@ -48,3 +48,9 @@ def test_render_counts_moved_exits_and_names_the_moved_case() -> None:
     assert "a word the case lists, 1 case(s): 6 of 6 moved" in text
     assert "no word the case lists, 1 case(s): 0 of 3 moved" in text
     assert "asked pass->unmeasured" in text
+
+
+def test_the_floors_table_sets_a_floor_and_no_other_table_does() -> None:
+    jobs = {table: list(made()) for table, made in moves.JOBS.items()}
+    assert len(jobs["floors"]) == 49 and all(job.floor for job in jobs["floors"])
+    assert not any(job.floor for table in jobs if table != "floors" for job in jobs[table])

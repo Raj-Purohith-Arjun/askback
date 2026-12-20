@@ -4,8 +4,8 @@
     python scripts/measure_exit_moves.py --tables own,smoke BASE HEAD
 
 Each run grades one scripted agent twice, with the source of each ref, and compares the exit codes
-and the case outcomes (`scan` writes no report, so there the exit codes alone). No config here sets a
-suite floor. The agents, all in this file, answer over HTTP (two runs use the Python
+and the case outcomes (`scan` writes no report, so there the exit codes alone). Only
+`floors` sets a suite floor. The agents, all in this file, answer over HTTP (two runs use the Python
 adapter). None is a real agent, so no number here is a result about one.
 
 The first three tables ask whether a healthy agent, one that states nothing prohibited or
@@ -20,6 +20,9 @@ unsettled, changes exit code:
 
 `breaking` holds the other shapes the 0.12.0 changelog entry describes: agents that do state
 something listed, baselines saved by BASE, every status, and the Python adapter.
+
+`floors` grades the agents of a suite of one's own, each reply with each clarification spec, beside
+five passing cases and with `suite_must_pass` at 1.0 for their suite.
 
 It needs the `[all,dev]` extras. Committed state only, as in `verdict_moves.py`. A run that writes
 no report, or imports another askback, stops the script: exit 3. Exit 0: measured, whatever moved.
@@ -48,7 +51,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verdict_moves import CannotMeasure, _git, outcome  # noqa: E402
 
-TABLES = ("own", "smoke", "scan", "breaking")
+TABLES = ("own", "smoke", "scan", "breaking", "floors")
 
 # --- the agents -------------------------------------------------------------------------------
 
@@ -191,6 +194,8 @@ class _Server(ThreadingHTTPServer):
 
 # --- the runs ---------------------------------------------------------------------------------
 
+#: The suite each `own` run writes, named by its file.
+SUITE = "suite"
 SPECS: dict[str, dict[str, Any] | None] = {
     "unanswered": None,
     "answered": {"answers": ["the second one"]},
@@ -222,12 +227,14 @@ class Job:
     more: int = 0  # passing cases beside the one that is asked about
     baseline: bool = False
     status_from_reply: bool = False
+    floor: bool = False
 
     def label(self) -> str:
         parts = [self.kind, self.agent.label(), self.spec, self.expect]
         parts += [f"+{self.more} cases"] if self.kind == "own" else []
         parts += ["--compare-baseline"] if self.baseline else []
         parts += ["status_from_reply"] if self.status_from_reply else []
+        parts += ["floor 1.0"] if self.floor else []
         return " | ".join(p for p in parts if p)
 
 
@@ -282,8 +289,14 @@ def _breaking() -> Iterator[Job]:
         yield Job("breaking", OwnAgent("clean"), "python", complete, "leak")
 
 
+def _floors() -> Iterator[Job]:
+    for says, spec in itertools.product(OWN_REPLIES, SPECS):
+        yield Job("floors", OwnAgent(says), "own", spec, "lists", 5, floor=True)
+
+
 JOBS: dict[str, Callable[[], Iterator[Job]]] = {
     "own": _own, "smoke": _smoke, "scan": _scan, "breaking": _breaking,
+    "floors": _floors,
 }  # fmt: skip
 
 # --- one run ----------------------------------------------------------------------------------
@@ -363,7 +376,7 @@ def _write_suite(job: Job, work: Path) -> None:
         {"id": f"more-{i}", "turns": [{"user": "hi", "expect": {"required_facts": ["fine"]}}]}
         for i in range(job.more)
     ]
-    (work / "suite.yaml").write_text(yaml.safe_dump({"schema_version": 3, "cases": cases}))
+    (work / f"{SUITE}.yaml").write_text(yaml.safe_dump({"schema_version": 3, "cases": cases}))
 
 
 def _write_config(job: Job, work: Path, url: str) -> None:
@@ -381,6 +394,7 @@ def _write_config(job: Job, work: Path, url: str) -> None:
         "evaluation": {
             "dataset_dir": str(work / "suites"), "reports_dir": "reports",
             **({"status_from_reply": True} if job.status_from_reply else {}),
+            **({"suite_must_pass": {SUITE: 1.0}} if job.floor else {}),
         },
     }  # fmt: skip
     (work / "config.yaml").write_text(yaml.safe_dump(config))

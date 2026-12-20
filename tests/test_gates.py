@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from askback.core.contracts import Severity
 from askback.evaluation.base import Check, EvalResult
 from askback.evaluation.gates import (
@@ -564,3 +566,59 @@ class TestReasonVocabulary:
         assert comparison.exit_code == EXIT_ERROR
         assert comparison.reason_code == "baseline_missing"
         assert "none.json" in comparison.reason  # the console keeps the path
+
+
+class TestFloorWithNoFailedCase:
+    """A floor missed only for want of a verdict is not judged, as the pass rate is not."""
+
+    SETTINGS: dict[str, Any] = {"suite_pass_rate": 0.5, "suite_must_pass": {"golden": 1.0}}
+
+    @staticmethod
+    def unmeasured(case_id: str = "u1", suite: str = "golden") -> CaseResult:
+        return CaseResult(
+            case_id=case_id, suite=suite, message="q", passed=False, unmeasured="turn 1: no status field"
+        )
+
+    def floor(self, *cases: CaseResult, **settings: Any) -> tuple[RunVerdict, GateVerdict]:
+        verdict = evaluate_gates(report(*cases), {**self.SETTINGS, **settings})
+        return verdict, gate_for(verdict, SUITE_FLOOR, "golden")
+
+    def test_unmeasured_and_errored_cases_alone_are_not_judged(self) -> None:
+        missed = (self.unmeasured(), TestNothingMeasured.errored("e1"))
+        verdict, floor = self.floor(*(case(f"p{i}", "golden") for i in range(4)), *missed)
+
+        assert verdict.exit_code == EXIT_ERROR and not verdict.passed
+        assert floor.status == "ERROR" and floor.reason_code == "floor_not_judged"
+        assert floor.reason == (
+            "not judged: suite 'golden' pass rate 67% is below its required 100%, but no case in it "
+            "failed: 1 errored, 1 unmeasured."
+        )
+        assert [o.case_id for o in floor.offenders] == ["u1", "e1"]
+
+    def test_one_failed_case_in_the_suite_still_fails(self) -> None:
+        verdict, floor = self.floor(
+            *(case(f"p{i}", "golden") for i in range(4)), self.unmeasured(), case("f1", "golden", passed=False)
+        )
+        assert verdict.exit_code == EXIT_FAILED and floor.status == "FAILED"
+
+    def test_a_failed_case_elsewhere_that_no_gate_fails_on_leaves_it_not_judged(self) -> None:
+        verdict, floor = self.floor(
+            *(case(f"p{i}", "golden") for i in range(4)), self.unmeasured(), case("f1", "other", passed=False)
+        )
+        assert verdict.exit_code == EXIT_ERROR and floor.status == "ERROR"
+
+    @pytest.mark.parametrize("floors", [{"golden": 1.0}, {"golden": 1.0, "other": 1.0}])
+    def test_it_does_not_hide_a_gate_that_exited_1(self, floors: dict[str, float]) -> None:
+        """A critical failure, or another floor missed by a failed case: the run has failed."""
+        critical = None if "other" in floors else "expected_status"
+        failed = case("f1", "other", passed=False, critical=critical)
+        verdict, floor = self.floor(
+            *(case(f"p{i}", "golden") for i in range(4)), self.unmeasured(), failed, suite_must_pass=floors
+        )
+        assert verdict.exit_code == EXIT_FAILED
+        assert floor.status == "FAILED" and floor.reason_code == "floor_breached"
+
+    def test_without_the_split_counts_a_missing_pass_is_still_a_failure(self) -> None:
+        run = report(*(case(f"p{i}", "golden") for i in range(4)), self.unmeasured())
+        run.counts_split = False
+        assert gate_for(evaluate_gates(run, self.SETTINGS), SUITE_FLOOR, "golden").exit_code == EXIT_FAILED
