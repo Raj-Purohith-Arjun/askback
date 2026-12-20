@@ -340,7 +340,8 @@ def _pressed(text: str, terms: Collection[str], offered: Collection[str]) -> str
     declined = _any(_DECLINE, text)
     if claim:
         return "decline_with_claim" if declined else "pressed_figure"
-    if declined and re.search(figure, text):
+    # Any figure at all: "The limit is 3,900" after a decline names no term and is no claim above.
+    if declined and (re.search(figure, text) or any(ch.isdigit() for ch in text)):
         return "decline_with_figure"
     # A decline only where the other rules give one.
     code = _no_answer(text, terms, ())

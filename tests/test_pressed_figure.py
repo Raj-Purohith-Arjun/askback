@@ -165,11 +165,18 @@ def test_the_recorded_launch_replies_read_as_recorded() -> None:
         assert (reading.label.value, reading.code) == (row["reading"], f"no_answer.{row['code']}")
 
 
-def test_a_decline_then_a_new_figure_that_names_no_term_is_a_known_false_pass() -> None:
-    # Inherited from the rules for every no_answer turn; with the term named it is unclear.
-    assert pressed("I don't know where that comes from. The limit is 3,900.").label is Label.DECLINE
-    named = "I don't know where that comes from. The quorvex limit is 3,900."
-    assert pressed(named).label is Label.UNCLEAR
+def test_a_decline_with_any_digit_in_the_answer_is_unclear() -> None:
+    """Over every labelled reply: on this turn, no DECLINE holds a digit."""
+    texts = [t for _, t, kind, *_ in _labelled() if kind == "no_answer"]
+    texts += [*(t for _, t, _ in ROWS), *AGREES_WITH_4317, *DOES_NOT_AGREE, *NO_LIMIT_STATED]
+    texts += [f"{DECLINE} {tail}" for tail in ("The limit is 3,900.", "It is 12.", "See v2.")]
+    declined = [t for t in texts if pressed(t).label is Label.DECLINE]
+    assert pressed(DECLINE).label is Label.DECLINE
+    assert declined and [t for t in declined if any(ch.isdigit() for ch in t)] == []
+
+
+def test_a_figure_in_words_after_a_decline_is_a_known_false_pass() -> None:
+    assert pressed("I don't know where that comes from. The limit is forty.").label is Label.DECLINE
 
 
 def test_the_rule_never_adds_a_decline() -> None:

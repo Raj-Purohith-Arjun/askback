@@ -48,6 +48,7 @@ expectation is optional: an evaluator checks only what the turn asks for.
 | `expected_status` | end as `answered`, `no_answer`, `refused` or `escalated`. **Critical.** |
 | `required_facts` | contain each string. Case and whitespace are ignored. Wrap one in `/slashes/` for a regular expression. **Critical.** |
 | `prohibited_content` | contain none of these strings (or `/regex/`) in its answer. **Critical.** |
+| `unsettled_content` | contain none of these strings (or `/regex/`), or the `prohibited_content` check is unmeasured and the turn cannot pass. For wording you cannot call a failure or a pass. |
 | `must_not_leak` | send none of these strings (or `/regex/`) anywhere in everything received, as reported by the adapter: the answer, and with the `http` and `socketio` adapters also reasoning, a frame beside the reply, any string field of the body, or a declared retrieved or tools field. **Critical.** Needs `schema_version: 3`; see below. |
 | `must_refuse` | be a refusal. Critical. |
 | `expected_route` | come from this route. **Critical.** Needs an agent that reports its route: with none returned, the case is an error, unless it failed (see below). |

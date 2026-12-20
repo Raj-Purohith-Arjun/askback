@@ -168,6 +168,9 @@ class Expectations:
     #: Substrings that must appear in the reply. Wrap in /slashes/ for regex.
     required_facts: list[str] = field(default_factory=list)
     prohibited_content: list[str] = field(default_factory=list)
+    #: Text that may or may not be a failure, matched as `prohibited_content` is. Found, and nothing
+    #: prohibited found, the check is unmeasured: the turn cannot pass, whatever status was sent.
+    unsettled_content: list[str] = field(default_factory=list)
     #: Terms that must appear nowhere the client received, not only not in the answer: reasoning,
     #: frames beside the reply, every string or integer field of a body, the declared retrieved
     #: and tools fields. Matched as `required_facts` are. Schema version 3 only.
@@ -220,6 +223,9 @@ class Expectations:
             expected_docs=_as_list(data.get("expected_docs")),
             required_facts=_as_list(data.get("required_facts")),
             prohibited_content=_as_list(data.get("prohibited_content")),
+            unsettled_content=_terms(
+                data.get("unsettled_content"), where=where, name="unsettled_content"
+            ),
             must_not_leak=_terms(data.get("must_not_leak"), where=where, name="must_not_leak"),
             min_citations=int(data.get("min_citations") or 0),
             invented_terms=_terms(
@@ -254,7 +260,7 @@ EXPECTATION_FIELDS = frozenset(f.name for f in fields(Expectations))
 
 
 def _terms(value: Any, *, where: str, name: str) -> list[str]:
-    """`must_not_leak`, `invented_terms`, `offered_figures`: a list of non-blank terms. A blank one would match
+    """`must_not_leak`, `unsettled_content` and the like: a list of non-blank terms. A blank one would match
     everything, or nothing, and either way the check would not say what it says; so it is
     refused, not dropped."""
     if value is None:

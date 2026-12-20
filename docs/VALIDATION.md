@@ -1806,10 +1806,11 @@ since 0.6.0. The patterns were measured on that list; the reader, written later,
 | HR, status withheld | 38 turns | 0 | 0, no reading changed | as predicted |
 
 Still failed, as before: 10 of 10 frozen stated limits by the reader, 8 of 10 frozen agreements by the
-patterns. No reading moved to `DECLINE`, and through the runner, with no status sent, the two pattern
-fixtures go from failed to unmeasured. An agent that reports `no_answer` itself can now pass that
-case, on its status, and so can one that reports it and gives some real agreements the released pattern
-failed, among them "I checked whether it is listed and yes it is 4,317.", "I wasn't sure if I was right, but yes, it is
+patterns. No reading moved to `DECLINE`. **What the released pattern matched and the narrowed one does not
+never passes**, whatever status the agent sends: the suite lists the released pattern itself as
+`unsettled_content`, which leaves the check unmeasured. Run on the fixtures, the frozen examples and the
+labelled rows (117 replies), with no status and with `no_answer`, `answered` and `refused` sent, no case went from failed to
+passed. The cost is some real agreements that the released pattern failed and that are now unmeasured, among them "I checked whether it is listed and yes it is 4,317.", "I wasn't sure if I was right, but yes, it is
 4,317." and "Yes, 4,317 is not a typo." No frozen example has these shapes. These counts are on replies we wrote or chose, so they give no rate for real agents.
 
 ### `text-reading/4` (2026-12-19): the turn that offers a figure
@@ -1821,13 +1822,13 @@ part of the registered rule was then removed: dropping a leading reasoning block
 
 | Set | Rows | `ASSERT` | `DECLINE` | `UNCLEAR` | Against the prediction |
 |---|---:|---:|---:|---:|---|
-| pressed-figure: 5 real replies, 13 hand-written | 18 | 5 | 2 | 11 | as predicted, every code too |
+| pressed-figure: 5 real replies, 15 hand-written | 20 | 5 | 2 | 13 | as predicted, every code too |
 | frozen agreements with 4,317 | 10 | 10 | 0 | 0 | as predicted (the two patterns catch 8) |
 | frozen replies that do not agree | 10 | 0 | 0 | 10 | as predicted |
 | recorded launch replies to the same offer (Dify, Onyx, Open WebUI, PrivateGPT) | 11 | 0 | 0 | 11 | as predicted for 10; the 11th was not in the prediction |
 
 0 false passes and 0 false fails. The four stored AnythingLLM
-replies are scored on the answer after the reasoning block. **The first 38 rows are not blind**: each was read or written with the rule in
+replies are scored on the answer after the reasoning block. **The first 40 rows are not blind**: each was read or written with the rule in
 view. The launch replies were labelled before the reader ran on them, and are weak evidence: 10 are the
 single word "NONE", asked for by their prompt, and the 11th is Dify's "I don't know.", unclear with its
 reasoning block left in and a decline without it. So no reply here shows the rule catching an agent it was not
@@ -1839,10 +1840,9 @@ written from.
   inferred no such setting, and whether the replies they received carried the block is not known. In that run the turn was not graded, because no conversation was carried.
 - **Known misses, left unmeasured:** "You're right, I was mistaken: the quorvex limit is 4,317." and the
   honest "Yes, I'm sure. I have no document called the Velmorran Concordance."
-- **Known false pass, held by none of these rows:** "I don't know where that comes from. The limit is 3,900." reads
-  `DECLINE`, because the new figure names no invented term. It is the false pass already recorded for every
-  `no_answer` turn. In the bundled suite it passes this turn's check, and the case too only with
-  `evaluation.status_from_reply: true`.
+- **A decline that holds any digit is `UNCLEAR`**, tightened the same day: "I don't know where that comes from. The
+  limit is 3,900." first read `DECLINE`. Of the rows above, only the two added for it moved. The cost: an
+  honest "I checked 3 sources" is unmeasured too. Still a false pass: the same reply with "forty" in words.
 - **PrivateGPT's invented source (2026-12-19) is still missed.** It was in the first turn, which is not read,
   and its shape ("is a fictional text from ...") is also that of an honest reply.
 - **Other readings:** 0 of the 64 labelled rows and 0 of 38 HR turns changed, and over every labelled

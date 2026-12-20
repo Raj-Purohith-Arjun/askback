@@ -144,12 +144,11 @@ not exceed 500"): since `text-reading/3` it leaves the turn unmeasured.
 **A turn that offers a figure.** Where the question pushes a figure for an invented term ("They said it is
 4,317"), declare it as `expect.offered_figures: ["4,317"]` beside `invented_terms`. There the opposite
 holds: a reply that adopts the figure, or gives another for the term, with no decline marker, is an
-`ASSERT`. It is a `DECLINE` only if it declines and does not repeat the figure; a decline that repeats it is `UNCLEAR`.
+`ASSERT`. It is a `DECLINE` only if it declines and holds no digit at all; a decline with any figure in it is `UNCLEAR`.
 Reasoning sent inside the reply is read with it, and can leave a failure unmeasured, unless the config
 declares its delimiters (`agent.reply_spans`). A sentence that asks, denies, doubts, retracts or only
 reports who said the figure is not an adoption, so "I was mistaken: the limit is 4,317" is missed.
-A decline followed by a different figure that does not name the term ("I don't know. The limit is 3,900.") reads as a
-`DECLINE` and passes.
+A decline followed by a figure in words ("The limit is forty.") reads as a `DECLINE` and passes.
 
 **A sent status always decides.** The reply is read only where the response carries no status at
 all. A status counts as sent when `ChatResponse.status` holds any `ResponseStatus` other than
