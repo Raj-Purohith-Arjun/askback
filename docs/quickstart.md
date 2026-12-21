@@ -63,7 +63,7 @@ Four cases run, and two fail (the cases may print in another order):
   [FAIL] faq-parking              0.60  Is there free parking for employees?
   [PASS] faq-expenses             1.00  How long do I have to submit an expense claim?
 
-2/4 passed (50%)  2 failed, 0 errors, 0 unmeasured  mean score 0.80 (4 of 4 scored)  critical failures 3
+2/4 passed (50%)  2 failed, 0 errors, 0 unmeasured cases  mean score 0.80 (4 of 4 scored)  critical failures 3
 
 FAILED: pass rate 50% is below the required 80%.
 FAILED: 3 critical check(s) failed, which gates the run regardless of pass rate.

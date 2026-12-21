@@ -537,3 +537,21 @@ class TestTheFileAndSecrets:
         assert main(["init", url]) == EXIT_ERROR
         captured = capsys.readouterr()
         assert "s3cret" not in captured.err + captured.out and "real messages" not in captured.out
+
+
+class TestFirstRunWording:
+    """Wording a first-time user tripped on (2026-12-20)."""
+
+    def test_an_existing_file_is_refused_with_the_whole_way_round_it(self, capsys: Capture) -> None:
+        Path("askback.yaml").write_text("kept\n", encoding="utf-8")
+        assert main(["init", "http://127.0.0.1:9/chat"]) == EXIT_ERROR
+        err = capsys.readouterr().err
+        assert err.rstrip().endswith("Pass --force to replace it, or --output FILE to write elsewhere."), err
+        assert Path("askback.yaml").read_text(encoding="utf-8") == "kept\n"
+
+    def test_the_help_for_message_names_the_questions_that_are_sent(self, capsys: Capture) -> None:
+        with pytest.raises(SystemExit):
+            main(["init", "--help"])
+        shown = " ".join(capsys.readouterr().out.split())
+        assert all(question in shown for question in QUESTIONS), shown
+        assert "code-word messages that test memory are not replaced" in shown

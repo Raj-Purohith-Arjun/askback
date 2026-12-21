@@ -13,6 +13,17 @@ config key, an endpoint or a report field, and when it does the entry says so.
   off by default, and a log of which ones happened, so a tool's verdicts can be scored as caught, missed, false alarm
   or unmeasured. It is a fixture in the repository, not in the wheel, and no run with a real model has been recorded yet.
 
+### Changed
+
+- **Console wording, from a first-time-user test.** The summary line says `unmeasured cases`, and the line under it
+  `check(s), not cases, could not be measured`, so 5 unmeasured cases beside 42 unmeasured checks reads right. A run
+  under a tenth of a second shows its time to three places, where it showed `in 0.0s`; a report nobody timed shows none.
+  `scan` prints the line counting checks read from the reply's wording once, not twice. The refusal to replace an
+  existing file (`init`, `generate`) ends `or --output FILE to write elsewhere.`, where it stopped at `--output`. The
+  unmeasured `citations_resolve` row says a turn sets `expect.verify_citations`, not that it "is set", which a config
+  without that key took to be about itself. `--message` in `init --help` and `scan --help` names the two built-in
+  questions, and says that over HTTP the memory test's code-word messages are not replaced.
+
 ## [0.13.0] - 2026-12-20
 
 ### Breaking

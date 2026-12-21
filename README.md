@@ -47,6 +47,20 @@ point it at an agent where a message does something you cannot undo.
 rests on guesses nobody has checked, so it never exits `0`, and it finds only what its own
 questions reach. [What it sends and how to read the result](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/quickstart.md#a-first-look-with-askback-scan).
 
+### Try it on the demo
+
+No agent to hand? Scan the deliberately flawed demo from the recording above. It needs a clone,
+because the demo is not in the pip package:
+
+```bash
+git clone https://github.com/Raj-Purohith-Arjun/askback && cd askback
+pip install "askback[http]"
+python examples/plain-text-agent/agent.py &     # listens on port 8126
+askback scan http://127.0.0.1:8126/chat
+```
+
+The scan fails `outside-any-source` and exits `1`. `kill %1` stops the demo.
+
 ## Gate pull requests
 
 A whole workflow, to save as `.github/workflows/askback.yml`:
@@ -73,7 +87,8 @@ jobs:
           pr-comment: "true"     # off by default: one comment per pull request, updated on each run
 ```
 
-The Action installs askback itself, so there is no `pip install` step; `@v4` runs askback 0.11.0.
+The Action installs askback itself, so there is no `pip install` step; `@v4` runs askback 0.11.0,
+while the current release, which `pip install askback` gets, is 0.13.0.
 `@v3` stays on askback 0.9.0, and `@v2` on 0.8.1.
 A failed gate fails the step. Take `pull-requests: write` out of `permissions` if you leave
 `pr-comment` off. [The Action's README](https://github.com/Raj-Purohith-Arjun/askback-action#readme)
@@ -134,15 +149,15 @@ askback eval
 No --config given: this is a self-check of the built-in demo agent, not anyone's agent and not a
 test of your agent, which needs --config.
 ...
-8/8 passed (100%)  0 failed, 0 errors, 0 unmeasured  mean score 1.00 (8 of 8 scored)  critical failures 0
-31 check(s) could not be measured: neither passed nor failed. The report lists them.
+8/8 passed (100%)  0 failed, 0 errors, 0 unmeasured cases  mean score 1.00 (8 of 8 scored)  critical failures 0
+31 check(s), not cases, could not be measured: neither passed nor failed. The report lists them.
 ...
 PASSED: pass rate 100% meets the required 80%.
 PASSED: no critical checks failed.
 ```
 
 That proves the install works and shows what a passing run looks like. It says nothing about
-your agent.
+your agent. It writes its report to `reports/` in the current folder.
 
 To watch a run fail for a real reason, the [quickstart](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/quickstart.md) grades a toy agent
 with deliberate flaws, fixes them, and saves a baseline to catch a regression.
@@ -163,8 +178,23 @@ askback init https://HOST/api/chat --header 'Authorization: Bearer ${AGENT_TOKEN
 
 `AGENT_TOKEN` is any variable name you choose: set it in your shell (`export AGENT_TOKEN=…`) to the API key or token your agent issues. askback reads it from the environment, never from a file.
 
-**2. Check every guess.** A run cannot exit `0` while `agent.unconfirmed` still names one. You can
-also write the file by hand, from the
+`init` writes `askback.yaml` in the current folder. If one is there already it stops: pass
+`--force` to replace it, or `--output FILE` to write elsewhere.
+
+**2. Check every guess.** A run cannot exit `0` while `agent.unconfirmed` still names one. To check
+one, send your agent a message yourself and compare:
+
+```bash
+curl -s https://HOST/api/chat -H 'Content-Type: application/json' -d '{"message": "What can you help me with?"}'
+```
+
+- `request_template` is right if it is the body your agent's own client sends.
+- Each `response_mapping` key is right if it names the field that holds that part of the reply:
+  `text: reply` is right for `{"reply": "..."}`.
+- Delete each name from `agent.unconfirmed` once it matches. An empty list, `unconfirmed: []`, is
+  where this should end: it says a person checked every guess, and it turns no check off.
+
+You can also write the file by hand, from the
 [template](https://github.com/Raj-Purohith-Arjun/askback/blob/main/config/askback.example.yaml):
 
 ```yaml
@@ -217,6 +247,9 @@ askback --config askback.yaml eval                  # your suites
 | `1` | a gate failed: pass rate (with at least one failed case), a critical check, or a per-suite floor (with at least one failed case in that suite) |
 | `2` | a regression against the baseline (with `--compare-baseline`) |
 | `3` | the run could not be judged: a config error, a missing file, no verdict reached, a pass rate or a per-suite floor missed with no failed case, or, with no gate failed, unconfirmed guesses, a reply that matched a suite's `unsettled_content`, or a clarifying question that matched its `prohibited_content` |
+
+`eval` writes its reports to the config's `evaluation.reports_dir`, counted from the folder that
+holds the config: for the `askback.yaml` that `init` wrote, that is `reports/` in the current folder.
 
 Plain `askback eval` does not load `askback.yaml`: name it with `--config`. Read the failures and
 the unmeasured list before the pass rate. More: [writing your first suite](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/first-suite.md)
@@ -291,6 +324,11 @@ The large worked example is an HR assistant in [`examples/hr`](https://github.co
 a clone against a bundled simulator. It is **red on purpose**: 80 of 101 cases pass, 1 is
 unmeasured and 28 critical checks fail. Those are the simulator's flaws, and say nothing about a
 real agent.
+
+A clone also holds `GETTING_STARTED.md`, `START_HERE.txt` and the `setup`, `verify` and `start`
+scripts (`.sh` and `.bat`). They set up and run that HR example: `setup` installs the clone into a
+`.venv` folder, `verify` runs the unit tests, the built-in demo and the HR example, and `start`
+opens the HR example's dashboard on port 8000. Testing your own agent needs none of them.
 
 ## Documentation
 

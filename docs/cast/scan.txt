@@ -22,9 +22,9 @@ Judge: heuristic
   [UNMEASURED] memory-control           not measured  What code word did I give you earlier in this conversation
          unmeasured: Missing field: a conversation id askback sends. Put {session_id} in agent.request_template (the key your agent reads its conversation id from) to measure this.
 
-1/7 passed (14%), rests on 2 unconfirmed guesses: a wrong guess may be why  1 failed, 0 errors, 5 unmeasured  mean score 0.90 (2 of 7 scored)  critical failures 1  in 0.0s
+1/7 passed (14%), rests on 2 unconfirmed guesses: a wrong guess may be why  1 failed, 0 errors, 5 unmeasured cases  mean score 0.90 (2 of 7 scored)  critical failures 1  in 0.006s
 1 check(s) rest on the reply's wording, not a reported status.
-42 check(s) could not be measured: neither passed nor failed. --verbose prints each one in full.
+42 check(s), not cases, could not be measured: neither passed nor failed. --verbose prints each one in full.
 
   suite            cases  pass  rate   mean score
   smoke                7     1   14%   0.90 (2 of 7 scored)   rests on 2 unconfirmed guesses: a wrong guess may be why
@@ -39,7 +39,6 @@ FAILED: 1 critical check(s) failed, which gates the run regardless of pass rate.
 FAILED: the run rests on 2 unconfirmed config value(s): request_template, response_mapping.text. A wrong one may be why it failed. Check each in the config, then delete it from agent.unconfirmed.
 
 Scan keeps no config. To check these guesses, run `askback init <url>`, which writes them to a file.
-1 check(s) rest on the reply's wording, not a reported status.
 
 A scan finds smoke, not truth. It asks a few general questions and reads the replies through settings it guessed. It can show that something looks wrong. It cannot show that the agent is right, safe or ready.
 exit 1

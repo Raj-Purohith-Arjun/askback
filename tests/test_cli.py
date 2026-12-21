@@ -58,7 +58,7 @@ class TestSummaryLine:
         self, capsys: pytest.CaptureFixture[str]
     ) -> None:
         line = self._summary(report(*floors_met()), capsys)
-        assert "flaky" not in line and "critical failures 0  in " in line
+        assert "flaky" not in line and line.endswith("critical failures 0")
 
     def test_a_sampled_run_reports_its_flaky_cases_even_when_there_are_none(
         self, capsys: pytest.CaptureFixture[str]
@@ -69,8 +69,31 @@ class TestSummaryLine:
             result.samples_planned = len(verdicts)
             return result
 
-        assert "critical failures 0  flaky 1  in " in self._summary(report(sampled(True, False)), capsys)
-        assert "critical failures 0  flaky 0  in " in self._summary(report(sampled(True, True)), capsys)
+        assert self._summary(report(sampled(True, False)), capsys).endswith("critical failures 0  flaky 1")
+        assert self._summary(report(sampled(True, True)), capsys).endswith("critical failures 0  flaky 0")
+
+    @pytest.mark.parametrize(
+        ("seconds", "shown"), [(0.034, "  in 0.034s"), (0.0002, "  in under 0.001s"), (2.34, "  in 2.3s")]
+    )
+    def test_a_measured_run_time_is_never_shown_as_zero(
+        self, seconds: float, shown: str, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        run = report(*floors_met())
+        run.duration_s = seconds
+        assert self._summary(run, capsys).endswith(shown)
+
+    def test_a_run_time_nobody_measured_is_not_shown(self, capsys: pytest.CaptureFixture[str]) -> None:
+        # A report built by hand, or read from a file without one, has 0.0: not a measurement.
+        assert " in " not in self._summary(report(*floors_met()), capsys)
+
+    def test_the_summary_says_which_counts_are_cases_and_which_are_checks(
+        self, tmp_path: Any, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("ASKBACK_CONFIG", raising=False)
+        main(["eval", "--quiet", "--format", "json", "--reports-dir", str(tmp_path)])
+        out = capsys.readouterr().out
+        assert "0 failed, 0 errors, 0 unmeasured cases  " in out, out
+        assert "check(s), not cases, could not be measured: neither passed nor failed." in out, out
 
 
 class TestCliRendering:

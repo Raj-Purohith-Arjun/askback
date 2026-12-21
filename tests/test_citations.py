@@ -149,7 +149,11 @@ class TestSkippedNeverPassed:
     def test_with_no_manifest_it_skips_and_says_why(self) -> None:
         result = self._evaluate(CitationExistenceEvaluator(), "Chapter 5: Leave Policy")
         assert result.skipped and not result.passed
-        assert "no citation manifest is configured" in result.unmeasured["citations_resolve"]
+        said = result.unmeasured["citations_resolve"]
+        assert "and none is configured, so nothing was verified" in said
+        # The key is a turn's, not the config's: a config without it must not be told it set it.
+        assert "verify_citations is set" not in said and "evaluation.citations.manifest" in said
+        assert said.startswith("A turn that sets expect.verify_citations needs a citation manifest")
 
     def test_a_reply_with_no_readable_citation_is_not_a_pass(self, manifest: Manifest) -> None:
         result = self._evaluate(CitationExistenceEvaluator(manifest=manifest), "Employees get 24 days.")

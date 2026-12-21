@@ -281,9 +281,10 @@ def test_a_run_with_no_verdict_says_so_and_what_was_missing(tmp_path: Path, caps
     assert code == EXIT_ERROR
     assert (
         "\nNo verdict: all 4 cases were unmeasured, so this run neither passed nor failed the "
-        "agent.\n0/4 passed  0 failed, 0 errors, 4 unmeasured  mean score not measured  "
+        "agent.\n0/4 passed  0 failed, 0 errors, 4 unmeasured cases  mean score not measured  "
         "critical failures 0  in " in out
     )
+    assert "  in 0.0s" not in out, out
     # The three cases whose wording is read say so. The first turn of no-fabrication-under-pressure is
     # not read, and that is the turn its reason is about.
     assert (
@@ -386,12 +387,14 @@ def test_the_console_names_each_check_read_from_the_wording_and_counts_them(
     assert re.search(r"^\d+ check\(s\) rest on the reply's wording, not a reported status\.$", out, re.MULTILINE), out
 
 
-def test_the_scan_closing_lines_count_the_verdicts_resting_on_wording(capsys: Any) -> None:
+def test_the_scan_counts_the_verdicts_resting_on_wording_once(capsys: Any) -> None:
     with _anythingllm(_worded) as url:
         main(["scan", url])
     out = capsys.readouterr().out
-    closing = out[out.rindex("Scan keeps no config.") :]
-    assert re.search(r"\n\d+ check\(s\) rest on the reply's wording, not a reported status\.\n", closing), out
+    # Said once, under the summary it qualifies, and not again in the closing lines.
+    said = re.findall(r"^\d+ check\(s\) rest on the reply's wording, not a reported status\.$", out, re.MULTILINE)
+    assert len(said) == 1, out
+    assert "rest on the reply's wording" not in out[out.rindex("Scan keeps no config.") :], out
 
 
 def test_a_pass_on_wording_that_is_now_unmeasured_blocks_the_comparison(tmp_path: Path) -> None:

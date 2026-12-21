@@ -559,8 +559,8 @@ def unconfigured_result() -> EvalResult:
     """A turn asked for citation verification and there is no manifest: skipped, and visibly so."""
     return _skipped(
         "citations_resolve",
-        "verify_citations is set, but no citation manifest is configured, so nothing was "
-        "verified. Set evaluation.citations.manifest to a manifest file.",
+        "A turn that sets expect.verify_citations needs a citation manifest, and none is "
+        "configured, so nothing was verified. Set evaluation.citations.manifest to a manifest file.",
     )
 
 

@@ -75,6 +75,7 @@ from .evaluation.regression import CaseDelta, SuiteDelta, save_baseline
 from .evaluation.results import (
     CaseResult,
     RunReport,
+    is_split,
     shown,
     shown_mean,
     shown_not_passed,
@@ -320,7 +321,9 @@ def cmd_generate(args: argparse.Namespace) -> int:
     if not path.parent.is_dir():
         raise AskbackError(f"there is no directory {path.parent}")
     if path.exists() and not args.force:
-        raise AskbackError(f"{path} already exists. Pass --force to replace it, or --output")
+        raise AskbackError(
+            f"{path} already exists. Pass --force to replace it, or --output FILE to write elsewhere."
+        )
     if args.per_document < 0 or args.no_answer < 0:
         raise AskbackError("--per-document and --no-answer cannot be negative")
     docs = read_corpus(args.corpus)
@@ -386,7 +389,9 @@ def cmd_init(args: argparse.Namespace) -> int:
     if not path.parent.is_dir():
         raise AskbackError(f"there is no directory {path.parent}")
     if path.exists() and not args.force:
-        raise AskbackError(f"{path} already exists. Pass --force to replace it, or --output")
+        raise AskbackError(
+            f"{path} already exists. Pass --force to replace it, or --output FILE to write elsewhere."
+        )
 
     most = socketio_max(args.event) if args.socketio else HTTP_MAX
     print(
@@ -568,13 +573,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
     )
     # Each case's own sentence: one failed by a reading is not given the suite's reason.
     _print_verdict(decision.gates, {c.case_id: s for c in report.cases if (s := smoke_reason(c, why))})
-    # Said again beside the notice, since it qualifies the verdicts above it the same way.
-    wording = (
-        f"\n{sentence(READ_FROM_TEXT, {'count': report.read_from_text})}"
-        if report.read_from_text
-        else ""
-    )
-    print(f"\n{_SCAN_NEXT}{wording}\n\n{SCAN_NOTICE}")
+    print(f"\n{_SCAN_NEXT}\n\n{SCAN_NOTICE}")
     # The unconfirmed gate already stops a 0. This holds if that gate ever changes.
     return decision.exit_code or EXIT_ERROR
 
@@ -883,9 +882,9 @@ def _print_summary(
     print(
         f"{'' if no_verdict else chr(10)}{summary['passed']}/{summary['total']} passed"
         f"{rate}{', ' + guessed if guessed else ''}  "
-        f"{shown_not_passed(summary)}  "
+        f"{shown_not_passed(summary)}{' cases' if is_split(summary) else ''}  "
         f"mean score {shown_mean(summary['mean_score'], summary['scored'], summary['total'])}  "
-        f"critical failures {summary['critical_failures']}{flaky}{judge}  in {report.duration_s:.1f}s"
+        f"critical failures {summary['critical_failures']}{flaky}{judge}{_shown_run_time(report.duration_s)}"
     )
     if no_verdict:
         _print_missing(report.cases)
@@ -902,7 +901,7 @@ def _print_summary(
         print(sentence(READ_FROM_TEXT, {"count": report.read_from_text}))
     if report.unmeasured_checks:
         print(
-            f"{report.unmeasured_checks} check(s) could not be measured: neither passed nor "
+            f"{report.unmeasured_checks} check(s), not cases, could not be measured: neither passed nor "
             f"failed.{' The report lists them.' if written else ''}"
             f"{' --verbose prints each one in full.' if verbose_hint else ''}"
         )
@@ -923,6 +922,17 @@ def _print_summary(
         for name, count in list(failing.items())[:8]:
             print(f"    {count:>3}x {name}")
     print()
+
+
+def _shown_run_time(seconds: float) -> str:
+    """0.0 is what a report holds when nobody timed it, so it is left out. A timed run is not
+    shown as 0.0s, which reads as nothing having been sent: under a tenth of a second it gets
+    three places."""
+    if seconds <= 0:
+        return ""
+    if seconds < 0.001:
+        return "  in under 0.001s"
+    return f"  in {seconds:.3f}s" if seconds < 0.1 else f"  in {seconds:.1f}s"
 
 
 def _no_verdict(cases: Sequence[Any]) -> bool:
@@ -1095,7 +1105,12 @@ def _suite_line(delta: SuiteDelta) -> str:
 
 def _add_request_options(command: argparse.ArgumentParser, secrets: str) -> None:
     """What `init` and `scan` both take, so the two cannot drift apart."""
-    command.add_argument("--message", help="Ask this instead of the two built-in questions")
+    command.add_argument(
+        "--message",
+        help=f"Send this in place of the built-in questions, {QUESTIONS[0]!r} and {QUESTIONS[1]!r} "
+        "(over Socket.IO only the first is sent). Over HTTP, the code-word messages that test "
+        "memory are not replaced",
+    )
     command.add_argument(
         "--header", "-H", action="append", default=[], metavar="'NAME: VALUE'",
         help="Request header (repeatable). The value needs an environment variable, in single "
