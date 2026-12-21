@@ -14,6 +14,8 @@ structure, kept by hand, roughly its contents page:
         title: Workplace Safety, Conduct & Corrective Action
         aliases: [Conduct Rules, Corrective Action Procedure]
         pages: [28, 45]
+        doc_ids: [handbook-ch5]   # optional: the retrieved passages that are this chapter
+    source_labels: [Source]       # optional: a word the agent writes before a source line
 
 and reads the citations out of the reply's PROSE, because the agents this is for write
 their sources into the answer text and return no citation field. It catches:
@@ -90,7 +92,7 @@ exist reads as more authoritative than no citation at all.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar
@@ -107,8 +109,8 @@ CITATION_EXISTENCE = "citation_existence"
 # The manifest
 # --------------------------------------------------------------------------- #
 
-_MANIFEST_KEYS = {"name", "aliases", "total_pages", "chapters"}
-_CHAPTER_KEYS = {"number", "title", "aliases", "pages"}
+_MANIFEST_KEYS = {"name", "aliases", "total_pages", "chapters", "source_labels"}
+_CHAPTER_KEYS = {"number", "title", "aliases", "pages", "doc_ids"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +120,9 @@ class Chapter:
     aliases: tuple[str, ...]
     first_page: int
     last_page: int
+    #: The retrieved passages' `doc_id`s that are this chapter, as the operator declared them.
+    #: Empty unless declared: nothing ties a passage to a chapter by guessing from its id.
+    doc_ids: tuple[str, ...] = ()
 
     def names(self) -> list[str]:
         return [self.title, *self.aliases]
@@ -131,6 +136,9 @@ class Manifest:
     aliases: tuple[str, ...]
     total_pages: int
     chapters: Mapping[int, Chapter] = field(default_factory=dict)
+    #: Words the agent writes, with a colon, before a source line ("Source:"), as the operator
+    #: declared them. Empty unless declared: then no leading word of a sentence is dropped.
+    source_labels: tuple[str, ...] = ()
 
     @classmethod
     def from_dict(cls, data: Any, *, where: str = "manifest") -> Manifest:
@@ -147,6 +155,7 @@ class Manifest:
         if not isinstance(raw_chapters, list) or not raw_chapters:
             raise ConfigError(f"{where}: `chapters` must be a non-empty list")
         chapters: dict[int, Chapter] = {}
+        owner: dict[str, int] = {}  # doc id -> the chapter that declared it
         for index, raw in enumerate(raw_chapters):
             at = f"{where}.chapters[{index}]"
             if not isinstance(raw, Mapping):
@@ -167,11 +176,29 @@ class Manifest:
                 raise ConfigError(f"{at}: pages end at {last}, past total_pages {total}")
             if number in chapters:
                 raise ConfigError(f"{at}: chapter {number} is listed twice")
-            chapters[number] = Chapter(number, title.strip(), _names(raw, "aliases", at), first, last)
-        return cls(name.strip(), _names(data, "aliases", where), total, chapters)
+            doc_ids = _names(raw, "doc_ids", at)
+            for doc_id in doc_ids:
+                if doc_id in owner:
+                    raise ConfigError(
+                        f"{at}.doc_ids: {doc_id!r} is already a doc id of chapter {owner[doc_id]}"
+                    )
+                owner[doc_id] = number
+            chapters[number] = Chapter(
+                number, title.strip(), _names(raw, "aliases", at), first, last, doc_ids
+            )
+        labels = _names(data, "source_labels", where)
+        for label in labels:
+            if not re.fullmatch(r"[^\W\d_]+", label):
+                raise ConfigError(f"{where}.source_labels: {label!r} is not one word of letters")
+        return cls(name.strip(), _names(data, "aliases", where), total, chapters, labels)
 
     def knows_document(self, name: str) -> bool:
         return _norm(name) in {_norm(n) for n in (self.name, *self.aliases)}
+
+    def chapters_of(self, doc_ids: Iterable[str]) -> dict[int, Chapter]:
+        """The chapters that declared one of `doc_ids`. Empty when none did."""
+        wanted = set(doc_ids)
+        return {n: c for n, c in self.chapters.items() if wanted.intersection(c.doc_ids)}
 
     def chapter_named(self, name: str) -> bool:
         key = _norm(name)

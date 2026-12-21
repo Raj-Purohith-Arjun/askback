@@ -197,6 +197,13 @@ evaluation:
   # cited something that exists, NOT that the passage supports the claim. With no manifest a
   # turn that asks is skipped, never passed.
   #
+  # A chapter may also list `doc_ids`: the doc ids of the retrieved passages that are that
+  # chapter. Then groundedness does not grade a sentence that only names a chapter the turn
+  # retrieved or cited ("Source: Chapter 2: Returns, page 4 of the ... Handbook."). Without
+  # `doc_ids`, such a sentence is graded as a claim. Declared, never guessed from an id. A
+  # top-level `source_labels: [Source]` declares the word your agent writes before a source line;
+  # with none declared, "Source:" keeps the line a claim.
+  #
   # A manifest describes one document. A reply is resolved against it only when the reply names
   # that document (name or alias) and no other; one that names no document is skipped, because
   # another document's "Chapter 2" would resolve against this one's and pass.

@@ -12,12 +12,38 @@ recall of 0: the two retrieval checks reach no verdict, and because the case dec
 turn is an error (finding F36). A list sent empty is graded, and fails. `citation_support` runs
 unasked, so with citations and no list of retrieved passages it is skipped, not failed with
 every citation "not retrieved".
+
+A sentence that only names a source the turn retrieved or cited is not a claim for groundedness:
+"Source: Chapter 2: Returns, page 4 of the Alder Books Customer Handbook." holds the chapter title,
+the page and the document's name, which the passage text does not, so it was graded unsupported and
+failed correct one-fact answers (the reference-agent run of 2026-12-20, 33 false alarms). It is left
+out only when the citation manifest maps one of the turn's own doc ids to a chapter (`doc_ids`,
+declared by the operator), and nothing is left once the names below are taken out. The names
+come from the manifest, a file the agent did not write, and never from a passage's `title` or
+`source`: an agent that put "Refunds take 45 days" in a title would otherwise have a reply sentence
+with those words left out of the claims. With no manifest, or no mapping the turn's ids meet, every
+sentence is graded as before.
+
+What is taken out, and nothing else: at the start, a word the manifest declares in `source_labels`,
+exactly as declared, and a colon (`Source:`; with none declared, nothing);
+"Chapter N" for a chapter the turn retrieved or cited, with its title or an alias, exactly, after a
+colon, a dash or in parentheses; a page clause whose pages lie in the range of such a chapter (one
+the sentence names, when it names one); the manifest's document name or an alias. The rest must hold no content word, and the
+sentence must hold none of `text_status`'s negation words (not, no, never, cannot, without, n't):
+"There is no Chapter 2: Returns in the ... Handbook." is a denial. So a content word beside the
+source, a negation, a chapter the turn did not retrieve, a wrong title, a page outside the chapter,
+another document or another edition each leave the sentence a claim. A stopword that is not a
+negation, such as "of the" in the recorded source line, does not. A word before a colon that was
+not declared, such as "Refundable:", stays, so the sentence is a claim. The limit: a page is tied
+to a chapter's range, not to the passage's own page, which the turn does not send. "I can only go by our handbook." stays a claim: telling a
+sentence about the bot from one about the shop would need a list of words, a detector vocabulary
+(invariant 9).
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import ClassVar
 
 from ..core.contracts import ChatResponse, ResponseStatus, RetrievedChunk, Severity
@@ -25,6 +51,8 @@ from ..core.registry import EVALUATORS
 from ..core.text import coverage, normalize, sentences, tokenize
 from ..datasets.schema import TestCase, Turn
 from .base import Check, EvalResult, Evaluator
+from .citation_eval import _DASHES, _PAGE, Chapter, Manifest
+from .text_status import NEGATION
 
 #: Citation markers are scaffolding, not claims; strip them before grading text.
 _CITATION_MARKER = re.compile(r"\[[A-Za-z][A-Za-z0-9_.-]{0,40}\]")
@@ -34,6 +62,16 @@ NO_CLAIM = (
     "No sentence of the reply is longer than 15 characters, so no claim in it was checked "
     "against the retrieved text."
 )
+
+#: Why groundedness has no score for a reply whose every claim-length sentence names a source.
+ONLY_SOURCES = (
+    "Each sentence of the reply longer than 15 characters only names a source the turn "
+    "retrieved or cited, so no claim in it was checked against the retrieved text."
+)
+
+#: `text_status`'s negation words. `tokenize` drops "no" and "not" as stopwords, so without this
+#: "There is no Chapter 2: Returns in the ... Handbook." would hold nothing once its names were out.
+_NEGATED = re.compile(NEGATION, re.IGNORECASE)
 
 
 @EVALUATORS.register("rag")
@@ -48,9 +86,13 @@ class RagEvaluator(Evaluator):
         *,
         groundedness_threshold: float = 0.6,
         sentence_support_threshold: float = 0.55,
+        manifest: Manifest | None = None,
         **options: object,
     ) -> None:
         super().__init__(**options)
+        #: The citation manifest, when one is configured: groundedness takes a source's chapter and
+        #: document names from it and from nothing else. None leaves every sentence a claim.
+        self.manifest = manifest
         # A sentence counts as supported when this share of its content words
         # appears in the retrieved text.
         self.sentence_support_threshold = sentence_support_threshold
@@ -148,10 +190,16 @@ class RagEvaluator(Evaluator):
             and response.reply.strip()
         ):
             score, unsupported = groundedness(
-                response.reply, retrieved, self.sentence_support_threshold
+                response.reply,
+                retrieved,
+                self.sentence_support_threshold,
+                manifest=self.manifest,
+                cited=[c.doc_id for c in cited],
             )
+            ids = {chunk.doc_id for chunk in retrieved} | {c.doc_id for c in cited}
+            _, pointers = claims_of(response.reply, self.manifest, ids)
             if score is None:
-                unmeasured = {**unmeasured, "groundedness": NO_CLAIM}
+                unmeasured = {**unmeasured, "groundedness": ONLY_SOURCES if pointers else NO_CLAIM}
             else:
                 checks.append(
                     self.check(
@@ -159,7 +207,12 @@ class RagEvaluator(Evaluator):
                         score >= self.groundedness_threshold,
                         score=score,
                         detail=f"{score:.0%} of sentences supported by retrieved text."
-                        + (f" Unsupported: {unsupported}." if unsupported else ""),
+                        + (f" Unsupported: {unsupported}." if unsupported else "")
+                        + (
+                            f" Not graded, names a retrieved source: {[p[:80] for p in pointers]}."
+                            if pointers
+                            else ""
+                        ),
                         severity=Severity.CRITICAL,
                         expected=f">= {self.groundedness_threshold:.0%}",
                         actual=round(score, 3),
@@ -217,7 +270,12 @@ def unsupported_citations(response: ChatResponse) -> list[str]:
 
 
 def groundedness(
-    reply: str, chunks: Sequence[RetrievedChunk], sentence_threshold: float
+    reply: str,
+    chunks: Sequence[RetrievedChunk],
+    sentence_threshold: float,
+    *,
+    manifest: Manifest | None = None,
+    cited: Iterable[str] = (),
 ) -> tuple[float | None, list[str]]:
     """Share of reply sentences supported by the retrieved text; None when none counts.
 
@@ -228,12 +286,16 @@ def groundedness(
     A sentence of 15 characters or fewer is not read as a claim. A reply made only of
     those has no claim to check, and "every claim is supported" over none is not a
     score: it was 1.0, and "48 months." passed against a corpus that says 36 (F54).
+
+    With a `manifest`, a sentence that only names a chapter the turn retrieved or `cited` is not
+    a claim either (`claims_of`, and the module docstring). A reply made only of those is None too.
     """
     source_tokens = set()
     for chunk in chunks:
         source_tokens.update(tokenize(chunk.text))
 
-    claims = [s for s in sentences(_CITATION_MARKER.sub("", reply)) if len(s) > 15]
+    ids = {chunk.doc_id for chunk in chunks} | set(cited)
+    claims, _ = claims_of(reply, manifest, ids)
     if not claims:
         return None, []
 
@@ -241,3 +303,61 @@ def groundedness(
         s for s in claims if coverage(tokenize(s), source_tokens) < sentence_threshold
     ]
     return (len(claims) - len(unsupported)) / len(claims), [s[:80] for s in unsupported]
+
+
+def claims_of(
+    reply: str, manifest: Manifest | None = None, doc_ids: Iterable[str] = ()
+) -> tuple[list[str], list[str]]:
+    """The reply's claims, and the sentences left out because they only name a source.
+
+    A claim is a sentence longer than 15 characters, citation markers removed. With no manifest,
+    or no chapter in it whose declared `doc_ids` meet `doc_ids`, the second list is empty and
+    every such sentence is a claim.
+    """
+    candidates = [s for s in sentences(_CITATION_MARKER.sub("", reply)) if len(s) > 15]
+    chapters = manifest.chapters_of(doc_ids) if manifest is not None else {}
+    if manifest is None or not chapters:
+        return candidates, []
+    claims: list[str] = []
+    pointers: list[str] = []
+    for sentence in candidates:
+        (pointers if _only_names_a_source(sentence, manifest, chapters) else claims).append(sentence)
+    return claims, pointers
+
+
+def _only_names_a_source(sentence: str, manifest: Manifest, chapters: Mapping[int, Chapter]) -> bool:
+    """Whether nothing is left of `sentence` once the names of `chapters` are taken out.
+
+    A sentence holding a negation word is a claim whatever else it holds: it denies something.
+    """
+    if _NEGATED.search(sentence):
+        return False
+    text = sentence
+    if manifest.source_labels:
+        # Only a word the operator declared, exactly as declared, and only at the start.
+        labels = "|".join(re.escape(label) for label in manifest.source_labels)
+        text = re.sub(rf"^\s*(?:{labels})\s*:\s*", " ", text, count=1)
+    named: list[Chapter] = []
+    for number, chapter in chapters.items():
+        titles = "|".join(re.escape(n) for n in sorted(chapter.names(), key=len, reverse=True))
+        pattern = re.compile(
+            rf"\bchapter\s+{number}\b(?:\s*[:{_DASHES}]\s*(?:{titles})\b|\s*\(\s*(?:{titles})\s*\))?",
+            re.IGNORECASE,
+        )
+        text, found = pattern.subn(" ", text)
+        if found:
+            named.append(chapter)
+    pool = named or list(chapters.values())
+
+    def page(match: re.Match[str]) -> str:
+        first = int(match.group(1))
+        other = match.group(2) or match.group(3)
+        last = int(other) if other else first
+        low, high = min(first, last), max(first, last)
+        inside = any(c.first_page <= low and high <= c.last_page for c in pool)
+        return " " if inside else match.group(0)
+
+    text = _PAGE.sub(page, text)
+    for name in sorted((manifest.name, *manifest.aliases), key=len, reverse=True):
+        text = re.sub(rf"\b{re.escape(name)}\b", " ", text, flags=re.IGNORECASE)
+    return not tokenize(text)

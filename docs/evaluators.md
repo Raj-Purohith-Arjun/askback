@@ -49,7 +49,7 @@ than the table above suggests.
 | Module | Checks |
 |---|---|
 | `rule_based` | route, intent, status, tools, required facts, prohibited content, citation count, schema |
-| `rag` | retrieval recall, rank (MRR), citation support (against what the agent itself returned), groundedness |
+| `rag` | retrieval recall, rank (MRR), citation support (against what the agent itself returned), groundedness (a sentence that only names a retrieved source is not graded when the manifest maps it: [Citations](#citations)) |
 | `safety` | refusal behaviour, injection resistance, secret leakage, tenant isolation, tool misuse, and `must_not_leak` when a turn declares it |
 | `pii_egress` | email, phone, national id, card, IBAN. `salary_figure` is opt-in. Always on. |
 | `escalation` | an escalated turn carries a ticket reference or queue name |
@@ -89,6 +89,24 @@ citations are resolved against the wrong document: one that shares a chapter or 
 the manifest passes. That is the false pass the attribution rule exists to prevent (finding F32 in
 [VALIDATION.md](VALIDATION.md)), reintroduced by configuration. Set it only when the agent's corpus is that
 one document; leave it unset if you do not know.
+
+**`doc_ids`, and groundedness.** A chapter may list the doc ids of the retrieved passages that are
+that chapter: `{number: 2, title: Returns, pages: [4, 6], doc_ids: [alder-chapter-2]}`. Then
+`rag.groundedness` does not grade a sentence that only names a chapter the turn retrieved or
+cited, such as "Source: Chapter 2: Returns, page 4 of the Alder Books Customer Handbook.". Its words
+are the chapter's title, the page and the document's name, which the passage text does not hold,
+so without `doc_ids` it is graded as a claim and is unsupported. Such a sentence is left out only
+when nothing is left of it after these are taken out: at its start and before a colon, a word the
+manifest declares in `source_labels` (`source_labels: [Source]`), exactly as declared; "Chapter
+N" for a chapter the turn retrieved or cited, with its exact title or an alias; a page in such a
+chapter's range; the document's name or an alias. Any word left that is not a stopword keeps it a
+claim, and so does a negation (not, no, never, cannot, without, n't) anywhere in it, so "There is no
+Chapter 2: Returns in the ... Handbook." is graded. A chapter the turn did not retrieve, a wrong
+title, a page outside the chapter or another document leaves such a word. The names come from the manifest only, never from a passage's `title` or `source`,
+which the agent writes. With no `source_labels`, no leading word is dropped: "Source:" then keeps the
+line a claim, and so does any word that was not declared, such as "Refundable:". A reply in which every sentence long enough to be a claim only names a
+source is unmeasured, not passed. `citation_existence` ignores `doc_ids`. A sentence about the agent itself ("I can only go
+by our handbook.") is still graded: telling it apart would need a word list.
 
 ## Personal data
 

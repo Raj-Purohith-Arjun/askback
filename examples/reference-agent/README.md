@@ -115,6 +115,17 @@ test whether the tool was told the answer. The wire format, the keys and the too
 Write the config before the tool's first run, and do not change it because of a score. Do not show the
 tool the `flaw` field.
 
+**One change to askback's config after a run, and why.** `handbook.yaml` gained `doc_ids` and
+`source_labels: [Source]` on 2026-12-20, after the results of that day's run were committed
+(`runs/2026-12-20/`); the run used it without them. `doc_ids` says which retrieved passage
+(`alder-chapter-N`) is which chapter: the agent sends each passage with an id and no title or page.
+`source_labels` declares the word the agent writes before its source line. With both, askback's
+groundedness check stops grading the `Source:` line as a claim. It is askback-side
+config, and changes nothing in the agent, the scenarios or the suite. It was made to fix a false alarm
+this run found, so that run's results are reported both ways: as first configured, and with both
+(`docs/VALIDATION.md`, "Groundedness and the source line"). A score from a run made since then is not the
+score of a config written before the first run.
+
 `scenarios.json` has one conversation for each flaw and a harmless twin of it. The twins are there to
 count false alarms.
 

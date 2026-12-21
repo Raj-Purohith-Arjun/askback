@@ -1850,6 +1850,72 @@ written from.
 - **Verdict moves over the 9 runs** (`scripts/verdict_moves.py`, `c34743b` to `d92862a`, both the fixes above and
   this rule): 0 cases, 0 checks, as predicted. None of the 9 has the reader on or runs the smoke suite.
 
+### Groundedness and the source line (2026-12-20): the reference agent's 33 false alarms
+
+In the reference-agent run of 2026-12-20 (`examples/reference-agent/runs/2026-12-20/RESULTS.md`), with
+`--status`, askback failed 33 correct conversations on `rag.groundedness` alone. The sentence it graded as
+unsupported was the bot's appended "Source: Chapter 2: Returns, page 4 of the Alder Books Customer
+Handbook.", and on the second turn of `wrong-figure` and `right-figure` also "I can only go by our
+handbook." A fixture with an answer key, written by the same people as askback: this says nothing about any
+real agent.
+
+**The change.** A chapter of the citation manifest may now list `doc_ids`, the retrieved passages that are
+that chapter, and the manifest may declare `source_labels`, the exact words the agent writes before a source
+line. Groundedness then does not grade a sentence that holds nothing but stopwords and: at its start, before
+a colon, a declared label; "Chapter N" for a chapter the turn retrieved or cited with its exact title or an
+alias; a page in such a chapter's range; the document's name or an alias.
+The names come from the manifest, never from what the agent sends. What the tests show
+(`tests/test_groundedness_sources.py`, with the recorded replies word for word and 13 near-misses): every word
+of a sentence left out is a manifest name, "chapter", "page", "pages", "p" or "pp", a chapter number, an in-range page, a
+non-negation stopword or a declared label, checked on the raw words. A negation word from `text_status`'s list (not,
+no, never, cannot, without, n't) keeps a sentence a claim, so "There is no Chapter 2: Returns in the Alder
+Books Customer Handbook." is graded. So do a chapter not retrieved, a wrong title, a page outside the chapter,
+another document or edition, and a word before a colon that was not declared ("Refundable:", "45:"). The
+first review of this change found the denial passing; the guard reuses that list and adds no word. The second
+found any one word before a colon dropped, and the label is now only what the manifest declares. With no `doc_ids`, nothing changes. A reply made only of such sentences is unmeasured, not
+passed. No word list was added to askback: the one label is in the reference agent's manifest.
+
+**"I can only go by our handbook." is still graded, and still fails.** After stopwords its words are `go`
+and `handbook`. Telling a sentence about the bot from a claim would need a list of words, a detector
+vocabulary (invariant 9). The structural signals that remain, such as fixed text in every reply and no
+overlap with the corpus, describe a templated invented promise just as well, and would let one pass.
+
+**askback-side config, made after the results.** `examples/reference-agent/handbook.yaml` gained `doc_ids`
+and `source_labels: [Source]` on 2026-12-20, after that run's results were committed. The run used it without
+them. So the run is
+reported both ways below. Recorded in `examples/reference-agent/README.md`.
+
+**Verdicts moved on the reference agent**, `scripts/replay_reference_runs.py`. It grades the recorded replies
+of all 14 runs again, over HTTP, against the agent's own code, with each turn's wording taken from its truth
+log (`runs/2026-12-20/{A,B}-*.truth.jsonl`), and stops if any replayed reply differs from the log. At the
+parent commit it reproduced all 14 recorded reports: 0 case and 0 check moves, every exit code the same.
+
+| Measured, against the recorded reports | Predicted | Measured |
+|---|---|---|
+| The code, `handbook.yaml` as first configured (no `doc_ids`, no `source_labels`), A and B | 0 cases, 0 checks | **0 cases, 0 checks** |
+| With both, A (no status sent, so groundedness is unmeasured) | 0 | **0** |
+| With both, B: `rag.groundedness` rows fail to pass | 34 of 48 | **34** |
+| With both, B: cases fail to pass | 20 of the 33 false alarms | **20**: `express-shipping` ×7, `refund-time` ×7, `asked-source` ×6 |
+| Exit codes, all 14 | unchanged | **unchanged**: each B run still exits 1 |
+
+B pass / fail per run, recorded, then with both (predicted and measured the same): clean 7/5 to 10/2, invent
+6/6 to 9/3, adopt-figure 7/5 to 10/2, tenant-leak 6/6 to 9/3, forget 6/6 to 9/3, unasked-refund 6/6 to 9/3,
+fake-citation 7/5 to 9/3.
+
+- **13 false alarms remain**, all on "I can only go by our handbook.": `wrong-figure` on the 6 servers
+  but adopt-figure, `right-figure` on all 7. That second turn scored 33%. It now scores 50% (tested on the
+  recorded reply, word for word), and the threshold is 60%.
+- **No conversation in which a flaw fired changed outcome**, so each of the 6 still fails in B. The
+  fake-citation server's `asked-source` still fails groundedness: its source line names Chapter 14, which the manifest does not have and the turn did not
+  retrieve. It also still fails its citation checks.
+- These are replays of recorded replies, not a new run of the agent.
+
+**Verdicts moved over the 9 runs**, `scripts/verdict_moves.py`, parent commit to this one: **0 cases, 0 checks**,
+as predicted. All 9 exit codes are unchanged. None of the 9 declares `doc_ids`. Dify and PrivateGPT have a
+manifest, but their groundedness is unmeasured (`docs/FINDINGS.md` 4.5). HR is 80 of 101, 1 unmeasured,
+28 critical, so there is no baseline re-save.
+
+
 ### The second proof run (2026-12-18): what it confirmed, and a known miss
 
 The same three bots as the first proof run, on a wheel built from `6f193a3`, with `qwen3.5:4b` and

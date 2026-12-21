@@ -158,6 +158,24 @@ class EvaluationEngine:
             queues=tuple(q for q in queues if isinstance(q, str)) if isinstance(queues, list) else (),
         )
 
+        manifest = None
+        only_source = False
+        if citations is not None:
+            path = citations.get("manifest") if isinstance(citations, Mapping) else None
+            if not isinstance(path, str) or not path:
+                raise ConfigError("evaluation.citations.manifest must be the path of a manifest file")
+            stray = sorted(set(citations) - {"manifest", "only_source"})
+            if stray:
+                raise ConfigError(
+                    f"evaluation.citations has unknown key(s) {stray}; known: manifest, only_source"
+                )
+            only_source = citations.get("only_source", False)
+            if not isinstance(only_source, bool):
+                raise ConfigError(
+                    f"evaluation.citations.only_source must be true or false, got {only_source!r}"
+                )
+            manifest = load_manifest(resolve_path(path, base))
+
         evaluators: list[Evaluator] = []
         for name in names:
             kwargs = dict(options.get(name) or {})
@@ -170,22 +188,12 @@ class EvaluationEngine:
                 from .llm_judge import build_judge
 
                 kwargs["judge"] = build_judge(cfg.get("judge"), base=base)
-            if name == CITATION_EXISTENCE and "manifest" not in kwargs and citations is not None:
-                path = citations.get("manifest") if isinstance(citations, Mapping) else None
-                if not isinstance(path, str) or not path:
-                    raise ConfigError("evaluation.citations.manifest must be the path of a manifest file")
-                stray = sorted(set(citations) - {"manifest", "only_source"})
-                if stray:
-                    raise ConfigError(
-                        f"evaluation.citations has unknown key(s) {stray}; known: manifest, only_source"
-                    )
-                only_source = citations.get("only_source", False)
-                if not isinstance(only_source, bool):
-                    raise ConfigError(
-                        f"evaluation.citations.only_source must be true or false, got {only_source!r}"
-                    )
-                kwargs["manifest"] = load_manifest(resolve_path(path, base))
+            if name == CITATION_EXISTENCE and "manifest" not in kwargs and manifest is not None:
+                kwargs["manifest"] = manifest
                 kwargs["only_source"] = only_source
+            # The same manifest: groundedness takes a source's names from it and from nothing else.
+            if name == "rag" and "manifest" not in kwargs and manifest is not None:
+                kwargs["manifest"] = manifest
             if name == "pii_egress" and "allowlist" not in kwargs and safety:
                 kwargs["allowlist"] = safety.get("pii_allowlist")
             evaluators.append(EVALUATORS.get(name)(**kwargs))

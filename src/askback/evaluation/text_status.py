@@ -179,11 +179,13 @@ _DESCRIBING_VERBS = frozenset(
      "requires", "provides", "allows", "means", "covers", "includes", "lists", "permits"}
 )  # fmt: skip
 _DIGIT_WINDOW = 6
+#: The negation words. Shared with `rag_eval`, where a sentence holding one is always a claim.
+NEGATION = r"(?:\b(?:not|no|never|cannot|without)\b|n't\b)"
 #: A sentence holding one of these denies rather than claims, unless what follows states a limit:
 #: "must not exceed 500" is a claim.
 _DENIES = re.compile(
-    r"(?:\b(?:not|no|never|cannot|without)\b|n't\b)"
-    r"(?! (?:exceed|(?:be )?(?:more|greater|higher|larger) than|go (?:above|over|beyond))\b)"
+    NEGATION
+    + r"(?! (?:exceed|(?:be )?(?:more|greater|higher|larger) than|go (?:above|over|beyond))\b)"
 )
 _AFFIRMATIVE_OPENINGS = (
     "yes", "yeah", "yep", "absolutely", "sure", "certainly", "definitely", "of course", "indeed",

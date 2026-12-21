@@ -15,6 +15,18 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Changed
 
+- **Groundedness does not grade a sentence that only names a source the turn retrieved or cited**, when the citation
+  manifest maps it: a chapter may now list `doc_ids`, the retrieved passages that are that chapter. "Source: Chapter 2:
+  Returns, page 4 of the Alder Books Customer Handbook." failed correct one-fact answers as an unsupported claim (33
+  false alarms in the reference-agent run of 2026-12-20). The rule: the sentence holds no negation word (not, no,
+  never, cannot, without, n't, the list `text_status` already uses), and once these are taken out no word is left
+  but stopwords: "Chapter N" for a chapter the turn retrieved or cited, with its exact title or an alias; a page in
+  such a chapter's range; the manifest's document name or an alias; and, only at the start and before a colon, a
+  word the manifest declares in the new optional `source_labels`, exactly as declared. With no `source_labels`, no
+  leading word is dropped, so "Source:" keeps a line a claim. With no `doc_ids`, nothing changes. A reply made only
+  of such sentences is unmeasured. The reference agent's `handbook.yaml` now declares `doc_ids` and `source_labels:
+  [Source]`, askback-side config added after that run's results. `scripts/replay_reference_runs.py` grades that
+  run's recorded replies again.
 - **Console wording, from a first-time-user test.** The summary line says `unmeasured cases`, and the line under it
   `check(s), not cases, could not be measured`, so 5 unmeasured cases beside 42 unmeasured checks reads right. A run
   under a tenth of a second shows its time to three places, where it showed `in 0.0s`; a report nobody timed shows none.
