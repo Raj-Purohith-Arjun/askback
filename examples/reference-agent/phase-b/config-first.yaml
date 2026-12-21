@@ -1,0 +1,28 @@
+# Phase B pair 1, askback as first configured: ../config.yaml, with the handbook it had before a790d77
+# (handbook-first.yaml, `git show a790d77^:examples/reference-agent/handbook.yaml`: no doc_ids, no
+# source_labels). Only dataset_dir and manifest differ, because paths start at this file's folder.
+agent:
+  adapter: http
+  url: http://127.0.0.1:8127/chat
+  request_template: {message: "{message}", conversation_id: "{session_id}"}
+  conversation: {state: server}
+  response_mapping:
+    text: reply
+    citations: citations
+    retrieved: retrieved
+    tools: tool_calls
+    # status: status             # uncomment when the agent was started with --status
+  principal_headers:
+    test_user: {X-Api-Key: alder-demo-key}
+  side_effecting_tools: [refund_order]
+  max_attempts: 1                # a retry could deliver a turn twice
+  timeout_s: 300                 # turns are answered one at a time, by a local model
+
+evaluation:
+  dataset_dir: ../suites
+  reports_dir: reports
+  default_suites: [reference]
+  # The agent sends no status by default, so the one status expectation is read from the wording.
+  status_from_reply: true
+  citations:
+    manifest: handbook-first.yaml

@@ -108,6 +108,19 @@ NAMED: dict[str, dict[str, str]] = {
         "evaluation.reports_dir": "examples/reference-agent/reports",
         "evaluation.citations.manifest": "examples/reference-agent/handbook.yaml",
     },
+    # Phase B's copies: the same suite, and either today's manifest or the one from before a790d77.
+    **{
+        f"examples/reference-agent/phase-b/{name}": {
+            "evaluation.dataset_dir": "examples/reference-agent/suites",
+            "evaluation.reports_dir": "examples/reference-agent/phase-b/reports",
+            "evaluation.citations.manifest": f"examples/reference-agent/{manifest}",
+        }
+        for name, manifest in (
+            ("config-first.yaml", "phase-b/handbook-first.yaml"),
+            ("config-first-status.yaml", "phase-b/handbook-first.yaml"),
+            ("config-status.yaml", "handbook.yaml"),
+        )
+    },
 }
 #: Committed configs that are not in NAMED, each with the reason.
 EXCLUDED = {

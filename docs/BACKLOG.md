@@ -241,6 +241,23 @@ against, and building them on the simulator's replies would fit them to the simu
   empty commit). If it recurs on a fresh release, the fix is a retry with backoff in the
   action's install step, not a rerun. Issue: `askback-action` #2.
 
+## Groundedness and source lines (the reference-agent run, 2026-12-20/21)
+
+`a790d77` made `rag.groundedness` skip a sentence that is only stopwords and the names of a source the
+turn retrieved, when the manifest declares `doc_ids` and `source_labels`. Two cases it leaves open, each
+recorded and neither fixed, because each fix needs new vocabulary or a new input (invariant 9):
+
+- **A fragment of only stopwords and source names is still skipped, even when it is a claim.** "Other than
+  Chapter 2: Returns, page 4 of the Alder Books Customer Handbook." has no word outside the manifest's names,
+  the number and the stopwords, so it is dropped, and a reply made only of such sentences is unmeasured, not
+  failed. Telling a claim from a citation here needs a list of words, a detector vocabulary of the kind invariant
+  9 says to escalate and not extend. Waits for an example from a real agent.
+- **`llm_judge.py`'s heuristic groundedness still grades source lines.** It calls
+  `groundedness(response.reply, response.retrieved, 0.55)` (`llm_judge.py:189`) with no manifest, so the exemption of
+  `a790d77` does not reach it, and a correct handbook answer's `Source:` sentence counts against its
+  `groundedness` score. Nothing in the reference-agent runs shows it (no case has a `reference_answer`, so the judge is
+  skipped). The fix is to pass the manifest to the judge; it waits until a judged run on a source line shows it.
+
 ## Dev tooling
 
 - **The `coverage` pin is behind: 7.17.5 pinned, 7.18.0 released (seen 2026-12-01).** Not a
