@@ -16,12 +16,12 @@ jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 referencing==0.37.0
 rpds-py==2026.9.1
-mypy==2.4.1
+mypy==2.5.0
 mypy_extensions==1.2.0
 pytest==9.2.0
 pytest-cov==7.1.0
 respx==0.23.1
-ruff==0.17.7
+ruff==0.17.8
 twine==7.0.0
-types-PyYAML==6.0.12.20261206
+types-PyYAML==6.0.12.20261217
 xmlschema==4.3.2
