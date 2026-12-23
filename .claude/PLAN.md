@@ -128,6 +128,10 @@ Phase 5 — ecosystem
 - [x] `5.3` The comparison page — `acdedbd` and `81ff412` (`docs/comparison.md`)
 - [ ] `5.4` Launch (plan kept outside the repository)
 
+Reference-agent comparison — outside the numbered steps; a fixture with an answer key, not a real agent
+- [x] Phase A: askback run on `examples/reference-agent`, then the groundedness fix its false alarms led to — `251ee57`, `a790d77` (2026-12-20)
+- [x] Phase B: askback, Promptfoo and DeepEval, predictions frozen first — `a1af971` (predictions), `b0dda3d` (runner), `df64dd1` (raw output and results), `49c3377` (`docs/benchmark.md`), 2026-12-23. DeepEval was not measured; a run of its own is in `docs/BACKLOG.md`
+
 ---
 
 # Phase 0 — a stranger can install it

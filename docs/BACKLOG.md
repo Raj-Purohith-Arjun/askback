@@ -266,6 +266,14 @@ recorded and neither fixed, because each fix needs new vocabulary or a new input
   on text that is not from the scenarios, before they are frozen. The Phase B results have been seen by then, and
   the new predictions have to say so. Waits for: a wish to quote any DeepEval figure.
 
+## The "not run" count (reference agent, Phase B, 2026-12-23)
+
+- **Report ambient checks apart from declared ones.** In Phase B every unflagged askback conversation had at least one
+  check reported as unmeasured (mode A: 78 of 78; mode B: 45 of 45 and 65 of 65), none of them one the suite declared.
+  A count that is the same for every conversation says nothing about which one to look at on this agent. The ambient
+  ones must still be reported, never dropped or passed (invariants 1 and 8). Waits for: a decision on the report's
+  shape, which reaches the JSON, HTML and pull-request summaries.
+
 ## Dev tooling
 
 - **The `coverage` pin is behind: 7.17.5 pinned, 7.18.0 released (seen 2026-12-01).** Not a

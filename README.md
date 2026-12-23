@@ -130,6 +130,12 @@ invented a source in a case that askback left unmeasured, a known miss.
 What was run, what was fixed and what is still open: [VALIDATION](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/VALIDATION.md#the-runs-in-short) and
 [FINDINGS](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/FINDINGS.md). Nobody outside the project has repeated or reviewed the runs.
 
+## Compared on a test bot
+
+On [a test bot with six planted flaws](https://github.com/Raj-Purohith-Arjun/askback/blob/main/examples/reference-agent/README.md), not a real agent, askback and Promptfoo each caught 6 of 6.
+With a reply status (mode B), Promptfoo had fewer false alarms: 0 of 84, against askback's 33 as first configured and 13 with `doc_ids`.
+DeepEval was not measured, because of our judge-timeout setup fault. [The benchmark and its limits](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/benchmark.md).
+
 ## Limits
 
 - **No production deployment yet.** Treat a first run on yours as configuration work.
