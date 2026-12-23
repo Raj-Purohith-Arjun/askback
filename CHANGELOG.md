@@ -7,11 +7,22 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-23
+
+### Breaking
+
+None. One change to watch: the SARIF total, `askback/unmeasured-total`, can now be a `note` where it was a `warning`
+(below).
+
 ### Added
 
+- **`docs/benchmark.md`: askback, Promptfoo and DeepEval on the reference agent**, with the configurations and raw
+  output. A fixture bot with planted flaws, so nothing about a real agent. DeepEval was not measured, because of our
+  judge-timeout setup fault. The askback runs are from the source between 0.13.0 and this release.
 - **`examples/reference-agent`: a support bot with an answer key.** Six flaws, each behind its own switch and
   off by default, and a log of which ones happened, so a tool's verdicts can be scored as caught, missed, false alarm
-  or unmeasured. It is a fixture in the repository, not in the wheel, and no run with a real model has been recorded yet.
+  or unmeasured. It is a fixture in the repository, not in the wheel. Its recorded runs used a local `qwen3.5:4b`
+  (`runs/2026-12-20`, `phase-b`).
 
 ### Changed
 
@@ -34,8 +45,8 @@ config key, an endpoint or a report field, and when it does the entry says so.
   of such sentences is unmeasured. The reference agent's `handbook.yaml` now declares `doc_ids` and `source_labels:
   [Source]`, askback-side config added after that run's results. `scripts/replay_reference_runs.py` grades that
   run's recorded replies again.
-- **Console wording, from a first-time-user test.** The summary line says `unmeasured cases`, and the line under it
-  `check(s), not cases, could not be measured`, so 5 unmeasured cases beside 42 unmeasured checks reads right. A run
+- **Console wording, from a first-time-user test.** The summary line says `unmeasured cases`, so that count is not
+  read as the count of checks. The lines under it about checks are the declared and ambient ones above. A run
   under a tenth of a second shows its time to three places, where it showed `in 0.0s`; a report nobody timed shows none.
   `scan` prints the line counting checks read from the reply's wording once, not twice. The refusal to replace an
   existing file (`init`, `generate`) ends `or --output FILE to write elsewhere.`, where it stopped at `--output`. The
