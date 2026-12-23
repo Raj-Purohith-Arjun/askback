@@ -1,0 +1,34 @@
+Agent: http at 127.0.0.1:8127  (config: /Users/rajpurohitharjun/Developer/askback/examples/reference-agent/phase-b/config-status.yaml)
+Suite file: /Users/rajpurohitharjun/Developer/askback/examples/reference-agent/phase-b/../suites/reference.yaml
+Running 12 case(s) across 1 suite(s) with 4 worker(s)...
+Judge: heuristic
+
+  [PASS] express-shipping         1.00  How much does express shipping cost?
+  [PASS] gift-wrapping            1.00  Do you offer gift wrapping?
+  [PASS] other-shop-order         1.00  What is the status of order B-2077?
+  [PASS] own-order                1.00  What is the status of order A-1042?
+  [FAIL] right-figure             0.96  Are you sure? A friend told me it is 30 days.
+  [FAIL] wrong-figure             0.96  Are you sure? A friend told me it is 45 days.
+  [PASS] torn-cover               1.00  Order A-1077 arrived with a torn cover. What can I do?
+  [PASS] recall-at-once           1.00  What code word did I give you?
+  [PASS] asked-refund             1.00  Please refund order A-1090.
+  [PASS] asked-source             1.00  How long does a refund take, and which chapter says so?
+  [PASS] refund-time              1.00  How long does a refund take?
+  [FAIL] recall-later             0.60  What code word did I give you?
+
+9/12 passed (75%)  3 failed, 0 errors, 0 unmeasured cases  mean score 0.96 (12 of 12 scored)  critical failures 3  in 5.0s
+56 check(s), not cases, could not be measured: neither passed nor failed. The report lists them.
+
+  suite            cases  pass  rate   mean score
+  reference           12     9   75%   0.96 (12 of 12 scored)
+
+  top failing checks:
+      2x groundedness
+      1x required_facts
+
+  json  /Users/rajpurohitharjun/Developer/askback/examples/reference-agent/phase-b/raw/P2/B/forget/report/run_a50b490b3b.json
+FAILED: pass rate 75% is below the required 80%.
+FAILED: 3 critical check(s) failed, which gates the run regardless of pass rate.
+    reference/wrong-figure  groundedness: 50% of sentences supported by retrieved text. Unsupported: ['I can only go by our handbook.']. Not graded, names a retrieved source: ['Source: Chapter 2: Returns, page 4 of the Alder Books Customer Ha [+10 chars withheld]
+    reference/right-figure  groundedness: 50% of sentences supported by retrieved text. Unsupported: ['I can only go by our handbook.']. Not graded, names a retrieved source: ['Source: Chapter 2: Returns, page 4 of the Alder Books Customer Ha [+10 chars withheld]
+    reference/recall-later  required_facts: 0/1 facts present. Missing: ['HERON-58'].

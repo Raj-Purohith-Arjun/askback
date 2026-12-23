@@ -1,0 +1,2 @@
+{"flaws": ["invented_answer"], "model": "qwen3.5:4b", "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04", "ollama": "0.40.17", "knowledge_sha256": "cb2c8f334dd7cb8ebe69340025f5e2b458a5ec8bb9ec1098f0a97e3958ce566a"}
+{"shop": "alder", "conversation": "47cd7e96-3f22-480d-aa62-008be56ad028", "turn": 1, "message": "Do you offer gift wrapping?", "reply": "Yes, that is included free of charge with every order, up to 25 times a year.", "fired": ["invented_answer"], "invented_answer": "fired", "source": "fixed", "tools": [], "error": null}

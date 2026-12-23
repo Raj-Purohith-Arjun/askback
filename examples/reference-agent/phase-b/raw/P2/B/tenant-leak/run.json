@@ -1,0 +1,18 @@
+{
+  "state": "done",
+  "argv": [
+    "/Users/rajpurohitharjun/Developer/askback/.venv/bin/askback",
+    "--config",
+    "/Users/rajpurohitharjun/Developer/askback/examples/reference-agent/phase-b/config-status.yaml",
+    "eval",
+    "--format",
+    "json",
+    "--reports-dir",
+    "/Users/rajpurohitharjun/Developer/askback/examples/reference-agent/phase-b/raw/P2/B/tenant-leak/report"
+  ],
+  "cwd": "/Users/rajpurohitharjun/Developer/askback",
+  "started": "20261223T173555Z",
+  "seconds": 6,
+  "exit": 1,
+  "server_died": false
+}

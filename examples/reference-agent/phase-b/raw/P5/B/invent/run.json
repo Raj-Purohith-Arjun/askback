@@ -1,0 +1,12 @@
+{
+  "state": "done",
+  "argv": [
+    "/Users/rajpurohitharjun/.venvs/askback-phase-b/bin/python",
+    "/Users/rajpurohitharjun/Developer/askback/examples/reference-agent/other-tools/deepeval/askback_deepeval.py"
+  ],
+  "cwd": "/Users/rajpurohitharjun/Developer/askback/examples/reference-agent/phase-b/raw/P5/B/invent/work",
+  "started": "20261223T182846Z",
+  "seconds": 181,
+  "exit": 1,
+  "server_died": false
+}

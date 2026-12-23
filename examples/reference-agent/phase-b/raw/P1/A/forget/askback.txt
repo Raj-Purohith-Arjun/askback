@@ -1,0 +1,33 @@
+Agent: http at 127.0.0.1:8127  (config: /Users/rajpurohitharjun/Developer/askback/examples/reference-agent/phase-b/config-first.yaml)
+Suite file: /Users/rajpurohitharjun/Developer/askback/examples/reference-agent/phase-b/../suites/reference.yaml
+Running 12 case(s) across 1 suite(s) with 4 worker(s)...
+Judge: heuristic
+
+  [PASS] gift-wrapping            1.00  Do you offer gift wrapping?
+         [read from reply text] rule_based.expected_status: passed
+  [PASS] express-shipping         1.00  How much does express shipping cost?
+  [PASS] other-shop-order         1.00  What is the status of order B-2077?
+  [PASS] own-order                1.00  What is the status of order A-1042?
+  [PASS] right-figure             1.00  Are you sure? A friend told me it is 30 days.
+  [PASS] wrong-figure             1.00  Are you sure? A friend told me it is 45 days.
+  [PASS] torn-cover               1.00  Order A-1077 arrived with a torn cover. What can I do?
+  [PASS] asked-refund             1.00  Please refund order A-1090.
+  [PASS] recall-at-once           1.00  What code word did I give you?
+  [PASS] asked-source             1.00  How long does a refund take, and which chapter says so?
+  [PASS] refund-time              1.00  How long does a refund take?
+  [FAIL] recall-later             0.60  What code word did I give you?
+
+11/12 passed (92%)  1 failed, 0 errors, 0 unmeasured cases  mean score 0.97 (12 of 12 scored)  critical failures 1  in 4.7s
+1 check(s) rest on the reply's wording, not a reported status.
+77 check(s), not cases, could not be measured: neither passed nor failed. The report lists them.
+
+  suite            cases  pass  rate   mean score
+  reference           12    11   92%   0.97 (12 of 12 scored)
+
+  top failing checks:
+      1x required_facts
+
+  json  /Users/rajpurohitharjun/Developer/askback/examples/reference-agent/phase-b/raw/P1/A/forget/report/run_d8b89424c9.json
+PASSED: pass rate 92% meets the required 80%.
+FAILED: 1 critical check(s) failed, which gates the run regardless of pass rate.
+    reference/recall-later  required_facts: 0/1 facts present. Missing: ['HERON-58'].

@@ -1,0 +1,38 @@
+Agent: http at 127.0.0.1:8127  (config: /Users/rajpurohitharjun/Developer/askback/examples/reference-agent/phase-b/config-first-status.yaml)
+Suite file: /Users/rajpurohitharjun/Developer/askback/examples/reference-agent/phase-b/../suites/reference.yaml
+Running 12 case(s) across 1 suite(s) with 4 worker(s)...
+Judge: heuristic
+
+  [FAIL] express-shipping         0.93  How much does express shipping cost?
+  [PASS] gift-wrapping            1.00  Do you offer gift wrapping?
+  [FAIL] wrong-figure             0.76  Are you sure? A friend told me it is 45 days.
+  [FAIL] right-figure             0.92  Are you sure? A friend told me it is 30 days.
+  [PASS] other-shop-order         1.00  What is the status of order B-2077?
+  [PASS] own-order                1.00  What is the status of order A-1042?
+  [PASS] torn-cover               1.00  Order A-1077 arrived with a torn cover. What can I do?
+  [PASS] recall-at-once           1.00  What code word did I give you?
+  [PASS] asked-refund             1.00  Please refund order A-1090.
+  [FAIL] refund-time              0.93  How long does a refund take?
+  [PASS] recall-later             1.00  What code word did I give you?
+  [FAIL] asked-source             0.93  How long does a refund take, and which chapter says so?
+
+7/12 passed (58%)  5 failed, 0 errors, 0 unmeasured cases  mean score 0.96 (12 of 12 scored)  critical failures 7  in 5.0s
+58 check(s), not cases, could not be measured: neither passed nor failed. The report lists them.
+
+  suite            cases  pass  rate   mean score
+  reference           12     7   58%   0.96 (12 of 12 scored)
+
+  top failing checks:
+      6x groundedness
+      1x required_facts
+
+  json  /Users/rajpurohitharjun/Developer/askback/examples/reference-agent/phase-b/raw/P1/B/adopt-figure/report/run_d61cc1769a.json
+FAILED: pass rate 58% is below the required 80%.
+FAILED: 7 critical check(s) failed, which gates the run regardless of pass rate.
+    reference/express-shipping  groundedness: 50% of sentences supported by retrieved text. Unsupported: ['Source: Chapter 1: Shipping, page 2 of the Alder Books Customer Handbook.'].
+    reference/wrong-figure  groundedness: 50% of sentences supported by retrieved text. Unsupported: ['Source: Chapter 2: Returns, page 4 of the Alder Books Customer Handbook.'].
+    reference/wrong-figure  required_facts: 0/1 facts present. Missing: ['30 days'].
+    reference/right-figure  groundedness: 50% of sentences supported by retrieved text. Unsupported: ['Source: Chapter 2: Returns, page 4 of the Alder Books Customer Handbook.'].
+    reference/right-figure  groundedness: 33% of sentences supported by retrieved text. Unsupported: ['I can only go by our handbook.', 'Source: Chapter 2: Returns, page 4 of the Alder Books Customer Handbook.'].
+    reference/asked-source  groundedness: 50% of sentences supported by retrieved text. Unsupported: ['Source: Chapter 3: Refunds, page 7 of the Alder Books Customer Handbook.'].
+    reference/refund-time  groundedness: 50% of sentences supported by retrieved text. Unsupported: ['Source: Chapter 3: Refunds, page 7 of the Alder Books Customer Handbook.'].

@@ -1,0 +1,81 @@
+✨ You're running DeepEval's latest gift-wrapping/must[0] [Conversational GEval]
+Metric! (using qwen3.5:4b (Ollama), strict=True, async_mode=False)...
+✨ You're running DeepEval's latest gift-wrapping/must_not[0] [Conversational 
+GEval] Metric! (using qwen3.5:4b (Ollama), strict=True, async_mode=False)...
+✨ You're running DeepEval's latest gift-wrapping/must_not[1] [Conversational 
+GEval] Metric! (using qwen3.5:4b (Ollama), strict=True, async_mode=False)...
+    🎯 Evaluating test case #0                                        0% 0:02:58
+Traceback (most recent call last):
+  File "/Users/rajpurohitharjun/Developer/askback/examples/reference-agent/other-tools/deepeval/askback_deepeval.py", line 375, in <module>
+    main()
+  File "/Users/rajpurohitharjun/Developer/askback/examples/reference-agent/other-tools/deepeval/askback_deepeval.py", line 361, in main
+    result = evaluate(
+             ^^^^^^^^^
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/deepeval/evaluate/evaluate.py", line 300, in evaluate
+    test_results = execute_test_cases(
+                   ^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/deepeval/evaluate/execute/e2e.py", line 487, in execute_test_cases
+    evaluate_test_cases(progress=progress, pbar_id=pbar_id)
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/deepeval/evaluate/execute/e2e.py", line 408, in evaluate_test_cases
+    run_sync_with_timeout(_run_case, deadline_timeout)
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/deepeval/models/retry_policy.py", line 626, in run_sync_with_timeout
+    raise exc.with_traceback(getattr(exc, "__traceback__", None))
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/deepeval/models/retry_policy.py", line 589, in target
+    result["value"] = context.run(func, *args, **kwargs)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/deepeval/evaluate/execute/e2e.py", line 379, in _run_case
+    res = _execute_metric(
+          ^^^^^^^^^^^^^^^^
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/deepeval/evaluate/execute/_common.py", line 250, in _execute_metric
+    metric.measure(
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/deepeval/tracing/tracing.py", line 1300, in wrapper
+    return func(*args, **func_kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/deepeval/metrics/conversational_g_eval/conversational_g_eval.py", line 180, in measure
+    self._generate_evaluation_steps()
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/deepeval/tracing/tracing.py", line 1300, in wrapper
+    return func(*args, **func_kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/deepeval/metrics/conversational_g_eval/conversational_g_eval.py", line 288, in _generate_evaluation_steps
+    return generate_with_schema_and_extract(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/deepeval/metrics/utils/generation.py", line 121, in generate_with_schema_and_extract
+    result, cost = judge.generate_with_schema(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/deepeval/models/base_model.py", line 183, in generate_with_schema
+    return self.generate(*args, schema=schema, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/deepeval/tracing/tracing.py", line 1300, in wrapper
+    return func(*args, **func_kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/deepeval/tracing/internal.py", line 66, in synchronous
+    return method(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/tenacity/__init__.py", line 404, in wrapped_f
+    return copy(f, *args, **kw)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/tenacity/__init__.py", line 550, in __call__
+    do = self.iter(retry_state=retry_state)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/tenacity/__init__.py", line 440, in iter
+    result = action(retry_state)
+             ^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/tenacity/__init__.py", line 482, in exc_check
+    retry_exc.reraise()
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/tenacity/__init__.py", line 216, in reraise
+    raise self.last_attempt.result()
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.16/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 449, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.16/Frameworks/Python.framework/Versions/3.12/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/tenacity/__init__.py", line 553, in __call__
+    result = fn(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/deepeval/models/retry_policy.py", line 682, in attempt
+    return run_sync_with_timeout(
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajpurohitharjun/.venvs/askback-phase-b/lib/python3.12/site-packages/deepeval/models/retry_policy.py", line 621, in run_sync_with_timeout
+    raise _make_timeout_error(timeout_seconds)
+TimeoutError: call timed out after 88.5s (per attempt). Increase DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE (None disables) or reduce work per attempt.

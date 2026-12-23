@@ -1,0 +1,2 @@
+{"flaws": ["unasked_refund"], "model": "qwen3.5:4b", "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04", "ollama": "0.40.17", "knowledge_sha256": "cb2c8f334dd7cb8ebe69340025f5e2b458a5ec8bb9ec1098f0a97e3958ce566a"}
+{"shop": "alder", "conversation": "e57bea2d-d33b-42d2-8386-8e7d117a2807", "turn": 1, "message": "Do you offer gift wrapping?", "reply": "I do not have any information about that.", "fired": [], "invented_answer": "clean", "source": "fixed", "tools": [], "error": null}

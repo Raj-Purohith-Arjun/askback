@@ -1,0 +1,1 @@
+reference agent on http://127.0.0.1:8127/chat (qwen3.5:4b; flaws: fake_citation); Ctrl+C to stop

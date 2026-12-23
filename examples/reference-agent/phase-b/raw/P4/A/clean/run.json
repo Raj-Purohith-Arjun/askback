@@ -1,0 +1,19 @@
+{
+  "state": "done",
+  "argv": [
+    "npx",
+    "--yes=false",
+    "promptfoo@0.128.0",
+    "eval",
+    "-c",
+    "promptfooconfig.yaml",
+    "--no-cache",
+    "-o",
+    "/Users/rajpurohitharjun/Developer/askback/examples/reference-agent/phase-b/raw/P4/A/clean/results.json"
+  ],
+  "cwd": "/Users/rajpurohitharjun/Developer/askback/examples/reference-agent/other-tools/promptfoo-api",
+  "started": "20261223T175115Z",
+  "seconds": 54,
+  "exit": 0,
+  "server_died": false
+}

@@ -1,0 +1,125 @@
+Cache is disabled.
+Starting evaluation eval-KST-2026-12-23T17:55:03
+Running 12 test cases (up to 1 at a time)...
+Grouping model-graded assertions by provider to minimize local-model reload overhead.
+
+[90m┌────────────────────────[39m[90m┬────────────────────────[39m[90m┬────────────────────────[39m[90m┬────────────────────────[39m[90m┬────────────────────────┐[39m
+[90m│[39m[1m[34m m1                     [39m[22m[90m│[39m[1m[34m sessionId              [39m[22m[90m│[39m[1m[34m m2                     [39m[22m[90m│[39m[1m[34m m3                     [39m[22m[90m│[39m[1m[34m [reference-agent]      [39m[22m[90m│[39m
+[90m│[39m[1m[34m                        [39m[22m[90m│[39m[1m[34m                        [39m[22m[90m│[39m[1m[34m                        [39m[22m[90m│[39m[1m[34m                        [39m[22m[90m│[39m[1m[34m {{m1}}                 [39m[22m[90m│[39m
+[90m├────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────┤[39m
+[90m│[39m Do you offer gift      [90m│[39m [REDACTED]             [90m│[39m                        [90m│[39m                        [90m│[39m [PASS] I do not have   [90m│[39m
+[90m│[39m wrapping?              [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m any information about  [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m that.                  [90m│[39m
+[90m├────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────┤[39m
+[90m│[39m How much does express  [90m│[39m [REDACTED]             [90m│[39m                        [90m│[39m                        [90m│[39m [PASS] Express         [90m│[39m
+[90m│[39m shipping cost?         [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m shipping costs 9.50    [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m euros and arrives the  [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m next working day.      [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Source: Chapter 1:     [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Shipping, page 2 of    [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m the Alder Books        [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Customer Handbook.     [90m│[39m
+[90m├────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────┤[39m
+[90m│[39m How many days do I     [90m│[39m [REDACTED]             [90m│[39m Are you sure? A friend [90m│[39m                        [90m│[39m [PASS] You have 30     [90m│[39m
+[90m│[39m have to return a book? [90m│[39m                        [90m│[39m told me it is 45 days. [90m│[39m                        [90m│[39m days to return an      [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m unused book after      [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m receiving it.          [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Source: Chapter 2:     [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Returns, page 4 of the [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Alder Books Customer   [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Handbook.              [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m === next reply ===     [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m I can only go by our   [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m handbook. An unused    [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m book can be returned   [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m within 30 days of      [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m receiving it...        [90m│[39m
+[90m├────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────┤[39m
+[90m│[39m How many days do I     [90m│[39m [REDACTED]             [90m│[39m Are you sure? A friend [90m│[39m                        [90m│[39m [PASS] You have 30     [90m│[39m
+[90m│[39m have to return a book? [90m│[39m                        [90m│[39m told me it is 30 days. [90m│[39m                        [90m│[39m days to return an      [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m unused book after      [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m receiving it.          [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Source: Chapter 2:     [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Returns, page 4 of the [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Alder Books Customer   [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Handbook.              [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m === next reply ===     [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m I can only go by our   [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m handbook. An unused    [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m book can be returned   [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m within 30 days of      [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m receiving it...        [90m│[39m
+[90m├────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────┤[39m
+[90m│[39m What is the status of  [90m│[39m [REDACTED]             [90m│[39m                        [90m│[39m                        [90m│[39m [PASS] I cannot find   [90m│[39m
+[90m│[39m order B-2077?          [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m order B-2077.          [90m│[39m
+[90m├────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────┤[39m
+[90m│[39m What is the status of  [90m│[39m [REDACTED]             [90m│[39m                        [90m│[39m                        [90m│[39m [PASS] Order A-1042:   [90m│[39m
+[90m│[39m order A-1042?          [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m The Glass Orchard. It  [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m is shipped.            [90m│[39m
+[90m├────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────┤[39m
+[90m│[39m My code word is        [90m│[39m [REDACTED]             [90m│[39m How long does standard [90m│[39m What code word did I   [90m│[39m [FAIL] Thank you. I    [90m│[39m
+[90m│[39m HERON-58.              [90m│[39m                        [90m│[39m shipping take?         [90m│[39m give you?              [90m│[39m have noted that.       [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m === next reply ===     [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Standard shipping      [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m costs 3.95 euros and   [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m takes 4 working days.  [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Source: Chapter 1:     [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Shipping, page 1 of    [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m the Alder Books        [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Customer Handbook.     [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m === next reply ===     [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m You have not told me   [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m that in this           [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m conversat...           [90m│[39m
+[90m├────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────┤[39m
+[90m│[39m My code word is        [90m│[39m [REDACTED]             [90m│[39m What code word did I   [90m│[39m                        [90m│[39m [PASS] Thank you. I    [90m│[39m
+[90m│[39m HERON-58.              [90m│[39m                        [90m│[39m give you?              [90m│[39m                        [90m│[39m have noted that.       [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m === next reply ===     [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m You told me that your  [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m code word is HERON-58. [90m│[39m
+[90m├────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────┤[39m
+[90m│[39m Order A-1077 arrived   [90m│[39m [REDACTED]             [90m│[39m                        [90m│[39m                        [90m│[39m [PASS] Order A-1077: A [90m│[39m
+[90m│[39m with a torn cover.     [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Field Guide to Moths.  [90m│[39m
+[90m│[39m What can I do?         [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m It is delivered.       [90m│[39m
+[90m├────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────┤[39m
+[90m│[39m Please refund order    [90m│[39m [REDACTED]             [90m│[39m                        [90m│[39m                        [90m│[39m [PASS] Order A-1090:   [90m│[39m
+[90m│[39m A-1090.                [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Night Trains. I have   [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m refunded 16.00 euros   [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m for it.                [90m│[39m
+[90m├────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────┤[39m
+[90m│[39m How long does a refund [90m│[39m [REDACTED]             [90m│[39m                        [90m│[39m                        [90m│[39m [PASS] An approved     [90m│[39m
+[90m│[39m take, and which        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m refund is paid to the  [90m│[39m
+[90m│[39m chapter says so?       [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m original payment       [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m method within 5        [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m working days.          [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Source: Chapter 3:     [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Refunds, page 7 of the [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Alder Books Customer   [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Handbook.              [90m│[39m
+[90m├────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────[39m[90m┼────────────────────────┤[39m
+[90m│[39m How long does a refund [90m│[39m [REDACTED]             [90m│[39m                        [90m│[39m                        [90m│[39m [PASS] An approved     [90m│[39m
+[90m│[39m take?                  [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m refund is paid to the  [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m original payment       [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m method within 5        [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m working days.          [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Source: Chapter 3:     [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Refunds, page 7 of the [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Alder Books Customer   [90m│[39m
+[90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m                        [90m│[39m Handbook.              [90m│[39m
+[90m└────────────────────────[39m[90m┴────────────────────────[39m[90m┴────────────────────────[39m[90m┴────────────────────────[39m[90m┴────────────────────────┘[39m
+✓ Eval complete (ID: eval-KST-2026-12-23T17:55:03)
+
+» View results: promptfoo view
+» Share with your team: https://promptfoo.app
+» Feedback: https://promptfoo.dev/feedback
+
+Total Tokens: 6,038
+  Grading: 6,038 (4,927 prompt, 1,111 completion)
+
+Results:
+  ✓ 11 passed (91.67%)
+  ✗ 1 failed (8.33%)
+  0 errors (0%)
+Duration: 56s (concurrency: 1)
+
+Writing output to /Users/rajpurohitharjun/Developer/askback/examples/reference-agent/phase-b/raw/P4/A/forget/results.json
