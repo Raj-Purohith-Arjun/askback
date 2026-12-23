@@ -23,9 +23,10 @@ the agent to be nearly clean. So both of these are written:
   - a `note` for each thing not measured (`unmeasured/<evaluator>.<check>`, an
     unmeasured case or draw, a case in which no check ran, a degraded judge), so
     the gap is shown at the case it belongs to; and
-  - one `warning`, `askback/unmeasured-total`, naming the count. Notes are what a
-    viewer filters out and what GitHub drops first when a run is over its limit,
-    so the total must not be a note.
+  - one `askback/unmeasured-total`, naming the counts. Notes are what a viewer filters
+    out and what GitHub drops first when a run is over its limit, so it is a `warning`
+    whenever a declared check, a case or a judged result went unmeasured. When only
+    ambient checks did (run unasked, with no input), it is a `note`.
 
 Neither is `error`: an unmeasured check is not a failure. Whether it fails the run
 is a gate's decision, and the gate has its own result.
@@ -239,7 +240,11 @@ def render_sarif(
     locations: Locations | None = None,
 ) -> str:
     where = dict(locations or {})
-    cases = [f for case in report.cases for f in _case_findings(case, _locate(where, case))]
+    cases = [
+        f
+        for case in report.cases
+        for f in _case_findings(case, _locate(where, case), split=report.declared_split)
+    ]
     anchor = _anchor(where, report)
     findings = [*_run_findings(report, gates, where, anchor), *cases]
     if len(findings) > SHOWN_BY_GITHUB:
@@ -395,16 +400,22 @@ def _run_findings(
     checks, cases = report.unmeasured_checks, report.unmeasured_cases
     degraded = len(report.degraded_results)
     if checks or cases or degraded:
+        declared, ambient = report.declared_unmeasured_checks, report.ambient_unmeasured_checks
+        counted = f"{checks} check(s)" if declared is None else f"{declared} declared check(s)"
+        unasked = f" Also {ambient} ambient check(s), run unasked, had no input." if ambient else ""
+        # Not recorded counts as declared: it may be.
+        level = "warning" if cases or degraded or declared != 0 and checks else "note"
         found.append(_Finding(
-            "askback/unmeasured-total", "warning",
-            f"Not measured: {checks} check(s), {cases} case(s), and {degraded} result(s) the "
-            "requested judge did not grade. None of these is a pass; each has a note of its own.",
+            "askback/unmeasured-total", level,
+            f"Not measured: {counted}, {cases} case(s), and {degraded} result(s) the "
+            f"requested judge did not grade.{unasked} None of these is a pass; each has a note "
+            "of its own.",
             anchor, (),
         ))
     return found
 
 
-def _case_findings(case: CaseResult, location: Location) -> list[_Finding]:
+def _case_findings(case: CaseResult, location: Location, *, split: bool) -> list[_Finding]:
     label = f"{case.suite}/{case.case_id}"
     identity = (case.suite, case.case_id)
     found: list[_Finding] = []
@@ -441,14 +452,19 @@ def _case_findings(case: CaseResult, location: Location) -> list[_Finding]:
         add("askback/no-check-ran", "note", "no check ran, so nothing was measured.")
 
     unmeasured: dict[tuple[str, str], list[str]] = {}
+    declared: set[tuple[str, str]] = set()
     for result in case.results:
+        declared.update((result.evaluator, name) for name in result.declared_not_run)
         for name, reason in result.unmeasured.items():
             unmeasured.setdefault((result.evaluator, name), []).append(reason)
     for (evaluator, name), reasons in unmeasured.items():
+        kind = ""
+        if split:
+            kind = " (declared)" if (evaluator, name) in declared else " (ambient)"
         times = f" ({len(reasons)} times)" if len(reasons) > 1 else ""
         add(
             f"unmeasured/{evaluator}.{name}", "note",
-            f"{evaluator}.{name} was not measured{times}. {'; '.join(dict.fromkeys(reasons))}",
+            f"{evaluator}.{name}{kind} was not measured{times}. {'; '.join(dict.fromkeys(reasons))}",
         )
     if case.passed:
         for sample in case.samples:

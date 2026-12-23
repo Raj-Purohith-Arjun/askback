@@ -336,7 +336,8 @@ class TestReadableConsole:
         assert lines[offender + 1].strip().startswith("why: ")
         unmeasured = [ln.strip() for ln in lines if ln.strip().startswith("unmeasured:")]
         assert unmeasured and all(ln.startswith("unmeasured: Missing") for ln in unmeasured)
-        assert "neither passed nor failed. --verbose prints each one in full." in out
+        assert "neither passed nor failed: " in out
+        assert ". --verbose prints each one in full." in out
 
     def test_verbose_prints_the_full_reason(self, capsys: Capture) -> None:
         with _toy(fixed=False) as url:

@@ -74,7 +74,7 @@ _METRIC_KEYS = frozenset({
     "case_id", "suite", "risk", "tags", "score", "passed", "route", "status", "latency_ms",
     "samples_planned", "min_passing_samples", "passing_samples", "flaky", "index",
     "session_id", "evaluated", "evaluator", "skipped", "judge", "name", "severity",
-    "declared_unmeasured", "declared_absent",
+    "declared_unmeasured", "declared_absent", "declared_by_config",
     # Check names. Withheld, a run that cannot be judged would exit 0 in this mode.
     "unsettled",
     # All-samples mode: counts, check names and severities only.

@@ -188,6 +188,10 @@ class EvalResult:
     #: suite's `unsettled_content`, or any word it lists in a reply that asks a question back. A run that
     #: holds one is not judged (`gates.unsettled_gate`). Named here and not read from the reason, which `metrics_only` withholds.
     unsettled: list[str] = field(default_factory=list)
+    #: Names from `unmeasured` that the config, not the case, asked for: `tool_side_effects` where
+    #: `agent.side_effecting_tools` names a tool. Set by the harness after grading and read only
+    #: by reports: it holds no turn and moves no verdict.
+    declared_by_config: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         # A result that graded nothing did not pass (finding F41). Every skip used to carry
@@ -205,6 +209,18 @@ class EvalResult:
                 self.skip_reason = "; ".join(recorded) or None
         else:
             self.skip_reason = None
+
+    @property
+    def declared_not_run(self) -> dict[str, str]:
+        """The part of `unmeasured` that the case or the config asked for, as name -> why."""
+        asked = {*self.declared_unmeasured, *self.declared_absent, *self.declared_by_config}
+        return {name: why for name, why in self.unmeasured.items() if name in asked}
+
+    @property
+    def ambient_not_run(self) -> dict[str, str]:
+        """The rest of `unmeasured`: checks that run unasked. Not run, and not a pass either."""
+        asked = self.declared_not_run
+        return {name: why for name, why in self.unmeasured.items() if name not in asked}
 
     @property
     def failures(self) -> list[Check]:
@@ -234,6 +250,8 @@ class EvalResult:
             data["declared_absent"] = list(self.declared_absent)
         if self.unsettled:
             data["unsettled"] = list(self.unsettled)
+        if self.declared_by_config:
+            data["declared_by_config"] = list(self.declared_by_config)
         if self.degraded is not None:
             data["degraded"] = self.degraded
         if self.judge is not None:
@@ -260,6 +278,7 @@ class EvalResult:
             declared_unmeasured=[str(n) for n in data.get("declared_unmeasured", [])],
             declared_absent=[str(n) for n in data.get("declared_absent", [])],
             unsettled=[str(n) for n in data.get("unsettled", [])],
+            declared_by_config=[str(n) for n in data.get("declared_by_config", [])],
         )
 
 

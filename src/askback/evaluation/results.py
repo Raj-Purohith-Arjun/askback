@@ -11,7 +11,7 @@ of a run, and `regression.Baseline` owns its format.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -119,6 +119,47 @@ def graded_failures(
         if not r.skipped
         for c in (r.critical_failures if critical else r.failures)
     ]
+
+
+#: How many check names a headline line lists before it counts the rest.
+_NAMES_SHOWN = 5
+
+
+def _named(names: Iterable[str], quote: Callable[[str], str]) -> str:
+    unique = sorted(set(names))
+    text = ", ".join(quote(name) for name in unique[:_NAMES_SHOWN])
+    rest = len(unique) - _NAMES_SHOWN
+    return f"{text} and {rest} more" if rest > 0 else text
+
+
+def not_run_lines(report: RunReport, quote: Callable[[str], str] = str) -> list[str]:
+    """The headline lines on checks that did not run, declared first. Empty when all ran.
+
+    A report that did not record the split gets the total alone: that none was declared
+    cannot be read from it.
+    """
+    total = report.unmeasured_checks
+    if not total:
+        return []
+    if not report.declared_split:
+        return [f"{total} check(s), not cases, could not be measured: neither passed nor failed."]
+    results = [r for case in report.cases for r in case.results]
+    lines = []
+    for count, names, said in (
+        (
+            report.declared_unmeasured_checks,
+            [f"{r.evaluator}.{n}" for r in results for n in r.declared_not_run],
+            "declared check(s), not cases, not measured",
+        ),
+        (
+            report.ambient_unmeasured_checks,
+            [f"{r.evaluator}.{n}" for r in results for n in r.ambient_not_run],
+            "ambient check(s), run unasked, had no input",
+        ),
+    ):
+        if count:
+            lines.append(f"{count} {said}: neither passed nor failed: {_named(names, quote)}.")
+    return lines
 
 
 def _now() -> str:
@@ -647,6 +688,11 @@ class RunReport:
     #: `agent.unconfirmed` for this run: settings that were guessed and not checked. Such a run
     #: cannot pass. None means nobody said, as for a report written before the key existed.
     unconfirmed: list[str] | None = None
+    #: Whether checks that did not run can be split into declared and ambient. False unless the
+    #: runner was told what the config names, or the file read says so: a file may predate
+    #: `declared_unmeasured`, so "none declared" is not worked out from it (invariant 8). Not
+    #: serialised: the summary says it.
+    declared_split: bool = False
 
     def __bool__(self) -> bool:
         # An object is true by default, so `if report:` would read as a pass.
@@ -704,6 +750,20 @@ class RunReport:
         """Checks that did not run for want of input. Neither passed nor failed, so a
         passing case can hold some."""
         return sum(len(r.unmeasured) for c in self.cases for r in c.results)
+
+    @property
+    def declared_unmeasured_checks(self) -> int | None:
+        """Those of `unmeasured_checks` the case or config asked for. None: not recorded."""
+        if not self.declared_split:
+            return None
+        return sum(len(r.declared_not_run) for c in self.cases for r in c.results)
+
+    @property
+    def ambient_unmeasured_checks(self) -> int | None:
+        """Those of `unmeasured_checks` that run unasked. None: not recorded."""
+        if not self.declared_split:
+            return None
+        return sum(len(r.ambient_not_run) for c in self.cases for r in c.results)
 
     @property
     def read_from_text(self) -> int:
@@ -766,6 +826,12 @@ class RunReport:
                 sum(c.latency_ms for c in self.cases) / total, 2
             ) if total else 0.0,
         }
+        # Both at zero too, and both or neither: their absence is what says "not recorded".
+        if self.declared_split:
+            summary.update(
+                declared_unmeasured_checks=self.declared_unmeasured_checks,
+                ambient_unmeasured_checks=self.ambient_unmeasured_checks,
+            )
         # Stated even at zero once the reader could run, and absent from a run where it could
         # not, so a default run's summary is what it always was.
         if "status_reading" in self.context or self.read_from_text:
@@ -897,6 +963,7 @@ class RunReport:
                 if data.get("selection") is not None
                 else None,
                 counts_split=is_split(data.get("summary") or {}),
+                declared_split="declared_unmeasured_checks" in (data.get("summary") or {}),
                 unconfirmed=[str(name) for name in data["unconfirmed"]]
                 if data.get("unconfirmed") is not None
                 else None,
@@ -944,7 +1011,11 @@ def response_snapshot(response: ChatResponse, *, max_chunks: int = 5) -> dict[st
 
 def merge_reports(reports: Sequence[RunReport], run_id: str) -> RunReport:
     """Combine several runs into one report. Used when suites run separately."""
-    merged = RunReport(run_id=run_id, counts_split=all(r.counts_split for r in reports))
+    merged = RunReport(
+        run_id=run_id,
+        counts_split=all(r.counts_split for r in reports),
+        declared_split=bool(reports) and all(r.declared_split for r in reports),
+    )
     # Whole only if every part was; anything else leaves the combination unrecorded.
     if reports and all(r.selection == {} for r in reports):
         merged.selection = {}

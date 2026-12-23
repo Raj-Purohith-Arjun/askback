@@ -93,7 +93,7 @@ class TestSummaryLine:
         main(["eval", "--quiet", "--format", "json", "--reports-dir", str(tmp_path)])
         out = capsys.readouterr().out
         assert "0 failed, 0 errors, 0 unmeasured cases  " in out, out
-        assert "check(s), not cases, could not be measured: neither passed nor failed." in out, out
+        assert "ambient check(s), run unasked, had no input: neither passed nor failed: " in out, out
 
 
 class TestCliRendering:

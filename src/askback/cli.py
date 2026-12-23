@@ -76,6 +76,7 @@ from .evaluation.results import (
     CaseResult,
     RunReport,
     is_split,
+    not_run_lines,
     shown,
     shown_mean,
     shown_not_passed,
@@ -899,10 +900,11 @@ def _print_summary(
         )
     if report.read_from_text:
         print(sentence(READ_FROM_TEXT, {"count": report.read_from_text}))
-    if report.unmeasured_checks:
+    if lines := not_run_lines(report):
+        for line in lines[:-1]:
+            print(line)
         print(
-            f"{report.unmeasured_checks} check(s), not cases, could not be measured: neither passed nor "
-            f"failed.{' The report lists them.' if written else ''}"
+            f"{lines[-1]}{' The report lists them.' if written else ''}"
             f"{' --verbose prints each one in full.' if verbose_hint else ''}"
         )
 

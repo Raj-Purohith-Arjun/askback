@@ -97,7 +97,7 @@ def main() -> int:
 
     cases = load_cases(SUITE)
     engine = EvaluationEngine.from_config({}, base=Path(__file__).parent)
-    report = TestRunner(FunctionAdapter(), engine).run(cases)
+    report = TestRunner(FunctionAdapter(), engine, side_effecting_tools=[]).run(cases)
 
     summary = report.summary()
     print(f"{summary['passed']}/{summary['total']} passed, "

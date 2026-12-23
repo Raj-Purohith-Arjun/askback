@@ -62,8 +62,12 @@ def levels(results: list[dict[str, Any]]) -> list[tuple[str, str]]:
 
 class TestUnmeasuredIsVisible:
     def test_unmeasured_checks_are_notes_and_their_total_is_a_warning(self) -> None:
-        unmeasured = result(OK, unmeasured={"groundedness": "no passages", "recall": "none"})
-        results = findings(run(case(results=[unmeasured, unmeasured])))
+        unmeasured = result(
+            OK,
+            unmeasured={"groundedness": "no passages", "recall": "none"},
+            declared_unmeasured=["recall"],
+        )
+        results = findings(run(case(results=[unmeasured, unmeasured]), declared_split=True))
 
         assert levels(results) == [
             ("askback/unmeasured-total", "warning"),
@@ -71,7 +75,8 @@ class TestUnmeasuredIsVisible:
             ("unmeasured/rag.recall", "note"),
         ]
         total = next(r for r in results if r["ruleId"] == "askback/unmeasured-total")
-        assert "4 check(s)" in total["message"]["text"]
+        said = total["message"]["text"]
+        assert "2 declared check(s)" in said and "2 ambient check(s)" in said
 
     @pytest.mark.parametrize(
         ("fields", "rule"),

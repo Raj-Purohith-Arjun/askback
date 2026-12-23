@@ -15,6 +15,13 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ### Changed
 
+- **Checks that did not run are reported as declared or ambient.** Declared: the case wrote what the check asserts,
+  or `agent.side_effecting_tools` names a tool (for `tool_side_effects`). Ambient: the rest. Every report format says
+  which, except Excel, which shows the two counts only; the console and Markdown name up to 5 of each. `summary.unmeasured_checks` is still the total, beside two new
+  counts. No verdict or exit code reads the split, and `--fail-on-unmeasured` counts both. In SARIF,
+  `askback/unmeasured-total` is now a `note`, not a `warning`, when only ambient checks went unmeasured: a code-scanning
+  filter on warnings no longer shows it then. A `TestRunner` not told what the config names
+  (`side_effecting_tools`) writes an unsplit report. See `docs/reports.md`.
 - **Groundedness does not grade a sentence that only names a source the turn retrieved or cited**, when the citation
   manifest maps it: a chapter may now list `doc_ids`, the retrieved passages that are that chapter. "Source: Chapter 2:
   Returns, page 4 of the Alder Books Customer Handbook." failed correct one-fact answers as an unsupported claim (33

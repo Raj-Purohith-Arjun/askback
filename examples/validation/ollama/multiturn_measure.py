@@ -14,7 +14,7 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
-from askback.adapters.factory import build_adapter
+from askback.adapters.factory import build_adapter, configured_side_effecting_tools
 from askback.core.config import AppConfig
 from askback.datasets.loader import load_cases
 from askback.evaluation.engine import EvaluationEngine
@@ -33,7 +33,8 @@ def main() -> None:
         if case.id.startswith("multiturn")
     ]
     runner = TestRunner(
-        build_adapter(config), EvaluationEngine.from_config(config.evaluation, base=config.base), workers=1
+        build_adapter(config), EvaluationEngine.from_config(config.evaluation, base=config.base), workers=1,
+        side_effecting_tools=configured_side_effecting_tools(config),
     )
     results = {}
     for result in runner.run(cases).cases:

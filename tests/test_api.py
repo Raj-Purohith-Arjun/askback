@@ -22,8 +22,10 @@ requires("fastapi", extra="server", test_module="tests/test_api.py")
 uvicorn = requires("uvicorn", extra="server", test_module="tests/test_api.py")
 from fastapi.testclient import TestClient  # noqa: E402
 
+from askback.adapters.scripted import ScriptedAdapter  # noqa: E402
 from askback.api.server import create_app  # noqa: E402
 from askback.core.config import AppConfig  # noqa: E402
+from askback.core.contracts import ChatResponse, ResponseStatus  # noqa: E402
 from askback.evaluation.regression import save_baseline  # noqa: E402
 from askback.evaluation.results import RunReport  # noqa: E402
 
@@ -418,3 +420,25 @@ class TestSystemRoutes:
     def test_reload_rebuilds_and_counts(self, client: TestClient) -> None:
         assert client.get("/api/system/info").json()["reload_count"] == 0
         assert client.post("/api/system/reload", json={}).json()["reload_count"] == 1
+
+
+def test_a_dashboard_run_counts_tool_side_effects_as_declared_when_tools_are_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The dashboard runs the runner itself, not `askback.evaluate`, and must split the same."""
+    reply = ChatResponse(reply="24 days.", conversation_id="s", status=ResponseStatus.ANSWERED)
+    silent = ScriptedAdapter(responder=lambda message, prior: reply)  # sends no `tool_calls`
+    monkeypatch.setattr("askback.api.state.build_adapter", lambda *a, **k: silent)
+    config = build_config(tmp_path)
+    config.raw["agent"] = {"side_effecting_tools": ["refund_order"]}
+
+    body = TestClient(create_app(config)).post("/api/eval/run", json={"suites": ["golden"]}).json()
+
+    marked = [
+        r.get("declared_by_config", [])
+        for case in body["cases"]
+        for r in case["results"]
+        if r["evaluator"] == "safety"
+    ]
+    assert marked and all(names == ["tool_side_effects"] for names in marked)
+    assert body["summary"]["declared_unmeasured_checks"] >= len(marked)

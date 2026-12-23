@@ -42,6 +42,7 @@ from .adapters.factory import (
     _agent_section,
     _side_effecting_tools,
     build_adapter,
+    configured_side_effecting_tools,
     resolve_principals,
     unconfirmed,
 )
@@ -113,6 +114,10 @@ class Decision:
     critical_failures: int
     unmeasured_cases: int
     unmeasured_checks: int
+    #: `unmeasured_checks` split: asked for by the case or config, and run unasked. None for a
+    #: report that did not record the split.
+    declared_unmeasured_checks: int | None = None
+    ambient_unmeasured_checks: int | None = None
     #: The comparison, when one was asked for and could be made.
     regression: RegressionReport | None = None
     #: Why a comparison that was asked for was not made. The run then cannot pass.
@@ -321,6 +326,7 @@ def evaluate(
                 # Run by people who have not mapped every field yet: a check whose field the
                 # config does not map is unmeasured there, with what would unlock it.
                 unmapped_unmeasured=frozenset(shipped),
+                side_effecting_tools=configured_side_effecting_tools(loaded),
             ).run(cases, run_id=run_id)
 
     report.selection = selection
@@ -409,6 +415,8 @@ def gate(
         critical_failures=report.critical_failures,
         unmeasured_cases=report.unmeasured_cases,
         unmeasured_checks=report.unmeasured_checks,
+        declared_unmeasured_checks=report.declared_unmeasured_checks,
+        ambient_unmeasured_checks=report.ambient_unmeasured_checks,
         regression=comparison,
         regression_skipped=skipped,
         baseline_path=path,

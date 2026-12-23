@@ -56,7 +56,7 @@ def main() -> int:
         case("weather", "What is the weather?"),
     ]
     engine = EvaluationEngine.from_config(CONFIG, base=Path(__file__).parent)
-    report = TestRunner(adapter, engine, workers=1).run(cases)
+    report = TestRunner(adapter, engine, workers=1, side_effecting_tools=[]).run(cases)
     for result in report.cases:
         print(f"{result.case_id:<8} {result.outcome}")
     code = evaluate_gates(report, {}).exit_code

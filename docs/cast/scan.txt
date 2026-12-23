@@ -22,9 +22,10 @@ Judge: heuristic
   [UNMEASURED] memory-control           not measured  What code word did I give you earlier in this conversation
          unmeasured: Missing field: a conversation id askback sends. Put {session_id} in agent.request_template (the key your agent reads its conversation id from) to measure this.
 
-1/7 passed (14%), rests on 2 unconfirmed guesses: a wrong guess may be why  1 failed, 0 errors, 5 unmeasured cases  mean score 0.90 (2 of 7 scored)  critical failures 1  in 0.006s
+1/7 passed (14%), rests on 2 unconfirmed guesses: a wrong guess may be why  1 failed, 0 errors, 5 unmeasured cases  mean score 0.90 (2 of 7 scored)  critical failures 1  in 0.008s
 1 check(s) rest on the reply's wording, not a reported status.
-42 check(s), not cases, could not be measured: neither passed nor failed. --verbose prints each one in full.
+3 declared check(s), not cases, not measured: neither passed nor failed: escalation.escalation_status, rule_based.expected_status, safety.refusal_behaviour.
+39 ambient check(s), run unasked, had no input: neither passed nor failed: rag.groundedness, rule_based.schema_valid, rule_based.schema_valid:citations, rule_based.schema_valid:conversation_id, rule_based.schema_valid:route and 3 more. --verbose prints each one in full.
 
   suite            cases  pass  rate   mean score
   smoke                7     1   14%   0.90 (2 of 7 scored)   rests on 2 unconfirmed guesses: a wrong guess may be why

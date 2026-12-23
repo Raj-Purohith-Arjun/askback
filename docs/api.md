@@ -71,6 +71,7 @@ earlier version) is refused.
 | `critical_failures` | failed critical checks |
 | `unmeasured_cases` | cases that could not be measured; none of them passed |
 | `unmeasured_checks` | checks that did not run for want of input; **a passing run can hold many** |
+| `declared_unmeasured_checks`, `ambient_unmeasured_checks` | that total split by whether the case or config asked for the check; `None` for a report that did not record it |
 | `regression`, `baseline_path` | the comparison, when asked for and made |
 | `verdicts` | every gate behind `exit_code`, the baseline comparison included when asked for; pass it to `write_reports(..., gates=)` |
 | `regression_skipped` | why a requested comparison was not made; `exit_code` is then `3` |

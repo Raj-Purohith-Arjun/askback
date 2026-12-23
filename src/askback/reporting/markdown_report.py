@@ -21,7 +21,7 @@ from typing import Any
 
 from ..core.logging import get_logger
 from ..evaluation.gates import BASELINE, GateVerdict, not_judged, shown_unconfirmed
-from ..evaluation.results import RunReport, shown_mean, shown_not_passed
+from ..evaluation.results import RunReport, not_run_lines, shown_mean, shown_not_passed
 from .gate_reasons import READ_FROM_TEXT, gate_sentence, sentence
 from .redaction import DEFAULT_MODE, redacted
 
@@ -67,12 +67,8 @@ def render_markdown(report: RunReport, *, gates: Sequence[GateVerdict] | None = 
 
     # A passing case can hold checks that never ran, so the case counts below can read 0 while
     # a green run rests on them (invariant 1). Nothing is said when there are none.
-    if report.unmeasured_checks:
-        lines += [
-            f"{report.unmeasured_checks} check(s) could not be measured: neither passed nor "
-            "failed.",
-            "",
-        ]
+    for line in not_run_lines(report, lambda name: f"`{name}`"):
+        lines += [line, ""]
 
     # A pass on wording is a weaker claim than one on a reported status, so it is said, and
     # said again beside the pass rate, which gets copied without the lines around it.

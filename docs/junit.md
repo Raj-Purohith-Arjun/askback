@@ -19,6 +19,9 @@ exception, or an agent's reply, is written as it came, and can hold a path. Adde
 | `error` | the case could not be run (agent unreachable, never converged), or the run is incomplete or empty |
 | `skipped` | **not measured**: the case could not be judged, or no check ran |
 
+A check's own `(unmeasured)` entry has a message that starts `ambient:` when nothing declared the check
+([declared and ambient](reports.md#checks-that-did-not-run-declared-and-ambient)).
+
 ## Gates are in the file
 
 The first suite, `askback gates`, holds one testcase per gate: `pass_rate`,

@@ -190,22 +190,32 @@ def outcome(case: CaseResult | None, report: RunReport | None = None) -> Outcome
             )
         )
     if kind != "skipped":
-        seen: dict[str, str] = {}
+        declared: dict[str, str] = {}
+        ambient: dict[str, str] = {}
         for r in case.results:
-            for name, reason in r.unmeasured.items():
-                seen.setdefault(f"{r.evaluator}.{name}", reason)
-        missing = [f"{check} ({why})" for check, why in seen.items()]
-        if case.passed:
-            missing += [
-                f"sample {s.index} ({s.unmeasured})" for s in case.samples if s.unmeasured
-            ]
+            for group, gaps in ((declared, r.declared_not_run), (ambient, r.ambient_not_run)):
+                for name, reason in gaps.items():
+                    group.setdefault(f"{r.evaluator}.{name}", reason)
+        # A check asked for on one turn is listed as declared, once.
+        ambient = {name: why for name, why in ambient.items() if name not in declared}
+        samples = (
+            [f"sample {s.index} ({s.unmeasured})" for s in case.samples if s.unmeasured]
+            if case.passed
+            else []
+        )
+        missing = len(declared) + len(ambient) + len(samples)
+        parts = [
+            f"{label}: " + "; ".join(f"{check} ({why})" for check, why in group.items())
+            for label, group in (("declared", declared), ("ambient", ambient))
+            if group
+        ]
         # One warning per case, every name in it: one per check buries the summary.
         if missing:
             notes.append(
                 (
                     AskbackUnmeasuredWarning,
-                    f"{case.case_id}: {len(missing)} unmeasured, neither passed nor failed: "
-                    + "; ".join(missing),
+                    f"{case.case_id}: {missing} unmeasured, neither passed nor failed: "
+                    + "; ".join([*parts, *samples]),
                 )
             )
     degraded = dict.fromkeys(f"{r.evaluator}: {r.degraded}" for r in case.degraded_results)
@@ -440,7 +450,9 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
         terminalreporter.write_line(
             f"{node.path.name}: {passed} of {len(report.cases)} cases passed, "
             f"{report.critical_failures} critical failures, {report.unmeasured_cases} "
-            f"unmeasured cases, {report.unmeasured_checks} unmeasured checks (not passed), "
+            f"unmeasured cases, {report.unmeasured_checks} unmeasured checks (not passed: "
+            f"{report.declared_unmeasured_checks} declared, "
+            f"{report.ambient_unmeasured_checks} ambient), "
             f"{len(report.degraded_results)} degraded results, {len(report.flaky_cases)} "
             f"flaky; {scope}"
         )

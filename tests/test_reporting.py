@@ -301,7 +301,10 @@ class TestMarkdownSummary:
             id="refund", turns=[Turn(user="q", expect=Expectations(required_facts=["30 days"]))]
         )
         engine = EvaluationEngine([RuleBasedEvaluator()])
-        return TestRunner(ScriptedAdapter(replies={"q": reply}), engine, workers=1).run([case])
+        runner = TestRunner(
+            ScriptedAdapter(replies={"q": reply}), engine, workers=1, side_effecting_tools=()
+        )
+        return runner.run([case])
 
     def test_a_passing_run_says_how_many_checks_it_could_not_measure(self) -> None:
         # The agent sends no list of citations: the checks that read one never ran.
@@ -310,7 +313,7 @@ class TestMarkdownSummary:
 
         for mode in ("full", "ci", "metrics_only"):
             text = render_markdown(redacted(report, mode))
-            line = f"{report.unmeasured_checks} check(s) could not be measured"
+            line = f"{report.unmeasured_checks} ambient check(s), run unasked, had no input"
             assert line in text, mode
             assert text.index(line) < text.index("| Pass rate |"), mode
 

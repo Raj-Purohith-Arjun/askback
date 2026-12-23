@@ -17,11 +17,13 @@ It is redacted like every other report (`--redaction`, default `ci`). Added in 0
 | a failed gate: `pass_rate`, `critical_severity`, `suite_floor`, `judge_degraded`, `baseline`, `unmeasured` | `gate/<name>` | `error` |
 | a suite floor the selection left out | `gate/suite_floor` | `note` |
 | each unmeasured check, case or draw; a degraded judge | `unmeasured/...`, `askback/...` | `note` |
-| the total not measured | `askback/unmeasured-total` | `warning` |
+| the total not measured | `askback/unmeasured-total` | `warning`; `note` when only ambient checks went unmeasured |
 | a filtered run | `askback/partial-run` | `note` |
 
 **A short list of alerts is not a clean agent.** Checks that never ran are in the file as
-notes, with one warning naming how many, so that filtering the notes away does not hide them.
+notes, with one result naming how many. It is a warning when a declared check, a case or a judged result went
+unmeasured, so that filtering the notes away does not hide them. When only ambient checks did (they run unasked), it
+is a note: [declared and ambient](reports.md#checks-that-did-not-run-declared-and-ambient).
 
 Each result points at the suite file, at the line declaring the case's id (line 1 for an
 Excel suite). A gate points at the first line of its suite's file, or of the first suite

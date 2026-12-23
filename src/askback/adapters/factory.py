@@ -188,6 +188,12 @@ def _principals(agent: Mapping[str, Any]) -> dict[str, tuple[str, str]] | None:
     return principals
 
 
+def configured_side_effecting_tools(config: AppConfig) -> frozenset[str]:
+    """The tools `agent.side_effecting_tools` names; empty when it is `[]` or not set. What
+    `TestRunner` takes to split a report's unmeasured checks."""
+    return _side_effecting_tools(config.section("agent")) or frozenset()
+
+
 def _side_effecting_tools(agent: Mapping[str, Any]) -> frozenset[str] | None:
     """Read `agent.side_effecting_tools`: the tools this agent says act on the world.
 

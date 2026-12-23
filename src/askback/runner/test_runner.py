@@ -171,8 +171,15 @@ class TestRunner:
         persona_prices: tuple[float, float] = (0.0, 0.0),
         all_samples: bool = False,
         unmapped_unmeasured: Collection[tuple[str, str]] = frozenset(),
+        side_effecting_tools: Collection[str] | None = None,
     ) -> None:
         self.adapter = adapter
+        #: The tools the config says act on the world, for the report's declared/ambient split
+        #: alone: no verdict reads it. None, when the caller does not say, leaves the report
+        #: unsplit, since "nothing declared" cannot be read from silence (invariant 8).
+        self.side_effecting_tools = (
+            None if side_effecting_tools is None else frozenset(side_effecting_tools)
+        )
         #: Cases, by (suite, id), in which a declared check whose `response_mapping` key the config
         #: left out is unmeasured, not an error. Empty unless the caller names some: everywhere
         #: else triage Decision 1 holds. The caller decides which cases; the runner does not know
@@ -258,6 +265,10 @@ class TestRunner:
                 len(report.cases), len(cases),
             )
         report.finished_at = _now()
+        if self.side_effecting_tools is not None:
+            report.declared_split = True
+            if self.side_effecting_tools:
+                _mark_config_declared(report.cases)
 
         summary = report.summary()
         log.info(
@@ -853,6 +864,19 @@ def _with_status_member(reply: ChatResponse) -> ChatResponse:
         return replace(
             reply, status=ResponseStatus.UNKNOWN, reported=reply.reported | {"status"}
         )
+
+
+def _mark_config_declared(cases: Sequence[CaseResult]) -> None:
+    """Record that the config asked for `tool_side_effects`, by naming tools that act on the
+    world. A writer renders from a saved report with no config, so it travels in the report.
+    """
+    name = "tool_side_effects"
+    for case in cases:
+        samples = [*case.samples, *(case.beyond_gate or ())]
+        results = [*case.results, *(r for s in samples for t in s.turns for r in t.results)]
+        for result in results:
+            if name in result.unmeasured and name not in result.declared_by_config:
+                result.declared_by_config.append(name)
 
 
 def _why_unread(exc: AgentCallError) -> str:

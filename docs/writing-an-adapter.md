@@ -483,7 +483,7 @@ A custom adapter is handed to the runner in Python, as the example does:
 ```python
 cases = load_cases("suites/")
 engine = EvaluationEngine.from_config({}, base=Path(__file__).parent)  # where its paths start
-report = TestRunner(FunctionAdapter(), engine).run(cases)
+report = TestRunner(FunctionAdapter(), engine, side_effecting_tools=[]).run(cases)
 verdict = evaluate_gates(report, {})
 sys.exit(verdict.exit_code)
 ```

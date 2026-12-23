@@ -112,7 +112,7 @@ def render_junit(report: RunReport, gates: Sequence[GateVerdict] | None = None) 
     # classname has no dot, so no dataset suite can share it.
     groups = [("askback gates", "askback-gates", report.cases, _gate_entries(report, gates))]
     groups += [
-        (suite, f"askback.{suite}", cases, [e for case in cases for e in _entries(case)])
+        (suite, f"askback.{suite}", cases, [e for case in cases for e in _entries(case, split=report.declared_split)])
         for suite, cases in sorted(suites.items())
     ]
 
@@ -189,8 +189,8 @@ def _gate_entries(report: RunReport, gates: Sequence[GateVerdict] | None) -> lis
     return entries
 
 
-def _entries(case: CaseResult) -> list[_Entry]:
-    return [_verdict(case), *_unmeasured(case), *_degraded(case)]
+def _entries(case: CaseResult, *, split: bool) -> list[_Entry]:
+    return [_verdict(case), *_unmeasured(case, split=split), *_degraded(case)]
 
 
 def _verdict(case: CaseResult) -> _Entry:
@@ -252,9 +252,11 @@ def _named(evaluator: str, check: Check) -> str:
     return f"{prefix}{evaluator}.{check.name}"
 
 
-def _unmeasured(case: CaseResult) -> list[_Entry]:
+def _unmeasured(case: CaseResult, *, split: bool) -> list[_Entry]:
     seen: dict[tuple[str, str], list[str]] = {}
+    declared: set[tuple[str, str]] = set()
     for result in case.results:
+        declared.update((result.evaluator, name) for name in result.declared_not_run)
         for name, reason in result.unmeasured.items():
             seen.setdefault((result.evaluator, name), []).append(reason)
     entries = []
@@ -262,6 +264,9 @@ def _unmeasured(case: CaseResult) -> list[_Entry]:
         message = "; ".join(dict.fromkeys(reasons))
         if len(reasons) > 1:
             message = f"{message} ({len(reasons)} times)"
+        # In the message, not the name: CI history is keyed on the name.
+        if split and (evaluator, name) not in declared:
+            message = f"ambient: {message}"
         entries.append(
             _Entry(f"{case.case_id} :: {evaluator}.{name} (unmeasured)", "skipped", message)
         )
@@ -315,6 +320,14 @@ def _properties(
         ),
         "askback.degraded_results": str(sum(len(c.degraded_results) for c in cases)),
     }
+    if report.declared_split:
+        results = [r for c in cases for r in c.results]
+        values["askback.declared_unmeasured_checks"] = str(
+            sum(len(r.declared_not_run) for r in results)
+        )
+        values["askback.ambient_unmeasured_checks"] = str(
+            sum(len(r.ambient_not_run) for r in results)
+        )
     holder = ET.SubElement(node, "properties")
     for name, value in values.items():
         ET.SubElement(holder, "property", name=name, value=_clean(value))

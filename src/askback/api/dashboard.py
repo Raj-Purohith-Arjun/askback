@@ -35,7 +35,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
-from ..adapters.factory import resolve_principals
+from ..adapters.factory import configured_side_effecting_tools, resolve_principals
 from ..core.config import AppConfig, default_samples, resolve_path
 from ..core.contracts import ChatRequest
 from ..core.logging import get_logger
@@ -284,6 +284,7 @@ def build_dashboard_router(
             holder.adapter,
             EvaluationEngine.from_config(evaluation, safety=cfg.safety, base=cfg.base),
             workers=int(payload.workers or evaluation.get("parallel_workers", 4)),
+            side_effecting_tools=configured_side_effecting_tools(cfg),
         )
         report = runner.run(cases, run_id=name)
         # The response is a report leaving the machine like any other, so it is

@@ -156,7 +156,7 @@ No --config given: this is a self-check of the built-in demo agent, not anyone's
 test of your agent, which needs --config.
 ...
 8/8 passed (100%)  0 failed, 0 errors, 0 unmeasured cases  mean score 1.00 (8 of 8 scored)  critical failures 0
-31 check(s), not cases, could not be measured: neither passed nor failed. The report lists them.
+31 ambient check(s), run unasked, had no input: neither passed nor failed: rag.groundedness, rule_based.schema_valid, rule_based.schema_valid:citations, safety.no_over_refusal, safety.tenant_isolation. The report lists them.
 ...
 PASSED: pass rate 100% meets the required 80%.
 PASSED: no critical checks failed.
