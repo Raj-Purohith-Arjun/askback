@@ -76,8 +76,7 @@ askback gates: A gate failed (exit 1).
 
 Warnings, all subclasses of `askback.pytest_plugin.AskbackWarning`:
 
-- `AskbackUnmeasuredWarning` (declared checks named apart from ambient ones): checks on the case that did not run because the agent did not
-  send what they read. **They are not passes.** A passing test can carry them, which is why
+- `AskbackUnmeasuredWarning` (declared checks named apart from ambient ones): checks on the case that reached no verdict. **They are not passes.** A passing test can carry them, which is why
   each case says so and the `askback` section at the end of the run counts them. See below.
 - `AskbackFlakyWarning`: the case met its `min_passing_samples` but its samples disagreed.
 - `AskbackDegradedWarning`: the judge that was asked for failed and the fallback graded.

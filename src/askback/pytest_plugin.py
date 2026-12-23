@@ -58,7 +58,7 @@ A case takes the first line that applies, the order `reporting.junit_report` use
   7. no check ran                                               skipped
   8. otherwise                                                  passed
 
-A passing case can still hold checks that did not run for want of input. They are not
+A passing case can still hold checks that reached no verdict. They are not
 tests of their own (they are only known after the agent replied, and pytest has finished
 collecting by then), so each one is an `AskbackUnmeasuredWarning` on the case and a count
 in the terminal summary: never silently inside a green dot. A team that will not read
@@ -111,7 +111,7 @@ class AskbackFlakyWarning(AskbackWarning):
 
 
 class AskbackUnmeasuredWarning(AskbackWarning):
-    """A check did not run because its input never arrived. Neither passed nor failed."""
+    """A check reached no verdict. Neither passed nor failed."""
 
 
 class AskbackDegradedWarning(AskbackWarning):

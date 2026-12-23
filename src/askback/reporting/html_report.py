@@ -355,7 +355,7 @@ def _checks_table(results: Sequence[EvalResult], *, split: bool = True) -> str:
             said = "not measured"
             if split:
                 said = (
-                    "not measured (declared)" if name in result.declared_not_run else "not run (ambient)"
+                    "not measured (declared)" if name in result.declared_not_run else "not measured (ambient)"
                 )
             rows.append(
                 f"<tr><td><code>{escape(result.evaluator)}.{escape(name)}</code></td>"

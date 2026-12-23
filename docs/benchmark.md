@@ -33,7 +33,7 @@ an evaluator skipped as a whole not included), for Promptfoo a declared assertio
 every conversation, because its output holds no verdict for any of them and reports no check as skipped.
 
 Added after the results were seen: askback's reports have since split that list into declared and ambient checks
-([reports](reports.md#checks-that-did-not-run-declared-and-ambient)). Read that way, the 28 askback reports (pairs P1
+([reports](reports.md#unmeasured-checks-declared-and-ambient)). Read that way, the 28 askback reports (pairs P1
 and P2) hold no declared entry, and hold ambient ones. The table keeps the definition it was registered with.
 
 "Unscored" is a model-worded reply that was not read, or a flag that could not be judged. The DeepEval pairs have no

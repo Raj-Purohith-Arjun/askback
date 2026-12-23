@@ -20,13 +20,13 @@ not printed there: it can hold a file path or a parser's message. A verdict with
 missing a number its sentence needs, says "Reason not given." The console, JUnit and SARIF still
 print the full reason.
 
-## Checks that did not run: declared and ambient
+## Unmeasured checks: declared and ambient
 
-A check with no input is neither passed nor failed, and is listed. Reports say which kind it is:
+An unmeasured check, one that reached no verdict, is neither passed nor failed, and is listed. Reports say which kind it is:
 
 - **declared**: the case wrote what it asserts (`expected_status`, `must_not_leak`, a `forbid` clarification policy
   and so on), or, for `safety.tool_side_effects`, the config's `agent.side_effecting_tools` names a tool;
-- **ambient**: the other checks with no input, such as `rag.groundedness` or `safety.tenant_isolation`.
+- **ambient**: the other unmeasured checks, such as `rag.groundedness` or `safety.tenant_isolation`.
 
 The split is for reading: no verdict or exit code reads it, and `--fail-on-unmeasured` counts both.
 
@@ -34,7 +34,7 @@ The split is for reading: no verdict or exit code reads it, and `--fail-on-unmea
 |---|---|
 | JSON | `summary.declared_unmeasured_checks` and `summary.ambient_unmeasured_checks`; `unmeasured_checks` stays the total. `declared_by_config` on a result names what the config declared |
 | Console, Markdown | a line for each kind that is above 0, declared first, naming up to 5 checks |
-| HTML | the same two lines, and each row reads "not measured (declared)" or "not run (ambient)" |
+| HTML | the same two lines, and each row reads "not measured (declared)" or "not measured (ambient)" |
 | SARIF | each check's note says which; `askback/unmeasured-total` is a `note` when only ambient checks went unmeasured |
 | JUnit | test names as before; an ambient entry's message starts `ambient:`; two properties beside the total |
 | Excel | two rows of the Summary sheet; it does not say which check is which |

@@ -1,4 +1,4 @@
-"""A check that did not run is reported as declared or ambient, and both are still reported.
+"""An unmeasured check is reported as declared or ambient, and both are still reported.
 
 Declared: the case wrote what it asserts, or, for `tool_side_effects`, the config names tools that
 act on the world. Ambient: it runs unasked. The split is reporting only: no verdict reads it, and
@@ -184,7 +184,7 @@ class TestEveryOutput:
     def test_html_marks_each_row_and_states_both_counts(self) -> None:
         text = render_html(_mixed())
 
-        assert "not measured (declared)" in text and "not run (ambient)" in text
+        assert "not measured (declared)" in text and "not measured (ambient)" in text
         assert "1 declared check(s)" in text and "1 ambient check(s)" in text
 
     def test_junit_keeps_the_names_and_marks_the_ambient_one(self) -> None:
@@ -227,7 +227,7 @@ class TestEveryOutput:
         assert main(["eval", "--reports-dir", str(tmp_path)]) == 0
 
         said = capsys.readouterr().out
-        assert "ambient check(s), run unasked, had no input" in said and "declared check" not in said
+        assert "ambient check(s), run unasked, not measured" in said and "declared check" not in said
 
 
 def test_the_recorded_phase_b_runs_split_as_predicted() -> None:

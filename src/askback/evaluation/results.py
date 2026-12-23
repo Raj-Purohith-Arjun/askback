@@ -133,7 +133,7 @@ def _named(names: Iterable[str], quote: Callable[[str], str]) -> str:
 
 
 def not_run_lines(report: RunReport, quote: Callable[[str], str] = str) -> list[str]:
-    """The headline lines on checks that did not run, declared first. Empty when all ran.
+    """The headline lines on unmeasured checks, declared first. Empty when there are none.
 
     A report that did not record the split gets the total alone: that none was declared
     cannot be read from it.
@@ -154,7 +154,7 @@ def not_run_lines(report: RunReport, quote: Callable[[str], str] = str) -> list[
         (
             report.ambient_unmeasured_checks,
             [f"{r.evaluator}.{n}" for r in results for n in r.ambient_not_run],
-            "ambient check(s), run unasked, had no input",
+            "ambient check(s), run unasked, not measured",
         ),
     ):
         if count:
@@ -688,7 +688,7 @@ class RunReport:
     #: `agent.unconfirmed` for this run: settings that were guessed and not checked. Such a run
     #: cannot pass. None means nobody said, as for a report written before the key existed.
     unconfirmed: list[str] | None = None
-    #: Whether checks that did not run can be split into declared and ambient. False unless the
+    #: Whether unmeasured checks can be split into declared and ambient. False unless the
     #: runner was told what the config names, or the file read says so: a file may predate
     #: `declared_unmeasured`, so "none declared" is not worked out from it (invariant 8). Not
     #: serialised: the summary says it.
@@ -747,7 +747,7 @@ class RunReport:
 
     @property
     def unmeasured_checks(self) -> int:
-        """Checks that did not run for want of input. Neither passed nor failed, so a
+        """Checks that reached no verdict. Neither passed nor failed, so a
         passing case can hold some."""
         return sum(len(r.unmeasured) for c in self.cases for r in c.results)
 

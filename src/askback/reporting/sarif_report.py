@@ -26,7 +26,7 @@ the agent to be nearly clean. So both of these are written:
   - one `askback/unmeasured-total`, naming the counts. Notes are what a viewer filters
     out and what GitHub drops first when a run is over its limit, so it is a `warning`
     whenever a declared check, a case or a judged result went unmeasured. When only
-    ambient checks did (run unasked, with no input), it is a `note`.
+    ambient checks did (they run unasked), it is a `note`.
 
 Neither is `error`: an unmeasured check is not a failure. Whether it fails the run
 is a gate's decision, and the gate has its own result.
@@ -402,7 +402,7 @@ def _run_findings(
     if checks or cases or degraded:
         declared, ambient = report.declared_unmeasured_checks, report.ambient_unmeasured_checks
         counted = f"{checks} check(s)" if declared is None else f"{declared} declared check(s)"
-        unasked = f" Also {ambient} ambient check(s), run unasked, had no input." if ambient else ""
+        unasked = f" Also {ambient} ambient check(s), run unasked, not measured." if ambient else ""
         # Not recorded counts as declared: it may be.
         level = "warning" if cases or degraded or declared != 0 and checks else "note"
         found.append(_Finding(

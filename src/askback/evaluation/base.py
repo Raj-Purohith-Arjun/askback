@@ -156,7 +156,7 @@ class EvalResult:
     #: nothing it could verify. Why is `skip_reason`. A skipped result never passed: see
     #: `__post_init__`.
     skipped: bool = False
-    #: Check name -> why it could not run: its input was never sent. Neither a pass nor a
+    #: Check name -> why it reached no verdict. Neither a pass nor a
     #: failure, and listed so that a missing check is visible rather than absent.
     unmeasured: dict[str, str] = field(default_factory=dict)
     #: Why this result was graded by something other than the judge that was
@@ -218,7 +218,7 @@ class EvalResult:
 
     @property
     def ambient_not_run(self) -> dict[str, str]:
-        """The rest of `unmeasured`: checks that run unasked. Not run, and not a pass either."""
+        """The rest of `unmeasured`: checks that run unasked. Unmeasured, so not a pass either."""
         asked = self.declared_not_run
         return {name: why for name, why in self.unmeasured.items() if name not in asked}
 
@@ -381,7 +381,7 @@ class Evaluator(ABC):
     ) -> EvalResult:
         """Assemble a result: mean score, and pass only when every check passed.
 
-        `unmeasured` names checks that had no input. They count for neither. With no
+        `unmeasured` names checks that reached no verdict. They count for neither. With no
         checks the result is skipped, scores nothing (None), and `reason` says why when `unmeasured` does not:
         typically, that the turn asked nothing of this evaluator. `declared` names the
         checks the case wrote an expectation for; those of them in `unmeasured` hold the

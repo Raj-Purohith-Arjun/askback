@@ -76,7 +76,8 @@ class TestUnmeasuredIsVisible:
         ]
         total = next(r for r in results if r["ruleId"] == "askback/unmeasured-total")
         said = total["message"]["text"]
-        assert "2 declared check(s)" in said and "2 ambient check(s)" in said
+        assert "2 declared check(s)" in said
+        assert "2 ambient check(s), run unasked, not measured" in said
 
     @pytest.mark.parametrize(
         ("fields", "rule"),

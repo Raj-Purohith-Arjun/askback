@@ -26,7 +26,7 @@ None. One change to watch: the SARIF total, `askback/unmeasured-total`, can now 
 
 ### Changed
 
-- **Checks that did not run are reported as declared or ambient.** Declared: the case wrote what the check asserts,
+- **Unmeasured checks are reported as declared or ambient.** Declared: the case wrote what the check asserts,
   or `agent.side_effecting_tools` names a tool (for `tool_side_effects`). Ambient: the rest. Every report format says
   which, except Excel, which shows the two counts only; the console and Markdown name up to 5 of each. `summary.unmeasured_checks` is still the total, beside two new
   counts. No verdict or exit code reads the split, and `--fail-on-unmeasured` counts both. In SARIF,

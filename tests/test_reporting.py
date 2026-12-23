@@ -313,7 +313,7 @@ class TestMarkdownSummary:
 
         for mode in ("full", "ci", "metrics_only"):
             text = render_markdown(redacted(report, mode))
-            line = f"{report.unmeasured_checks} ambient check(s), run unasked, had no input"
+            line = f"{report.unmeasured_checks} ambient check(s), run unasked, not measured"
             assert line in text, mode
             assert text.index(line) < text.index("| Pass rate |"), mode
 

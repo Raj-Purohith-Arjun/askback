@@ -20,7 +20,7 @@ exception, or an agent's reply, is written as it came, and can hold a path. Adde
 | `skipped` | **not measured**: the case could not be judged, or no check ran |
 
 A check's own `(unmeasured)` entry has a message that starts `ambient:` when nothing declared the check
-([declared and ambient](reports.md#checks-that-did-not-run-declared-and-ambient)).
+([declared and ambient](reports.md#unmeasured-checks-declared-and-ambient)).
 
 ## Gates are in the file
 
@@ -50,7 +50,7 @@ write_reports(report, "reports", formats=("junit",), gates=decision.verdicts)
 
 ## There are more tests than cases
 
-A case can pass while some of its checks never ran, usually because the agent did not send
+A case can pass while some of its checks reached no verdict, for example because the agent did not send
 what they read. Each of those is listed as a `skipped` entry of its own:
 
 ```

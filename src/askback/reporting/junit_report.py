@@ -14,9 +14,9 @@ mapping is therefore explicit, and a case takes the first line that applies:
   7. otherwise                                                        passed
 
 One testcase per case is not enough, because a case can pass while checks inside
-it never ran. Those get entries of their own, always `skipped`, beside the case:
+it reached no verdict. Those get entries of their own, always `skipped`, beside the case:
 
-  `<case> :: <evaluator>.<check> (unmeasured)`   the check's input was never sent
+  `<case> :: <evaluator>.<check> (unmeasured)`   the check reached no verdict
   `<case> :: sample <n> (unmeasured)`            a passing case's unmeasured draw
   `<case> :: <evaluator> (judge degraded)`       graded by the fallback, so the
                                                  judge that was asked for measured

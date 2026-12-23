@@ -1,8 +1,8 @@
 # Using askback from Python
 
 > **A pass rate is not a verdict.** A run can pass 95% of its cases and still fail: one
-> critical check is enough. It can pass while checks never ran because your agent did not send
-> what they read. It can pass because you only ran a subset. `report.summary()["pass_rate"]`
+> critical check is enough. It can pass while checks reached no verdict, for example because your
+> agent did not send what they read. It can pass because you only ran a subset. `report.summary()["pass_rate"]`
 > answers none of that. **Ask `gate()`.**
 
 ```python
@@ -70,7 +70,7 @@ earlier version) is refused.
 | `partial`, `selection` | this is a verdict on a selection, and which |
 | `critical_failures` | failed critical checks |
 | `unmeasured_cases` | cases that could not be measured; none of them passed |
-| `unmeasured_checks` | checks that did not run for want of input; **a passing run can hold many** |
+| `unmeasured_checks` | checks that reached no verdict; **a passing run can hold many** |
 | `declared_unmeasured_checks`, `ambient_unmeasured_checks` | that total split by whether the case or config asked for the check; `None` for a report that did not record it |
 | `regression`, `baseline_path` | the comparison, when asked for and made |
 | `verdicts` | every gate behind `exit_code`, the baseline comparison included when asked for; pass it to `write_reports(..., gates=)` |
