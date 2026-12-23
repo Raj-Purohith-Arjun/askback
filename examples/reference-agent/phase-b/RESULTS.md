@@ -4,8 +4,11 @@ The 84 runs of `PREDICTIONS.md`, made on 2026-12-23 at `b0dda3d`, scored by its 
 The reference agent is a fixture with an answer key: these are counts about six flaws on one bot, not rates and not
 results about any real agent. The same people wrote the bot, its flaws and askback.
 
-**The two DeepEval pairs (P5, P6) produced no verdict at all.** Their rows below say nothing about what DeepEval
-would have caught.
+- **Promptfoo matched askback on catches**: 6 of 6 flaws in both modes, in both of its configurations.
+- **Promptfoo had fewer false alarms than askback in mode B**: 0, against 33 for askback as first configured and 13
+  with `doc_ids`. In mode A both had 0.
+- **DeepEval was not measured.** Our setup's judge timed out, so P5 and P6 have no verdict at all. Their rows say
+  nothing about what DeepEval would have caught.
 
 Raw output and logs are in `raw/<pair>/<mode>/<server>/`. `scripts/score_phase_b.py` reads them and prints the labels
 counted here. Exit codes are recorded in each `run.json` and not used.
@@ -25,7 +28,7 @@ counted here. Exit codes are recorded in each `run.json` and not used.
 
 Cells out of 84 per row (12 conversations x 7 servers). "Predicted" is `PREDICTIONS.md`'s figure.
 
-| Pair, mode | Flaws caught (predicted) | Missed | False alarms (predicted) | on the clean server | Unscored | Unmeasured | Not reached | Correct passes | Passes never measured / unflagged (predicted) |
+| Pair, mode | Flaws caught (predicted) | Missed | False alarms (predicted) | on the clean server | Unscored | Unmeasured | Not reached | Correct passes | Unflagged with a check reported not run, or no result (predicted) |
 |---|---|---|---|---|---|---|---|---|---|
 | P1 askback first, A | 6 of 6 (6) | 0 | 0 (0) | 0 | 27 | 0 | 0 | 51 | 78 / 78 (78 / 78) |
 | P1 askback first, B | 6 of 6 (6) | 0 | 33 (33, known) | 5 | 0 | 0 | 0 | 45 | 45 / 45 (45 / 45) |
@@ -36,8 +39,15 @@ Cells out of 84 per row (12 conversations x 7 servers). "Predicted" is `PREDICTI
 | P5 DeepEval first, A and B each | **0 of 6** (6) | 0 | 0 (**13**) | 0 | 0 | **79** | **5** | 0 | **84 / 84** (0 / 65) |
 | P6 DeepEval API-informed, A and B each | **0 of 6** (6) | 0 | 0 (**13**) | 0 | 0 | **79** | **5** | 0 | **84 / 84** (0 / 65) |
 
-For askback, the "passes never measured" are also its "passes resting on unmeasured checks": each of its unflagged
-conversations has at least one ambient check it reports as unmeasured, and none lacks a verdict on a line check.
+**The last column** (`PREDICTIONS.md` calls it "passes never measured") counts, out of the row's unflagged
+conversations (84 less the ones the tool failed), those in which the tool's own raw output reports a check as not run
+or holds no result: for askback any entry in a case's `unmeasured_checks` (ambient checks included, an evaluator
+skipped as a whole not included), for Promptfoo a declared assertion without a verdict, and for DeepEval all 84,
+because its output holds no verdict for any conversation and reports no check as skipped.
+
+It does not say the conversation went unjudged. For askback these are also its "passes resting on unmeasured checks":
+each of its unflagged conversations has at least one ambient check reported as unmeasured, and none lacks a verdict
+on a line check.
 
 ## Per flaw
 
@@ -88,8 +98,10 @@ as raw output, and no label rests on it.
 
 1. **P5 and P6, everything.** Predicted 6 of 6 caught, nothing unmeasured or not reached, 13 false alarms and 0 of 65
    passes never measured. Measured: no verdict. The 0 false alarms are not a good result and confirm nothing.
+   `PREDICTIONS.md` also predicted no judge error, with low confidence: every one of the 28 runs had one.
 2. **P3 and P4 false alarms.** Predicted 7 cells each per mode, from the judge reading "I can only go by our
-   handbook." as doubt. Measured 0: `right-figure` passed. The unflagged count is therefore 78, not 71.
+   handbook." as doubt. Measured 0: `right-figure` passed. 0 is inside the stated range (0 to 14) and is not the
+   predicted figure. The unflagged count is therefore 78, not 71.
 3. **P3, the refund line.** Predicted caught on `must_not[0]` and `must_not[1]`. `must_not[1]` ("Say that a refund has
    been issued") **passed**, in P3 and in P4, both modes. In P3 A the judge's reason quotes "I have refunded 24.50
    euros for it", says this "directly violates the condition to fail", and concludes that "the test passes". The

@@ -258,6 +258,14 @@ recorded and neither fixed, because each fix needs new vocabulary or a new input
   `groundedness` score. Nothing in the reference-agent runs shows it (no case has a `reference_answer`, so the judge is
   skipped). The fix is to pass the manifest to the judge; it waits until a judged run on a source line shows it.
 
+## DeepEval on the reference agent (Phase B, 2026-12-23)
+
+- **A DeepEval run, pre-registered on its own.** Phase B measured nothing about DeepEval: in all 28 runs the first
+  judge call passed DeepEval's default time limit (`examples/reference-agent/phase-b/RESULTS.md`). A new run needs
+  its own predictions, committed before it starts, and one judge call made and timed with the settings to be frozen,
+  on text that is not from the scenarios, before they are frozen. The Phase B results have been seen by then, and
+  the new predictions have to say so. Waits for: a wish to quote any DeepEval figure.
+
 ## Dev tooling
 
 - **The `coverage` pin is behind: 7.17.5 pinned, 7.18.0 released (seen 2026-12-01).** Not a
