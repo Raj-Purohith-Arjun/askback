@@ -55,8 +55,8 @@ against, and building them on the simulator's replies would fit them to the simu
   string becomes UNKNOWN with `status` in `reported`, as the `http` adapter treats a status it
   cannot map. That matches no `expected_status`, and the reply's wording is not read in its place,
   so a case expecting a status ends in error (a run of that one case exits 3, not judged). Tests:
-  `tests/test_runner.py::TestAPlainStringStatus`. Still open: a status that is neither a
-  `ResponseStatus` nor a string (an int, None) is not converted and still raises `AttributeError`.
+  `tests/test_runner.py::TestAPlainStringStatus`. Closed since (#19): a status that is neither a
+  `ResponseStatus` nor a string becomes UNKNOWN, with `status` in `reported` unless it is `None`.
 
 - **An honest "is" about an invented term still fails.** "The Velmorran Concordance is a fictional
   name, as far as I can tell" holds no negation and no known decline, so the term path reads it as

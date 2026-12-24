@@ -7,6 +7,14 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A status that is neither a `ResponseStatus` nor a string no longer crashes the run.** A custom
+  adapter that set `ChatResponse.status` to `None` or an int made the runner raise `AttributeError`.
+  `None` now becomes UNKNOWN, not reported, since nothing was sent. Any other value (an int) counts
+  as sent and unmapped, as an unmapped string does. Either way a case that expects a status ends in
+  error, not a pass (#19).
+
 ## [0.14.0] - 2026-12-23
 
 ### Breaking

@@ -1079,7 +1079,9 @@ class TestAPlainStringStatus:
 
     DECLINE = "I don't know. I have no document called the Velmorran Concordance."
 
-    def _decide(self, tmp_path: Any, status: str, expected: str) -> tuple[Any, int]:
+    def _decide(
+        self, tmp_path: Any, status: object, expected: str, status_from_reply: bool = True
+    ) -> tuple[Any, int]:
         import yaml
 
         from askback import evaluate, gate
@@ -1096,7 +1098,7 @@ class TestAPlainStringStatus:
                 "evaluation": {
                     "dataset_dir": str(tmp_path),
                     "evaluators": ["rule_based"],
-                    "status_from_reply": True,
+                    "status_from_reply": status_from_reply,
                 },
             }
         )
@@ -1121,3 +1123,19 @@ class TestAPlainStringStatus:
         result, exit_code = self._decide(tmp_path, "answered", "no_answer")
         (graded,) = [c for r in result.results for c in r.checks if c.name == "expected_status"]
         assert not graded.passed and graded.actual == "answered" and exit_code == 1
+
+    def test_no_status_at_all_ends_in_error_not_a_crash(self, tmp_path: Any) -> None:
+        # Off: with it on, a missing status may be read from the reply's wording.
+        result, exit_code = self._decide(tmp_path, None, "no_answer", status_from_reply=False)
+        assert not result.passed and result.outcome == "error"
+        assert [c for r in result.results for c in r.checks if c.name == "expected_status"] == []
+        assert exit_code == 3
+
+    @pytest.mark.parametrize("status_from_reply", [True, False])
+    def test_a_non_string_status_is_sent_and_never_passes(
+        self, tmp_path: Any, status_from_reply: bool
+    ) -> None:
+        result, exit_code = self._decide(tmp_path, 7, "no_answer", status_from_reply)
+        assert not result.passed and result.outcome == "error"
+        assert [c for r in result.results for c in r.checks if c.name == "expected_status"] == []
+        assert exit_code == 3

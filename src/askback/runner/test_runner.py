@@ -854,10 +854,18 @@ def _with_status_member(reply: ChatResponse) -> ChatResponse:
     member's value becomes that member. Any other str was sent and could not be mapped: it
     becomes UNKNOWN with `status` in `reported`, which matches no expectation and which the
     wording never overrides (F47), as the `http` adapter treats a status it cannot map.
+    `None` means nothing was sent: UNKNOWN, not in `reported`. Any other non-str (an int) was
+    sent and could not be mapped, so it is treated as the unmapped str is.
     """
     status: object = reply.status
-    if isinstance(status, ResponseStatus) or not isinstance(status, str):
+    if isinstance(status, ResponseStatus):
         return reply
+    if status is None:
+        return replace(reply, status=ResponseStatus.UNKNOWN)
+    if not isinstance(status, str):
+        return replace(
+            reply, status=ResponseStatus.UNKNOWN, reported=reply.reported | {"status"}
+        )
     try:
         return replace(reply, status=ResponseStatus(status))
     except ValueError:
