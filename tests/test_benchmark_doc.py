@@ -69,3 +69,13 @@ def test_every_link_opens_and_every_run_is_linked() -> None:
     assert len(runs) == 84 and runs <= targets
     configs = [*score.REF.glob("other-tools/*/*"), *score.REF.glob("phase-b/*.yaml"), score.REF / "config.yaml"]
     assert set(configs) <= targets, set(configs) - targets
+
+
+def test_the_comparison_page_states_the_same_result() -> None:
+    """comparison.md repeats two of the scoreboard's rows, so it must not drift from them."""
+    page = (ROOT / "docs" / "comparison.md").read_text(encoding="utf-8")
+    assert "(benchmark.md)" in page
+    rows = _rows()
+    for name in ("Flaws caught, of 6", "False alarms, of 84"):
+        # The four askback and Promptfoo columns. DeepEval was not measured.
+        assert f"| {name} | {' | '.join(rows[name][:4])} |" in page

@@ -4,8 +4,9 @@ Promptfoo, DeepEval, Giskard and garak are open-source tools that overlap with a
 says what each one does, which jobs it is the better choice for, and what askback adds. What it says
 about another tool was read from that project's own README or documentation on 2026-12-18, and is
 linked. For askback, the measured results link to their records in this repository, and most other
-statements to its documentation. None of the
-four was run against askback for this page: it compares documented features, not results.
+statements to its documentation. The table of jobs and the four descriptions compare documented
+features, not results. The one side-by-side measurement, with Promptfoo on a test bot, is
+[below](#measured-against-promptfoo-on-a-test-bot).
 
 ## Which tool for which job
 
@@ -89,6 +90,33 @@ message. They show what happened once, not a rate.
   reply either. That turn's wording is now read, and the
   stored answer fails if the bot's reasoning block is declared; [it has not caught one from a live agent yet](BACKLOG.md#smoke-suite-the-second-2026-12-18-proof-run). Of the nine verdict labels predicted for this
   run, six were right, two were wrong and one was not observed.
+
+## Measured against Promptfoo on a test bot
+
+On 2026-12-23 askback and Promptfoo 0.128.0 graded
+[a support bot with six planted flaws](../examples/reference-agent/README.md). It is a fixture, not a
+real agent, and the same people wrote the bot, its flaws and askback. Mode A is the bot without a
+`status` field, mode B with one. Cells are **A / B**.
+
+| | askback, first | askback, `doc_ids` | Promptfoo, first | Promptfoo, API-informed |
+|---|---|---|---|---|
+| Flaws caught, of 6 | 6 / 6 | 6 / 6 | 6 / 6 | 6 / 6 |
+| False alarms, of 84 | 0 / 33 | 0 / 13 | 0 / 0 | 0 / 0 |
+
+**Where Promptfoo did better:**
+
+- **False alarms in mode B.** Promptfoo raised 0. askback raised 33 as first configured and 13 with
+  `doc_ids`, each from its groundedness check alone. The `doc_ids` column includes a fix made after
+  askback's false alarms on this bot had been seen.
+- **Checks reported as not run.** Of the conversations a tool did not fail, Promptfoo reported none
+  with a declared check left without a verdict. askback reported at least one check as not run,
+  ambient checks included, in each of its own. A count of 0 does not show that Promptfoo's checks read
+  everything: its judge [passed one line it should have failed](../examples/reference-agent/phase-b/RESULTS.md#predictions-that-were-wrong),
+  in a conversation that another line still failed.
+
+These are counts from one run on one bot with a small local judge, not rates. DeepEval was not
+measured, because of our judge-timeout setup fault, and Giskard and garak were not part of the run.
+[The full scoreboard, its limits and the raw output](benchmark.md).
 
 ## Where askback is the weaker choice
 

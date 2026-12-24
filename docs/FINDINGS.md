@@ -6,7 +6,8 @@ container or process started locally from a public release: Ollama, Open WebUI, 
 and Dify. Four ran before the fixes of step 1.8. Dify ran after them, at askback `2c213ca`
 (section 4.11). **Dify's counts do not compare with the other four.** Dify, Open WebUI, PrivateGPT and
 Onyx were run again after those fixes, in the pre-registered launch run (2026-12-05/06), each recorded
-in its RECORD.md "Launch run".
+in its RECORD.md "Launch run". AnythingLLM was run later, in the smoke-suite runs; this report does not
+cover it ([VALIDATION](VALIDATION.md#the-runs-in-short)).
 
 **This report is about the instrument, not the agents.** It lists what the harness reported
 that was not true, or was not a measurement, grouped by mechanism, with the commit that fixed each

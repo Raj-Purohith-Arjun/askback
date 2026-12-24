@@ -1,7 +1,8 @@
 # Benchmark: askback, Promptfoo and DeepEval on the reference agent
 
 84 runs on 2026-12-23 against [a support bot with six planted flaws](../examples/reference-agent/README.md), under
-rules [frozen before the run](../examples/reference-agent/phase-b/PREDICTIONS.md). Versions: askback 0.13.0,
+rules [frozen before the run](../examples/reference-agent/phase-b/PREDICTIONS.md). Versions: askback from source
+after the 0.13.0 release and before 0.14.0 (commit `b0dda3d`, which reports itself as 0.13.0),
 Promptfoo 0.128.0, DeepEval 4.3.7, judge `qwen3.5:4b` on Ollama. [Full results](../examples/reference-agent/phase-b/RESULTS.md)
 and [where the run differed from the frozen plan](../examples/reference-agent/phase-b/DEVIATIONS.md).
 

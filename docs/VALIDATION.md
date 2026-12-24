@@ -1,8 +1,9 @@
 # Validation: which real agents, and why these
 
-Phase 1 of the plan points `askback` at real open-source agents. Five have been run; their results
-start at "Results so far". The shortlist below was written before any run, so that the choice can
-be criticised.
+Phase 1 of the plan points `askback` at real open-source agents. The five on the shortlist below have
+been run (one of them, Ollama, is a model server and not an agent); their results start at "Results so
+far". AnythingLLM, which is not on the shortlist, was run later, in the smoke-suite runs under "The
+runs in short". The shortlist was written before any run, so that the choice can be criticised.
 
 Everything here was checked on 2026-11-22 against the GitHub API (default-branch commit date,
 tag commit, archived flag, release date) and the project's own README or source at the pinned
@@ -281,8 +282,8 @@ Open WebUI and PrivateGPT again needed a text mapping declared by hand.
 
 ### Summary table
 
-**Four first ran before the step 1.8 fixes; Dify ran after them.** Open WebUI, PrivateGPT and Dify each
-have a later launch run. Do not compare Dify's counts with the
+**Four first ran before the step 1.8 fixes; Dify ran after them.** Open WebUI, PrivateGPT, Onyx and Dify
+each have a later launch run. Do not compare Dify's counts with the
 others', or read any count as a score for the agent. Open a name for its full record. Step 1.8 is closed:
 each **Open** finding is deferred, with its reason, in [docs/BACKLOG.md](BACKLOG.md) or the [plan](../.claude/PLAN.md).
 

@@ -46,3 +46,8 @@ def test_its_links_into_the_repository_resolve() -> None:
         assert target.exists(), link
         if anchor:
             assert anchor in _anchors(target.read_text(encoding="utf-8")), link
+
+
+def test_it_says_which_release_the_example_action_runs() -> None:
+    (major,) = re.findall(r"askback-action@(v\d+)\n", README)
+    assert f"`@{major}` runs askback" in README

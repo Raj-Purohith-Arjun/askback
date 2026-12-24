@@ -87,9 +87,8 @@ jobs:
           pr-comment: "true"     # off by default: one comment per pull request, updated on each run
 ```
 
-The Action installs askback itself, so there is no `pip install` step; `@v4` runs askback 0.11.0,
-while the current release, which `pip install askback` gets, is 0.14.0.
-`@v3` stays on askback 0.9.0, and `@v2` on 0.8.1.
+The Action installs askback itself, so there is no `pip install` step; `@v5` runs askback 0.14.0,
+the current release. `@v4` stays on askback 0.11.0, `@v3` on 0.9.0, and `@v2` on 0.8.1.
 A failed gate fails the step. Take `pull-requests: write` out of `permissions` if you leave
 `pr-comment` off. [The Action's README](https://github.com/Raj-Purohith-Arjun/askback-action#readme)
 has the rest.
