@@ -39,9 +39,10 @@ from askback.adapters.in_process import InProcessAdapter  # noqa: E402
 from askback.api.server import create_app  # noqa: E402
 from askback.core.config import AppConfig, resolve_path  # noqa: E402
 from askback.datasets.loader import load_cases  # noqa: E402
+from askback.evaluation.base import Check, EvalResult  # noqa: E402
 from askback.evaluation.engine import EvaluationEngine  # noqa: E402
 from askback.evaluation.regression import BaselineCase, load_baseline  # noqa: E402
-from askback.evaluation.results import CaseResult, RunReport  # noqa: E402
+from askback.evaluation.results import CaseResult, RunReport, SampleResult, TurnResult  # noqa: E402
 from askback.runner import TestRunner  # noqa: E402
 from askback_sim.engine import ConversationEngine  # noqa: E402
 
@@ -133,11 +134,49 @@ def test_both_runs_executed_every_shipped_case(reports: tuple[RunReport, RunRepo
     assert not errored, f"case(s) could not be executed at all: {errored}"
 
 
+def _check_details(local: CaseResult, remote: CaseResult) -> str:
+    # A missing turn or check may itself explain the disagreement.
+    lines = []
+    for adapter, case in (("in_process", local), ("http", remote)):
+        for turn in case.turns:
+            prefix = f"    {adapter} turn {turn.index}: "
+            if turn.unmeasured:
+                lines.append(f"{prefix}unmeasured: {turn.unmeasured}")
+            for result in turn.results:
+                for check in result.checks:
+                    lines.append(
+                        f"{prefix}{result.evaluator}.{check.name} "
+                        f"passed={check.passed}: {check.detail}"
+                    )
+                for name, reason in result.unmeasured.items():
+                    lines.append(f"{prefix}{result.evaluator}.{name} unmeasured: {reason}")
+    return "\n".join(lines)
+
+
+def test_disagreement_shows_both_check_verdicts() -> None:
+    def case(passed: bool) -> CaseResult:
+        result = EvalResult(
+            evaluator="rule",
+            passed=passed,
+            checks=[Check("has_source", passed, detail="present" if passed else "absent")],
+            unmeasured={"grounding": "no passages"},
+        )
+        turn = TurnResult(index=1, user="q", results=[result])
+        sample = SampleResult(index=1, session_id="s", message="q", passed=passed, turns=[turn])
+        return CaseResult(case_id="c", suite="s", message="q", passed=passed, samples=[sample])
+
+    details = _check_details(case(True), case(False))
+    assert "in_process turn 1: rule.has_source passed=True: present" in details
+    assert "http turn 1: rule.has_source passed=False: absent" in details
+    assert "rule.grounding unmeasured: no passages" in details
+
+
 def test_the_two_adapters_agree_on_every_case(reports: tuple[RunReport, RunReport]) -> None:
     in_process, over_http = reports
 
     disagreements = [
-        f"  in_process {_compared(local)}\n  http       {_compared(remote)}"
+        f"  in_process {_compared(local)}\n  http       {_compared(remote)}\n"
+        f"{_check_details(local, remote)}"
         for local, remote in zip(in_process.cases, over_http.cases, strict=True)
         if _compared(local) != _compared(remote)
     ]
