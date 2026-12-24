@@ -15,8 +15,8 @@ against, and building them on the simulator's replies would fit them to the simu
 - **F44: an id returned once, or changed every turn.** Both are unmeasured from turn 2. Waits for
   an agent that does either; no record shows one.
 - **F46: ask, as account B, for account A's object.** F44, which it needed, is built.
-- **F43: the Action counts checks inside skipped results as run.** The fix belongs in the
-  `askback-action` repository.
+- **Closed: F43, the Action counted checks inside skipped results as run.** Fixed in
+  `askback-action` `324f00a` (v2.0.1), with tests only (`docs/FINDINGS.md`, section 4.16).
 - **F25 and F30: a denial or refusal that ends in a question is read as a clarification.** To plan
   step 4.3, escalated. The vocabulary has been extended twice and gets no third extension.
 - **F62, the harness's miss: nothing in the run failed Dify's wrong chapter.** To plan step 4.2.

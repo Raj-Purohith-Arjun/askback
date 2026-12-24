@@ -51,3 +51,13 @@ def test_its_links_into_the_repository_resolve() -> None:
 def test_it_says_which_release_the_example_action_runs() -> None:
     (major,) = re.findall(r"askback-action@(v\d+)\n", README)
     assert f"`@{major}` runs askback" in README
+
+
+def test_the_roadmap_agrees_on_the_action_and_the_systems_run() -> None:
+    roadmap = (ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8")
+    (major,) = re.findall(r"askback-action@(v\d+)\n", README)
+    assert f"The Action is now at `{major}`" in roadmap
+    assert f'"{AGENTS.removeprefix("## ")}"' in roadmap
+    rows = [line for line in roadmap.splitlines() if line.startswith("|")]
+    for name in ("Ollama", "Open WebUI", "PrivateGPT", "Onyx", "Dify", "AnythingLLM"):
+        assert any(line.startswith((f"| [{name}]", f"| {name}")) for line in rows), name

@@ -123,7 +123,7 @@ real agents" section says "run against N real agents, here is what it found and 
 wrong," and the compatibility matrix below is real.
 
 *Where the count lives (amended 2026-12-02, step 1.9):* in `docs/VALIDATION.md`, the README section
-"Tested against five real agents", `docs/FINDINGS.md` and the matrix below, and nowhere else.
+"Tested against real agents", `docs/FINDINGS.md` and the matrix below, and nowhere else.
 Change them together. Every other sentence points at `docs/VALIDATION.md` and states no number.
 
 "Verified" means only that graded replies, or recorded errors, came back this way. It does not mean
@@ -136,6 +136,7 @@ the agent, or askback on that agent, is correct. Step 1.8 is closed; what is ope
 | [PrivateGPT](../examples/validation/privategpt/RECORD.md) `v1.0.1` | HTTP, plain JSON | Before 1.8. 17 cases, 0 passed, 2 errored. Passages and citations could not be mapped in the run | F32, F34, F36, F38, F41, F42 fixed; F33 in part; F37 and F39 in tests only. Open: F35, F40 |
 | [Onyx](../examples/validation/onyx/RECORD.md) `v5.1.3` | HTTP, plain JSON (`stream: false`) | Before 1.8. **Partial:** 16 cases, no verdict about Onyx. Fixed config never run live | F47, F48, F52, F38, F54 fixed, checked on a replay only. F45 fixed in plan step 2.1. Open: F46. Built, not run live: F44 |
 | [Dify](../examples/validation/dify/RECORD.md) `1.20.0` | HTTP, plain JSON (`blocking` mode) | **After 1.8**, so not comparable. 17 cases: 7 passed, 4 failed, 4 errored, 2 unmeasured | Reasoning graded as the answer: F59, F60, fixed, checked on a replay only; F61 fixed, in tests only. F44 run live on 2026-12-05 ([launch run](../examples/validation/dify/RECORD.md#launch-run)) |
+| AnythingLLM `1.20.0` (not on the shortlist) | HTTP, plain JSON | **After 1.8.** The bundled smoke suite only, in the [proof runs](VALIDATION.md#the-runs-in-short) of 2026-12-18 and 2026-12-19: one draw per message, no suite of its own | Two false failures, fixed. It accepted an invented figure that was not caught; that stored reply now fails on an offline reading, with its reasoning block declared. One invented figure it gave was failed (2026-12-19) |
 
 **Not covered:** deployed production agents, models above 4B, a verdict from the tenant-tag isolation check, side effects, or
 outside reproduction. The full list is [FINDINGS.md section 4](FINDINGS.md#4-limitations).
@@ -207,7 +208,7 @@ could not be measured, without opening an editor.
 *Cost: 2–3 weeks. Each item is a distribution channel, not a feature.*
 
 *Status, 2026-12-19:* shipped, except evaluator plugin discovery; the list below is the plan as
-written. The Action is now at `v4`. Its pull-request comment shipped in `v2.3.0` and was shown on a
+written. The Action is now at `v5` (updated 2026-12-23). Its pull-request comment shipped in `v2.3.0` and was shown on a
 real pull request on 2026-12-17 (`askback-action#4`, a throwaway from a branch of that repository,
 closed unmerged): one comment, updated by the second push. A pull request from a fork has not been
 shown on GitHub.
