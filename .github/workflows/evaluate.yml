@@ -197,7 +197,7 @@ jobs:
         # Pushes to main upload too: a pull request's alerts are the ones its base does not have.
         # Not conditional on the file existing, so a run that wrote none fails here, not silently.
         if: ${{ !cancelled() }}
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: reports/eval.sarif
           category: askback-eval
