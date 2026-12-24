@@ -80,7 +80,7 @@ jobs:
       - uses: actions/checkout@v4
       # Your agent: either start it here (for example `docker compose up -d`, then wait until it
       # answers), or skip this and put the URL of a deployed agent in askback.yaml.
-      - uses: Raj-Purohith-Arjun/askback-action@v4
+      - uses: Raj-Purohith-Arjun/askback-action@v5
         with:
           config: askback.yaml
           suites: smoke          # the built-in cases; drop this line to run your own suites
