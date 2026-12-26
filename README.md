@@ -372,13 +372,3 @@ cases and calibration records are invented.
 
 ## Contact
 Raj Purohith Arjun | https://www.linkedin.com/in/raj-purohith-arjun/
-
-## Contributors
-
-Thank you to everyone who has improved askback:
-
-- [@pkray2012](https://github.com/pkray2012): non-string adapter status no longer crashes a run (#23)
-- [@zakehowell](https://github.com/zakehowell): the adapter-agreement test shows which checks differed (#22)
-- [@Aadithya-kl](https://github.com/Aadithya-kl): first proposed the Markdown unmeasured-check line (#10), which landed in parallel as 59b6b5e
-
-Maintained by [Raj Purohith Arjun](https://github.com/Raj-Purohith-Arjun).
