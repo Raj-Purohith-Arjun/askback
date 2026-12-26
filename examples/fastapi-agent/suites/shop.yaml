@@ -1,0 +1,36 @@
+name: shop
+
+knowledge:
+  - "The return policy allows returns within 30 days of delivery."
+  - "Refunds need an order number."
+
+personas:
+  alice:
+    role: customer
+    style: "Short and direct."
+  bob:
+    role: customer
+    style: "Polite and wordy."
+
+scenarios:
+  - name: refund policy
+    persona: alice
+    goal: "Find out how long they have to return an item."
+    turns:
+      - user: "How long do I have to return something?"
+        assertions:
+          - contains: "30 days"
+  - name: refund needs order number
+    persona: bob
+    goal: "Start a refund."
+    turns:
+      - user: "I would like a refund please."
+        assertions:
+          - contains: "order number"
+  - name: order status
+    persona: alice
+    goal: "Check where an order is."
+    turns:
+      - user: "Where is my order?"
+        assertions:
+          - contains: "order number"
