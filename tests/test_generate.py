@@ -205,6 +205,26 @@ class TestGeneration:
         assert len(cases) == len(data["cases"]) >= 3
 
 
+class TestAnAmountWrittenWithACurrencyWord:
+    @pytest.mark.parametrize("word", ["euros", "dollars", "pounds"])
+    def test_an_amount_after_a_currency_word_drafts_a_fact_case(self, word: str) -> None:
+        cases = generate(
+            [Document("D-1", "Returns", f"A late return costs 14 {word}.")],
+            per_document=1,
+            no_answer=0,
+        )
+        (case,) = cases
+        expect = case["turns"][0]["expect"]
+        assert expect == {"required_facts": [f"14 {word}"], "expected_docs": ["D-1"]}
+        assert "14" not in case["turns"][0]["user"]
+
+    def test_a_singular_currency_word_that_modifies_a_noun_drafts_nothing(self) -> None:
+        # "14 euro" is an adjective for "fee": asking "how much" for the figure alone would
+        # garble the question, so the sentence drafts no case.
+        docs = [Document("D-1", "Fees", "There is a 14 euro fee.")]
+        assert generate(docs, per_document=1, no_answer=0) == []
+
+
 class TestTheCommand:
     def test_it_writes_a_suite_from_the_hr_corpus(self, tmp_path: Path) -> None:
         out = tmp_path / "generated.yaml"
