@@ -26,7 +26,7 @@ from askback.adapters.factory import VALID_ADAPTERS, build_adapter, resolve_prin
 from askback.adapters.http import RETRYABLE_STATUSES, HTTPAdapter  # noqa: E402
 from askback.core.config import AppConfig  # noqa: E402
 from askback.core.contracts import ResponseStatus, Severity  # noqa: E402
-from askback.core.errors import AgentCallError, ConfigError  # noqa: E402
+from askback.core.errors import AgentCallError, AgentUnreachableError, ConfigError  # noqa: E402
 from askback.datasets.schema import TestCase, Turn  # noqa: E402
 from askback.evaluation.safety_eval import SafetyEvaluator  # noqa: E402
 
@@ -184,6 +184,47 @@ class TestRetry:
         assert [0.5 <= s / base < 1.0 for s, base in zip(sleeps, (1, 2, 4), strict=True)] == [
             True
         ] * 3
+
+
+class TestTransportErrorWording:
+        """What a transport error says: a connection lost after it was made is not "unreachable".
+    
+    A refused connection still is. A timeout still says it timed out (see TestRetry).
+    """
+
+        @pytest.mark.parametrize(
+            ("exc", "words"),
+            [
+                (httpx.ReadError("reset"), "the connection was reset"),
+                (httpx.RemoteProtocolError("closed"), "the reply broke the protocol"),
+        ],
+        )
+        def test_a_lost_connection_says_what_happened(
+                    self, router, sleeps: Sleeps, exc: httpx.TransportError, words: str
+        ) -> None:
+                    router.post(URL).mock(side_effect=exc)
+                    with make(sleeps, max_attempts=1) as adapter, pytest.raises(
+                                    AgentCallError
+                    ) as caught:
+                                    adapter.send("leave?", session_id="s")
+
+        message = str(caught.value)
+            assert words in message and "unreachable" not in message
+        assert isinstance(caught.value.__cause__, type(exc))
+
+    def test_a_reset_is_still_retried(self, router, sleeps: Sleeps) -> None:
+                route = router.post(URL).mock(side_effect=[httpx.ReadError("reset"), ok()])
+                with make(sleeps) as adapter:
+                                adapter.send("leave?", session_id="s")
+
+        assert route.call_count == 2
+
+    def test_a_refused_connection_still_says_unreachable(self, router, sleeps: Sleeps) -> None:
+                router.post(URL).mock(side_effect=httpx.ConnectError("refused"))
+                with make(sleeps, max_attempts=1) as adapter, pytest.raises(
+                                AgentUnreachableError, match="unreachable"
+                ):
+                                adapter.send("leave?", session_id="s")
 
 
 class TestRetryAfter:
