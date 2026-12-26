@@ -1,0 +1,30 @@
+# Test the FastAPI example in this folder with askback.
+# Start the agent first, from this folder:
+#   uvicorn app:app --port 8000
+# Then, from the repository root:
+#   askback run examples/fastapi-agent/askback.yaml
+
+agent:
+  adapter: http
+  url: http://127.0.0.1:8000/chat
+  headers:
+    Content-Type: application/json
+  request_template:
+    message: "{message}"
+    session_id: "{session_id}"
+  response_mapping:
+    text: reply
+  principal_headers:
+    alice:
+      X-User-Id: alice
+    bob:
+      X-User-Id: bob
+  side_effecting_tools: []
+
+suites:
+  - suites/shop.yaml
+
+evaluators:
+  - type: assertions
+
+runs: 1
