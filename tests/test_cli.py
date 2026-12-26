@@ -177,6 +177,38 @@ class TestCliRendering:
         suffixes = {path.suffix for path in tmp_path.iterdir()}
         assert ".json" in suffixes and ".md" in suffixes
 
+    @pytest.mark.parametrize("workers", ["0", "-3"])
+    def test_workers_below_one_is_refused_before_any_case_runs(
+        self,
+        workers: str,
+        tmp_path: Any,
+        capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.delenv("ASKBACK_CONFIG", raising=False)
+        with pytest.raises(SystemExit) as exit_info:
+            main(
+                [
+                    "eval", "--quiet", "--workers", workers,
+                    "--format", "json", "--reports-dir", str(tmp_path),
+                ]
+            )
+
+        assert exit_info.value.code == EXIT_ERROR
+        assert "at least 1" in capsys.readouterr().err
+        assert list(tmp_path.iterdir()) == []
+
+    def test_workers_one_and_omitted_behave_as_before(
+        self, tmp_path: Any, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("ASKBACK_CONFIG", raising=False)
+        for extra in (["--workers", "1"], []):
+            exit_code = main(
+                ["eval", "--quiet", *extra, "--format", "json", "--reports-dir", str(tmp_path)]
+            )
+            assert exit_code == EXIT_OK
+            assert "8/8 passed" in capsys.readouterr().out
+
     def test_version_prints_the_single_sourced_version(
         self, capsys: pytest.CaptureFixture[str]
     ) -> None:
