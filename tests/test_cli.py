@@ -392,3 +392,16 @@ def test_progress_lines_of_cases_finished_on_different_workers_stay_under_their_
     for headline, reason in zip(lines[::2], lines[1::2], strict=True):
         number = headline.split("case-")[1].split()[0]
         assert f"reason-{number}" in reason, (headline, reason)
+
+
+def test_eval_with_a_misspelt_format_exits_3_and_runs_no_case(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = main(["eval", "--format", "jsno", "--reports-dir", str(tmp_path)])
+
+    assert code == EXIT_ERROR
+    captured = capsys.readouterr()
+    assert "error: Unknown report format 'jsno'" in captured.err
+    assert "json, html, xlsx, md, junit, sarif" in captured.err
+    assert "Suite file" not in captured.out
+    assert not list(tmp_path.iterdir())
