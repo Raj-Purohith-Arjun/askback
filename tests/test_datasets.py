@@ -470,3 +470,21 @@ class TestControl:
     def test_version_2_refuses_it_rather_than_ignoring_it(self, tmp_path: Path) -> None:
         with pytest.raises(DatasetError, match="`control` needs schema_version: 3"):
             self._load(tmp_path, [self._case("a"), self._case("b", control="a")], version=2)
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [("bad.yaml", "schema_version: 2\ncases: [\n"), ("bad.json", '{"cases": [')],
+)
+def test_a_suite_that_does_not_parse_is_an_error_not_a_traceback(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str, text: str
+) -> None:
+    from askback import cli
+
+    bad = tmp_path / name
+    bad.write_text(text, encoding="utf-8")
+    with pytest.raises(DatasetError, match=name):
+        load_cases(bad)
+    assert cli.main(["eval", "--dataset", str(bad)]) == 3
+    err = capsys.readouterr().err
+    assert name in err and "Traceback" not in err

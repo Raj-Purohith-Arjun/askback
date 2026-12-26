@@ -132,11 +132,19 @@ def _read_yaml(path: Path) -> _SuiteFile:
         import yaml
     except ImportError as exc:  # pragma: no cover - environment dependent
         raise DatasetError("YAML datasets need PyYAML. Run: pip install pyyaml") from exc
-    return _suite_from(yaml.safe_load(path.read_text(encoding="utf-8")) or [], path)
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or []
+    except yaml.YAMLError as exc:
+        raise DatasetError(f"{path}: not valid YAML: {exc}") from exc
+    return _suite_from(data, path)
 
 
 def _read_json(path: Path) -> _SuiteFile:
-    return _suite_from(json.loads(path.read_text(encoding="utf-8")), path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise DatasetError(f"{path}: not valid JSON: {exc}") from exc
+    return _suite_from(data, path)
 
 
 def _read_csv(path: Path) -> _SuiteFile:
