@@ -7,6 +7,16 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Breaking
+
+- **A command-line usage error exits 3, where it exited 2.** An unknown flag, a value an option refuses
+  (`--redaction bogus`, `--workers abc`) or a missing command printed argparse's message and exited 2, which
+  askback uses for a regression against the baseline. It now prints the usage line and an `error: ...` line.
+  `--help` and `--version` still exit 0. `tools/probe_agent.py`, a separate script, is unchanged.
+- **A YAML or JSON suite with a syntax error exits 3, where it exited 1** (#32). It ended in a traceback; it now
+  prints an `error:` line naming the file and the position. `load_cases` raises `DatasetError` for it, where the
+  parser's own exception came through.
+
 ### Fixed
 
 - **A status that is neither a `ResponseStatus` nor a string no longer crashes the run.** A custom

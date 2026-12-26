@@ -188,6 +188,36 @@ class TestCliRendering:
         assert exit_info.value.code == EXIT_OK
         assert capsys.readouterr().out.strip() == f"askback {__version__}"
 
+    @pytest.mark.parametrize(
+        "argv",
+        [
+            ["eval", "--no-such-flag"],
+            ["eval", "--redaction", "bogus"],
+            ["eval", "--workers", "abc"],
+            # A parser two levels down, and a command that was never given.
+            ["baseline", "no-such-command"],
+            [],
+        ],
+    )
+    def test_a_usage_error_exits_3_not_the_regression_code(
+        self, argv: list[str], capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        with pytest.raises(SystemExit) as exit_info:
+            main(argv)
+
+        assert exit_info.value.code == EXIT_ERROR
+        err = capsys.readouterr().err
+        assert err.startswith("usage: askback")
+        assert "\nerror: " in err
+
+    @pytest.mark.parametrize("argv", [["--help"], ["eval", "--help"]])
+    def test_help_still_exits_0(self, argv: list[str], capsys: pytest.CaptureFixture[str]) -> None:
+        with pytest.raises(SystemExit) as exit_info:
+            main(argv)
+
+        assert exit_info.value.code == EXIT_OK
+        assert capsys.readouterr().out.startswith("usage: askback")
+
     def test_a_config_path_that_does_not_exist_is_an_error_not_the_demo(
         self, tmp_path: Any, capsys: pytest.CaptureFixture[str]
     ) -> None:

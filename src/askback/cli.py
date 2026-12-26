@@ -18,7 +18,8 @@ and, for the HR example simulator in a source checkout (they need --config):
 severity, or a per-suite floor - so it works as a CI gate. Exit 2 is a regression
 against the baseline. Exit 3 means the run could not be judged (bad config, a floor
 on a suite that did not run, a floor or pass rate missed with no failed case, an exhausted
-judge budget), which is an operator problem, not a failing agent.
+judge budget), which is an operator problem, not a failing agent. So is a command line
+that does not parse: it exits 3 too.
 Built on argparse to keep the core dependency-free.
 """
 
@@ -36,7 +37,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NoReturn
 from urllib.parse import urlsplit
 
 from . import __version__
@@ -1135,8 +1136,20 @@ def _add_request_options(command: argparse.ArgumentParser, secrets: str) -> None
     command.add_argument("--timeout", type=float, help=f"Seconds per message (default {PROBE_SECONDS:g})")
 
 
+class _Parser(argparse.ArgumentParser):
+    """argparse, except that a usage error exits 3 and not its default 2.
+
+    2 is a regression against the baseline here, so CI would read a mistyped flag as one.
+    `add_subparsers` builds its parsers from the parent's class, so overriding here is enough.
+    """
+
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        self.exit(EXIT_ERROR, f"error: {message}\n")
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="askback", description=__doc__.split("\n")[0])
+    parser = _Parser(prog="askback", description=__doc__.split("\n")[0])
     parser.add_argument(
         "--config",
         help="Path to your config file. With none (and no ASKBACK_CONFIG), `eval` grades the "
