@@ -140,6 +140,43 @@ class TestCliRendering:
         assert "built-in demo agent" in out and "not a test of your agent" in out
         assert "8/8 passed" in out and "PASSED: no critical checks failed" in out
 
+    def test_a_misspelt_format_is_refused_before_any_case_runs(
+        self, tmp_path: Any, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("ASKBACK_CONFIG", raising=False)
+        exit_code = main(["eval", "--quiet", "--format", "jsno", "--reports-dir", str(tmp_path)])
+
+        captured = capsys.readouterr()
+        assert exit_code == EXIT_ERROR
+        assert "error:" in captured.err and "'jsno'" in captured.err
+        assert "json" in captured.err and "md" in captured.err
+        assert "passed" not in captured.out
+        assert list(tmp_path.iterdir()) == []
+
+    def test_a_misspelt_format_among_good_ones_is_refused_too(
+        self, tmp_path: Any, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("ASKBACK_CONFIG", raising=False)
+        exit_code = main(
+            ["eval", "--quiet", "--format", "json,jsno", "--reports-dir", str(tmp_path)]
+        )
+
+        assert exit_code == EXIT_ERROR
+        assert "'jsno'" in capsys.readouterr().err
+        assert list(tmp_path.iterdir()) == []
+
+    def test_json_and_md_formats_behave_as_before(
+        self, tmp_path: Any, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("ASKBACK_CONFIG", raising=False)
+        exit_code = main(
+            ["eval", "--quiet", "--format", "json,md", "--reports-dir", str(tmp_path)]
+        )
+
+        assert exit_code == EXIT_OK
+        suffixes = {path.suffix for path in tmp_path.iterdir()}
+        assert ".json" in suffixes and ".md" in suffixes
+
     def test_version_prints_the_single_sourced_version(
         self, capsys: pytest.CaptureFixture[str]
     ) -> None:
