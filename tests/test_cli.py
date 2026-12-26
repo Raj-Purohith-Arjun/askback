@@ -392,3 +392,14 @@ def test_progress_lines_of_cases_finished_on_different_workers_stay_under_their_
     for headline, reason in zip(lines[::2], lines[1::2], strict=True):
         number = headline.split("case-")[1].split()[0]
         assert f"reason-{number}" in reason, (headline, reason)
+
+
+@pytest.mark.parametrize("value", ["0", "-3"])
+def test_workers_below_one_is_refused_before_any_case_runs(
+    value: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        main(["eval", "--workers", value])
+
+    assert exit_info.value.code == 2
+    assert "must be at least 1" in capsys.readouterr().err

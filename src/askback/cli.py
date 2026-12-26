@@ -1125,6 +1125,17 @@ def _add_request_options(command: argparse.ArgumentParser, secrets: str) -> None
     command.add_argument("--timeout", type=float, help=f"Seconds per message (default {PROBE_SECONDS:g})")
 
 
+def _workers(text: str) -> int:
+    # The runner clamps 0 and negatives to a different count without saying so.
+    try:
+        count = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid int value: {text!r}") from None
+    if count < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, got {count}")
+    return count
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="askback", description=__doc__.split("\n")[0])
     parser.add_argument(
@@ -1212,7 +1223,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="How much text reports carry (default: evaluation.redaction, else ci). "
         "'full' is for local runs and is refused when CI is set",
     )
-    ev.add_argument("--workers", type=int, help="Parallel workers")
+    ev.add_argument("--workers", type=_workers, help="Parallel workers (1 or more)")
     ev.add_argument("--quiet", action="store_true", help="Do not print per-case lines")
     ev.add_argument(
         "--verbose", action="store_true", help="Print a traceback under each turn that ended in an error",
