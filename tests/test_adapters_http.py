@@ -227,12 +227,7 @@ class TestTransportErrorWording:
                                 adapter.send("leave?", session_id="s")
 
 
-    
-                
-        
-    class TestRetryAfter:
-            @pytest.mark.parametrize(
-            
+class TestRetryAfter:
     def test_seconds_are_honoured_instead_of_the_backoff(self, router, sleeps: Sleeps) -> None:
         router.post(URL).mock(
             side_effect=[httpx.Response(429, headers={"Retry-After": "2"}), ok()]
