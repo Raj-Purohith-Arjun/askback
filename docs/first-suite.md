@@ -375,7 +375,7 @@ directory holding a file of any other type is refused. Sitemaps are not read.
 It drafts two kinds of case, mechanically and from the text alone, with no model:
 
 - **A fact case**: a sentence that states a figure (a count with a unit of time, a percentage, an
-  amount after a currency symbol, a date, a clock time) turned into a question. The figure is
+  amount after a currency symbol or written with a currency word, a date, a clock time) turned into a question. The figure is
   `required_facts` and the document is `expected_docs`. `--per-document` sets how many a
   document gives (default 3).
 - **A no-answer case**: the same kind of sentence with a noun swapped for an invented word that
