@@ -1148,6 +1148,23 @@ class _Parser(argparse.ArgumentParser):
         self.exit(EXIT_ERROR, f"error: {message}\n")
 
 
+def _workers(value: str) -> int:
+    """--workers: a whole number of 1 or more, refused as typed otherwise.
+
+    0 used to mean "the configured number" and a negative number became 1,
+    neither of them said out loud.
+    """
+    try:
+        workers = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"workers must be a whole number of at least 1, got {value!r}"
+        ) from None
+    if workers < 1:
+        raise argparse.ArgumentTypeError(f"workers must be at least 1, got {workers}")
+    return workers
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = _Parser(prog="askback", description=__doc__.split("\n")[0])
     parser.add_argument(
@@ -1235,7 +1252,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="How much text reports carry (default: evaluation.redaction, else ci). "
         "'full' is for local runs and is refused when CI is set",
     )
-    ev.add_argument("--workers", type=int, help="Parallel workers")
+    ev.add_argument("--workers", type=_workers, help="Parallel workers (1 or more)")
     ev.add_argument("--quiet", action="store_true", help="Do not print per-case lines")
     ev.add_argument(
         "--verbose", action="store_true", help="Print a traceback under each turn that ended in an error",
