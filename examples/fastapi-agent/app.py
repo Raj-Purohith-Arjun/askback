@@ -6,7 +6,7 @@ Run it with:
 
 Then point askback at the config in this folder:
 
-    askback run --config examples/fastapi-agent/askback.yaml
+    askback run examples/fastapi-agent/askback.yaml
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ def respond(message: str, history: list[str]) -> str:
     text = message.strip().lower()
     if any(word in text for word in ("hello", "hi", "hey")):
         return "Hello. Ask me about a refund or an order and I will help."
-    if "refund" in text:
+    if "refund" in text or "return" in text:
         return (
             "Refunds are available within 30 days of delivery. "
             "Share your order number and I will start the refund."
