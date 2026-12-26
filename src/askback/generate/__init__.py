@@ -25,9 +25,9 @@ What it reads: a `.jsonl` file of records with `doc_id` (or `id`) and `text`, an
 text is refused, not skipped: a corpus read in part would draft no-answer cases whose "absent"
 terms are only absent from the part that was read.
 
-It knows no domain. The figure patterns are units of time, an amount after a currency symbol,
-percentages, dates and clock times. The word lists are English closed-class words and
-determiners, nothing from any subject.
+It knows no domain. The figure patterns are units of time, an amount after a currency symbol or
+written with a currency word (euros, dollars, pounds), percentages, dates and clock times. The
+word lists are English closed-class words and determiners, nothing from any subject.
 """
 
 from __future__ import annotations
@@ -64,6 +64,9 @@ _FIGURES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b\d{4}-\d{2}-\d{2}\b"), "what date"),
     (re.compile(r"\b\d{1,2}:\d{2}\b"), "what time"),
     (re.compile(rf"[$€£]\s?(?:{_NUMBER})"), "how much"),
+    # Plural only: a singular currency word ("a 14 euro fee") modifies the noun after it,
+    # and asking "how much" for the figure alone would garble the question.
+    (re.compile(rf"\b(?:{_NUMBER})\s?(?:euros|dollars|pounds)\b", re.I), "how much"),
     (re.compile(rf"\b(?:{_NUMBER})\s?(?:%|percent\b|per cent\b)", re.I), "what percentage"),
     (re.compile(rf"\b(?:{_NUMBER})[ -](?:{_UNITS})\b", re.I), _COUNT),
 )
