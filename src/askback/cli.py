@@ -96,7 +96,7 @@ from .init.probe import (
 )
 from .init.readiness import CAN_RUN, CANNOT, IF_UNCOMMENTED, NOT_TRIED, Row, nothing_runs, readiness
 from .init.write import Request, cannot_run_yet, http_config, one_line, socketio_config
-from .reporting import MODES, locate_cases, resolve_mode, write_reports
+from .reporting import FORMATS, MODES, locate_cases, resolve_mode, write_reports
 from .reporting.gate_reasons import READ_FROM_TEXT, sentence
 from .smoke import SUITE as SMOKE
 from .smoke import SUITE_FILE as SMOKE_FILE
@@ -221,6 +221,17 @@ def cmd_chat(args: argparse.Namespace) -> int:
 
 
 def cmd_eval(args: argparse.Namespace) -> int:
+    # Checked before anything runs: a misspelt format must not look like a
+    # successful run whose report went missing.
+    formats = [f.strip() for f in args.format.split(",") if f.strip()]
+    unknown = [f for f in formats if f not in FORMATS]
+    if unknown:
+        print(
+            f"error: unknown report format {', '.join(repr(f) for f in unknown)}; "
+            f"expected one of {', '.join(FORMATS)}",
+            file=sys.stderr,
+        )
+        return EXIT_ERROR
     config = AppConfig.load(args.config)
     settings = config.evaluation
     show_tracebacks(args.verbose)
@@ -262,7 +273,6 @@ def cmd_eval(args: argparse.Namespace) -> int:
         all_samples=True if args.all_samples else None,
     )
 
-    formats = [f.strip() for f in args.format.split(",") if f.strip()]
     # Only SARIF points at suite files; the same files `evaluate` loaded.
     locations = (
         {k: v for file in plans[0].suite_files for k, v in locate_cases(file).items()}
