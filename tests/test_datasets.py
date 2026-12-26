@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from repo import REPO
 
+from askback.cli import main
 from askback.core.errors import DatasetError
 from askback.datasets import filter_cases, load_cases
 from askback.datasets.schema import EXPECTATION_FIELDS, Expectations, TestCase, Turn
@@ -262,6 +263,28 @@ class TestSchemaV2:
 
 
 class TestLoaders:
+    @pytest.mark.parametrize(
+        ("name", "content", "location"),
+        [
+            ("bad.yaml", "schema_version: 2\ncases: [", "line 2, column 9"),
+            ("bad.json", '{"schema_version": 2,\n"cases": [}', "line 2, column 11"),
+        ],
+        ids=["yaml", "json"],
+    )
+    def test_syntax_error_is_a_dataset_error_not_a_failed_verdict(
+        self, tmp_path, capsys, name, content, location
+    ) -> None:
+        path = tmp_path / name
+        path.write_text(content, encoding="utf-8")
+        with pytest.raises(DatasetError):
+            load_cases(path)
+
+        assert main(["eval", "--dataset", str(path)]) == 3
+        [message] = capsys.readouterr().err.splitlines()
+        assert message.startswith("error: ")
+        assert str(path) in message
+        assert location in message
+
     def test_yaml(self, tmp_path) -> None:
         import yaml
 

@@ -252,7 +252,7 @@ askback --config askback.yaml eval                  # your suites
 | `0` | every gate passed |
 | `1` | a gate failed: pass rate (with at least one failed case), a critical check, or a per-suite floor (with at least one failed case in that suite) |
 | `2` | a regression against the baseline (with `--compare-baseline`) |
-| `3` | the run could not be judged: a config error, a missing file, no verdict reached, a pass rate or a per-suite floor missed with no failed case, or, with no gate failed, unconfirmed guesses, a reply that matched a suite's `unsettled_content`, or a clarifying question that matched its `prohibited_content` |
+| `3` | the run could not be judged: a config error, a missing file, a YAML or JSON suite with a syntax error, no verdict reached, a pass rate or a per-suite floor missed with no failed case, or, with no gate failed, unconfirmed guesses, a reply that matched a suite's `unsettled_content`, or a clarifying question that matched its `prohibited_content` |
 
 `eval` writes its reports to the config's `evaluation.reports_dir`, counted from the folder that
 holds the config: for the `askback.yaml` that `init` wrote, that is `reports/` in the current folder.

@@ -130,13 +130,30 @@ def load_cases(
 def _read_yaml(path: Path) -> _SuiteFile:
     try:
         import yaml
+        from yaml.error import MarkedYAMLError
     except ImportError as exc:  # pragma: no cover - environment dependent
         raise DatasetError("YAML datasets need PyYAML. Run: pip install pyyaml") from exc
-    return _suite_from(yaml.safe_load(path.read_text(encoding="utf-8")) or [], path)
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        # Keep the location without echoing lines of suite data into CI logs.
+        if isinstance(exc, MarkedYAMLError) and exc.problem_mark and exc.problem:
+            mark = exc.problem_mark
+            raise DatasetError(
+                f"{path}: invalid YAML at line {mark.line + 1}, column {mark.column + 1}: {exc.problem}"
+            ) from exc
+        raise DatasetError(f"{path}: invalid YAML: {exc}") from exc
+    return _suite_from(data or [], path)
 
 
 def _read_json(path: Path) -> _SuiteFile:
-    return _suite_from(json.loads(path.read_text(encoding="utf-8")), path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise DatasetError(
+            f"{path}: invalid JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}"
+        ) from exc
+    return _suite_from(data, path)
 
 
 def _read_csv(path: Path) -> _SuiteFile:
