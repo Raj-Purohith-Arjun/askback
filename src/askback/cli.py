@@ -1132,7 +1132,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Path to your config file. With none (and no ASKBACK_CONFIG), `eval` grades the "
         "built-in demo agent against the bundled example suite",
     )
-    parser.add_argument("--log-level", default="WARNING", help="DEBUG, INFO, WARNING, ERROR")
+    parser.add_argument(
+        "--log-level",
+        default="WARNING",
+        type=str.upper,
+        choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
+        help="DEBUG, INFO, WARNING, ERROR, CRITICAL (default WARNING)",
+    )
     # The one place the version is written is askback.__version__; the distribution
     # metadata reads it from there too, so the two cannot disagree.
     parser.add_argument("--version", action="version", version=f"askback {__version__}")

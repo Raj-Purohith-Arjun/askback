@@ -16,7 +16,7 @@ from repo import REPO
 from test_gates import KNOWN_CRITICAL_CASES, SETTINGS, case, floors_met, report
 
 from askback import __version__
-from askback.cli import _print_summary, _print_verdict, main
+from askback.cli import _print_summary, _print_verdict, build_parser, main
 from askback.evaluation.gates import EXIT_ERROR, EXIT_FAILED, EXIT_OK, evaluate_gates
 from askback.evaluation.results import SampleResult
 
@@ -150,6 +150,20 @@ class TestCliRendering:
 
         assert exit_info.value.code == EXIT_OK
         assert capsys.readouterr().out.strip() == f"askback {__version__}"
+
+    def test_an_unknown_log_level_is_a_usage_error_listing_the_valid_ones(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        with pytest.raises(SystemExit) as exit_info:
+            main(["--log-level", "LOUD", "info"])
+
+        err = capsys.readouterr().err
+        assert exit_info.value.code == 2
+        assert "usage:" in err and "DEBUG" in err and "WARNING" in err
+
+    @pytest.mark.parametrize("level", ["debug", "DEBUG"])
+    def test_a_log_level_is_accepted_in_either_case(self, level: str) -> None:
+        assert build_parser().parse_args(["--log-level", level, "info"]).log_level == "DEBUG"
 
     def test_a_config_path_that_does_not_exist_is_an_error_not_the_demo(
         self, tmp_path: Any, capsys: pytest.CaptureFixture[str]
