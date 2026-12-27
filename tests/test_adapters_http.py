@@ -189,17 +189,17 @@ class TestRetry:
 class TestTransportErrorWording:
         """What a transport error says: a connection lost after it was made is not "unreachable".
     
-    A refused connection still is. A timeout still says it timed out (see TestRetry).
-    """
+        A refused connection still is. A timeout still says it timed out (see TestRetry).
+        """
 
         @pytest.mark.parametrize(
             ("exc", "words"),
             [
                 (httpx.ReadError("reset"), "the connection was reset"),
                 (httpx.RemoteProtocolError("closed"), "the reply broke the protocol"),
-        ],
-        )
-        def test_a_lost_connection_says_what_happened(
+                ],
+            )
+            def test_a_lost_connection_says_what_happened(
                     self, router, sleeps: Sleeps, exc: httpx.TransportError, words: str
         ) -> None:
                     router.post(URL).mock(side_effect=exc)
@@ -208,18 +208,18 @@ class TestTransportErrorWording:
                     ) as caught:
                                     adapter.send("leave?", session_id="s")
 
-        message = str(caught.value)
+            message = str(caught.value)
             assert words in message and "unreachable" not in message
         assert isinstance(caught.value.__cause__, type(exc))
 
-    def test_a_reset_is_still_retried(self, router, sleeps: Sleeps) -> None:
+        def test_a_reset_is_still_retried(self, router, sleeps: Sleeps) -> None:
                 route = router.post(URL).mock(side_effect=[httpx.ReadError("reset"), ok()])
                 with make(sleeps) as adapter:
                                 adapter.send("leave?", session_id="s")
 
-        assert route.call_count == 2
+            assert route.call_count == 2
 
-    def test_a_refused_connection_still_says_unreachable(self, router, sleeps: Sleeps) -> None:
+        def test_a_refused_connection_still_says_unreachable(self, router, sleeps: Sleeps) -> None:
                 router.post(URL).mock(side_effect=httpx.ConnectError("refused"))
                 with make(sleeps, max_attempts=1) as adapter, pytest.raises(
                                 AgentUnreachableError, match="unreachable"
