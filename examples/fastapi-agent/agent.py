@@ -12,6 +12,8 @@ remembers a name within one conversation. The reply is JSON with a
 
 from __future__ import annotations
 
+import re
+
 import uvicorn
 from fastapi import FastAPI
 from pydantic import BaseModel
@@ -43,14 +45,14 @@ def answer(message: str, conversation_id: str) -> str:
         return "You can return an item within 30 days for a full refund."
     if "shipping" in text or "delivery" in text:
         return "Standard shipping takes 3 to 5 working days and costs 4.99."
-    if "hello" in text or "hi" in text:
+    if re.search(r"\b(hello|hi)\b", text):
         return "Hello. Ask me about returns or shipping."
     return "I do not know. I can only answer questions about returns and shipping."
 
 
-@app.post("/api/chat")
+@app.post("/chat")
 def chat(request: ChatRequest) -> dict[str, str]:
-    return {"reply": answer(request.message, request.conversation_id)}
+    return {"reply": answer(request.message, request.conversation_id), "conversation_id": request.conversation_id}
 
 
 if __name__ == "__main__":
