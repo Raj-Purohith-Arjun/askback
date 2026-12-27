@@ -285,6 +285,41 @@ class TestLoaders:
         assert str(path) in message
         assert location in message
 
+    @pytest.mark.parametrize("name", ["bad.yaml", "bad.yml", "bad.json", "bad.csv"])
+    def test_invalid_utf8_is_a_dataset_error(self, tmp_path, capsys, name) -> None:
+        path = tmp_path / name
+        path.write_bytes(b"private-suite-marker\xff\xfe")
+        with pytest.raises(DatasetError, match="UTF-8") as exc_info:
+            load_cases(path)
+
+        assert str(path) in str(exc_info.value)
+        assert "private-suite-marker" not in str(exc_info.value)
+        assert main(["eval", "--dataset", str(path), "--reports-dir", str(tmp_path / "reports")]) == 3
+        [message] = capsys.readouterr().err.splitlines()
+        assert message.startswith("error: ")
+        assert str(path) in message and "UTF-8" in message
+        assert "private-suite-marker" not in message
+        assert not (tmp_path / "reports").exists()
+
+    def test_impossible_yaml_date_is_a_dataset_error(self, tmp_path, capsys) -> None:
+        path = tmp_path / "bad-date.yaml"
+        path.write_text(
+            "schema_version: 2\ncases: []\n_private-suite-marker: 2026-13-45\n",
+            encoding="utf-8",
+        )
+        with pytest.raises(DatasetError, match="invalid YAML value") as exc_info:
+            load_cases(path)
+
+        assert str(path) in str(exc_info.value)
+        assert "private-suite-marker" not in str(exc_info.value)
+        assert "2026-13-45" not in str(exc_info.value)
+        assert main(["eval", "--dataset", str(path), "--reports-dir", str(tmp_path / "reports")]) == 3
+        [message] = capsys.readouterr().err.splitlines()
+        assert message.startswith("error: ")
+        assert str(path) in message and "invalid YAML value" in message
+        assert "private-suite-marker" not in message and "2026-13-45" not in message
+        assert not (tmp_path / "reports").exists()
+
     def test_yaml(self, tmp_path) -> None:
         import yaml
 

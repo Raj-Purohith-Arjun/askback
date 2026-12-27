@@ -95,7 +95,11 @@ def load_cases(
         )
 
     default_suite = suite or target.stem
-    suite_file = reader(target)
+    try:
+        suite_file = reader(target)
+    except UnicodeDecodeError as exc:
+        # Text readers can fail while reading lines, not just during parsing.
+        raise DatasetError(f"{target}: invalid UTF-8 dataset text") from exc
     rows = suite_file.rows
     try:
         cases = [
@@ -133,8 +137,9 @@ def _read_yaml(path: Path) -> _SuiteFile:
         from yaml.error import MarkedYAMLError
     except ImportError as exc:  # pragma: no cover - environment dependent
         raise DatasetError("YAML datasets need PyYAML. Run: pip install pyyaml") from exc
+    text = path.read_text(encoding="utf-8")
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = yaml.safe_load(text)
     except yaml.YAMLError as exc:
         # Keep the location without echoing lines of suite data into CI logs.
         if isinstance(exc, MarkedYAMLError) and exc.problem_mark and exc.problem:
@@ -143,6 +148,10 @@ def _read_yaml(path: Path) -> _SuiteFile:
                 f"{path}: invalid YAML at line {mark.line + 1}, column {mark.column + 1}: {exc.problem}"
             ) from exc
         raise DatasetError(f"{path}: invalid YAML: {exc}") from exc
+    except ValueError as exc:
+        # PyYAML constructs timestamps as Python dates before schema validation.
+        # Do not include the original value in the diagnostic.
+        raise DatasetError(f"{path}: invalid YAML value (check dates and timestamps)") from exc
     return _suite_from(data or [], path)
 
 
