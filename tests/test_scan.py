@@ -102,6 +102,24 @@ def _scan(url: str, capsys: Capture, *more: str) -> tuple[int, str, dict[str, st
     return code, out, _outcomes(out)
 
 
+class TestUrlWithoutHost:
+    @pytest.mark.parametrize("url", ["http://", "https://"])
+    def test_a_url_with_no_host_says_so(self, url: str, capsys: Capture) -> None:
+        code = main(["scan", url])
+
+        err = capsys.readouterr().err
+        assert code == EXIT_ERROR
+        assert "the URL has no host" in err
+        assert "must start with" not in err
+
+    def test_a_url_with_no_scheme_still_says_so(self, capsys: Capture) -> None:
+        code = main(["scan", "notaurl"])
+
+        err = capsys.readouterr().err
+        assert code == EXIT_ERROR
+        assert "the URL must start with http:// or https://" in err
+
+
 class TestAbsentInput:
     def test_with_no_status_no_status_case_passes(self, capsys: Capture) -> None:
         with _agent(lambda body, _: (200, {"reply": "Sorry, no idea about that."})) as url:

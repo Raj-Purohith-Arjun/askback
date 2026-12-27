@@ -168,9 +168,11 @@ def check_url(url: str, *, socketio: bool) -> str:
     """The host, for printing. A URL with a password in it would be written to a file."""
     parts = urlsplit(url)
     schemes = ("http", "https", "ws", "wss") if socketio else ("http", "https")
-    if parts.scheme not in schemes or not parts.hostname:
+    if parts.scheme not in schemes:
         hint = " For a Socket.IO server add --socketio." if parts.scheme in ("ws", "wss") else ""
         raise ConfigError(f"the URL must start with {' or '.join(s + '://' for s in schemes)}.{hint}")
+    if not parts.hostname:
+        raise ConfigError(f"the URL has no host: {parts.scheme}://")
     if "@" in parts.netloc:
         raise ConfigError("the URL holds a user name or password. Send it with --header instead")
     return parts.netloc
