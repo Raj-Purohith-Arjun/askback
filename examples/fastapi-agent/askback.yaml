@@ -1,0 +1,22 @@
+agent:
+  endpoint: "http://localhost:8000/chat"
+  method: POST
+  request_body: "{\"message\": \"{message}\", \"conversation_id\": \"{session_id}\"}"
+  response_path: "reply"
+  headers: {}
+  timeout_seconds: 30
+
+dataset_dir: "examples/fastapi-agent/suites"
+reports_dir: "examples/fastapi-agent/reports"
+
+llm:
+  model: "llama-3.3-70b-versatile"
+  api_key_env: "GROQ_API_KEY"
+  base_url: "https://api.groq.com/openai/v1"
+  max_calls: 200
+
+thresholds:
+  completeness: 0.75
+  relevance: 0.75
+  groundedness: 0.75
+  consistency: 0.75
