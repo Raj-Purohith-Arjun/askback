@@ -387,3 +387,34 @@ class TestReadableConsole:
             "        expect:\n          verify_pii: true\n"
         )
         assert [c.why for c in load_cases(suite)] == [""]
+
+
+def test_scan_against_the_fastapi_example(capsys: Capture) -> None:
+    pytest.importorskip("fastapi")
+    uvicorn = pytest.importorskip("uvicorn")
+    import importlib.util
+    import threading
+    import time
+
+    path = Path(__file__).resolve().parents[1] / "examples" / "fastapi-agent" / "agent.py"
+    spec = importlib.util.spec_from_file_location("fastapi_agent_example", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    config = uvicorn.Config(module.app, host="127.0.0.1", port=0, log_level="error")
+    server = uvicorn.Server(config)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        for _ in range(100):
+            if server.started:
+                break
+            time.sleep(0.05)
+        assert server.started
+        port = server.servers[0].sockets[0].getsockname()[1]
+        code, out, outcomes = _scan(f"http://127.0.0.1:{port}/chat", capsys)
+        assert outcomes
+        assert "reply" in out or code in (EXIT_PASSED, EXIT_FAILED)
+    finally:
+        server.should_exit = True
+        thread.join(timeout=5)
