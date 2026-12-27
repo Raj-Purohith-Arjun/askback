@@ -225,6 +225,12 @@ def cmd_eval(args: argparse.Namespace) -> int:
     # Checked before anything runs: a misspelt format must not look like a
     # successful run whose report went missing.
     formats = [f.strip() for f in args.format.split(",") if f.strip()]
+    if not formats:
+        print(
+            f"error: --format names no report format; expected one of {', '.join(FORMATS)}",
+            file=sys.stderr,
+        )
+        return EXIT_ERROR
     unknown = [f for f in formats if f not in FORMATS]
     if unknown:
         print(

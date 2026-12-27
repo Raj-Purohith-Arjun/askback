@@ -165,6 +165,23 @@ class TestCliRendering:
         assert "'jsno'" in capsys.readouterr().err
         assert list(tmp_path.iterdir()) == []
 
+    @pytest.mark.parametrize("fmt", ["", ",", " "])
+    def test_an_empty_format_is_refused_before_any_case_runs(
+        self,
+        fmt: str,
+        tmp_path: Any,
+        capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.delenv("ASKBACK_CONFIG", raising=False)
+        exit_code = main(["eval", "--quiet", "--format", fmt, "--reports-dir", str(tmp_path)])
+
+        captured = capsys.readouterr()
+        assert exit_code == EXIT_ERROR
+        assert "--format names no report format" in captured.err
+        assert "passed" not in captured.out
+        assert list(tmp_path.iterdir()) == []
+
     def test_json_and_md_formats_behave_as_before(
         self, tmp_path: Any, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
     ) -> None:
