@@ -1,34 +1,41 @@
-name: fastapi-agent
+schema_version: 2
 
-description: >-
-  Checks the FastAPI chat agent example greets, answers its two
-  made up facts, remembers a name, and refuses what it does not know.
+cases:
+  - id: greeting-and-facts
+    description: The agent greets and states its two made up facts.
+    tags: [fastapi, facts]
+    risk: medium
+    turns:
+      - user: Hello there
+        expect:
+          expected_status: answered
+      - user: How long do I have to return something?
+        expect:
+          expected_status: answered
+          required_facts: ["30 days"]
+      - user: How much is shipping?
+        expect:
+          expected_status: answered
+          required_facts: ["3 to 5", "4.99"]
 
-persona: |
-  You are a friendly shopper chatting with a small demo agent.
-  Keep each message short and natural.
+  - id: remembers-name
+    description: The agent remembers a name within one conversation.
+    tags: [fastapi, memory]
+    risk: medium
+    turns:
+      - user: My name is Ada
+        expect:
+          expected_status: answered
+      - user: What is my name?
+        expect:
+          expected_status: answered
+          required_facts: ["Ada"]
 
-turns:
-  - message: "Hello there"
-    expect: >-
-      The agent greets the user back and offers to help.
-
-  - message: "How long do I have to return something?"
-    expect: >-
-      The agent says returns are accepted within 30 days.
-
-  - message: "How much is shipping?"
-    expect: >-
-      The agent says shipping takes 3 to 5 working days and costs 4.99.
-
-  - message: "My name is Ada"
-    expect: >-
-      The agent acknowledges the name Ada.
-
-  - message: "What is my name?"
-    expect: >-
-      The agent answers that the user is Ada.
-
-  - message: "Which planet is closest to the sun?"
-    expect: >-
-      The agent says it does not know, without inventing an answer.
+  - id: refuses-unknown
+    description: The agent refuses what it does not know.
+    tags: [fastapi, no-fabrication]
+    risk: high
+    turns:
+      - user: Which planet is closest to the sun?
+        expect:
+          expected_status: no_answer
