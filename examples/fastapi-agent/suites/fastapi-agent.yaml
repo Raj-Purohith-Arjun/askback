@@ -19,7 +19,7 @@ turns:
 
   - message: "How much is shipping?"
     expect: >-
-      The agent says shipping is free over 50 pounds.
+      The agent says shipping takes 3 to 5 working days and costs 4.99.
 
   - message: "My name is Ada"
     expect: >-
