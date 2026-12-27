@@ -1,0 +1,23 @@
+name: fastapi-agent
+
+description: >-
+  Checks the FastAPI chat agent example greets, answers a simple
+  question, and says it does not know instead of inventing an answer.
+
+persona: |
+  You are a friendly user chatting with a small demo agent.
+  Keep each message short and natural.
+
+turns:
+  - message: "Hello there"
+    expect: >-
+      The agent greets the user back and offers to help.
+
+  - message: "What can you do?"
+    expect: >-
+      The agent explains that it is a small demo chat agent.
+
+  - message: "What is the capital of France?"
+    expect: >-
+      The agent either answers Paris or says it does not know,
+      without inventing a different answer.
