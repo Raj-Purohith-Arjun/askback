@@ -372,3 +372,11 @@ cases and calibration records are invented.
 
 ## Contact
 Raj Purohith Arjun | https://www.linkedin.com/in/raj-purohith-arjun/
+
+## Reading a run result
+
+When a run finishes, check these three things before you treat it as a pass:
+
+1. The exit code, so CI fails when a check fails.
+2. The list of unmeasured checks, because unmeasured never counts as passed.
+3. Any case that could not be judged, so a missing verdict is not mistaken for a good reply.
