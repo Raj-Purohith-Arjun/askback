@@ -1,5 +1,5 @@
 agent:
-  endpoint: "http://localhost:8000/chat"
+  endpoint: "http://127.0.0.1:8127/chat"
   method: POST
   request_body: "{\"message\": \"{message}\", \"conversation_id\": \"{session_id}\"}"
   response_path: "reply"
