@@ -6,17 +6,22 @@ agent:
   headers: {}
   timeout_seconds: 30
 
-dataset_dir: "examples/fastapi-agent/suites"
-reports_dir: "examples/fastapi-agent/reports"
-
 llm:
+  provider: openai_compatible
   model: "llama-3.3-70b-versatile"
   api_key_env: "GROQ_API_KEY"
   base_url: "https://api.groq.com/openai/v1"
-  max_calls: 200
+  temperature: 0
 
-thresholds:
-  completeness: 0.75
-  relevance: 0.75
-  groundedness: 0.75
-  consistency: 0.75
+judge:
+  provider: openai_compatible
+  model: "llama-3.3-70b-versatile"
+  api_key_env: "GROQ_API_KEY"
+  base_url: "https://api.groq.com/openai/v1"
+  temperature: 0
+
+evaluation:
+  dataset_dir: "examples/fastapi-agent/suites"
+  reports_dir: "examples/fastapi-agent/reports"
+  max_concurrency: 4
+  pass_threshold: 0.7
