@@ -583,9 +583,9 @@ class HTTPAdapter(AdapterLifecycle):
         if not isinstance(exc, httpx.TimeoutException):
             if isinstance(exc, httpx.ReadError):
                   return "the connection was reset"
-      if isinstance(exc, httpx.RemoteProtocolError):
-            return "the reply broke the protocol"
-return "unreachable"
+              if isinstance(exc, httpx.RemoteProtocolError):
+                    return "the reply broke the protocol"
+            return "unreachable"
         # httpx applies the limit to each wait (connect, each read), so the elapsed time can be
         # well past it: both are stated.
         within = f"(timeout_s is {self._timeout_s:g}s, the last attempt took {elapsed_s:.1f}s)"
