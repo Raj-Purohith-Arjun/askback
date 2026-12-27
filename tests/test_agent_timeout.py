@@ -97,32 +97,32 @@ def test_a_refused_connection_still_reads_as_unreachable(refusing_url: str) -> N
 
 
 def _serve_partial(reset: bool) -> ThreadingHTTPServer:
-        """An agent that sends a reply's headers and its first bytes, then drops the connection.
+    """An agent that sends a reply's headers and its first bytes, then drops the connection.
 
-            `reset` True: the socket is reset, so the client sees the connection torn down. False: a
-                clean close, so the client sees a reply that stops mid-body.
-                    """
+    `reset` True: the socket is reset, so the client sees the connection torn down. False: a
+    clean close, so the client sees a reply that stops mid-body.
+    """
 
     class Handler(BaseHTTPRequestHandler):
-                def do_POST(self) -> None:  # noqa: N802 - the name http.server looks for
-                                self.rfile.read(int(self.headers["Content-Length"]))
-                                body = b'{"reply": "You get 24 days'
-                                self.send_response(200)
-                                self.send_header("Content-Type", "application/json")
-                                self.send_header("Content-Length", "60")
-                                self.end_headers()
-                                self.wfile.write(body)
-                                self.wfile.flush()
-                                if reset:
-                                                    self.connection.setsockopt(
-                                                                            socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0)
-                                                    )
-                                                self.connection.close()
+        def do_POST(self) -> None:  # noqa: N802 - the name http.server looks for
+            self.rfile.read(int(self.headers["Content-Length"]))
+            body = b'{"reply": "You get 24 days'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", "60")
+            self.end_headers()
+            self.wfile.write(body)
+            self.wfile.flush()
+            if reset:
+                self.connection.setsockopt(
+                    socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0)
+                )
+            self.connection.close()
 
-                def log_message(self, format: str, *args: object) -> None:
-                                pass
+        def log_message(self, format: str, *args: object) -> None:
+            pass
 
-            server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -130,7 +130,7 @@ def _serve_partial(reset: bool) -> ThreadingHTTPServer:
 @pytest.fixture
 def closing_url() -> Iterator[str]:
     """An agent that closes the connection in the middle of its reply."""
-        server = _serve_partial(reset=False)
+    server = _serve_partial(reset=False)
     yield f"http://127.0.0.1:{server.server_port}/chat"
     server.shutdown()
     server.server_close()
@@ -156,7 +156,7 @@ def test_a_reply_cut_off_mid_body_says_the_protocol_broke(closing_url: str) -> N
     assert "RemoteProtocolError" in error
     assert cause_of(error) == "unread"
     assert (
-                hint_for(error, EVAL(1)) == "The message says what failed; --verbose adds the traceback."
+        hint_for(error, EVAL(1)) == "The message says what failed; --verbose adds the traceback."
     )
 
 
@@ -165,11 +165,11 @@ def test_a_reset_connection_says_it_was_reset(resetting_url: str) -> None:
     result = run(resetting_url)
 
     assert result.outcome == "error" and not result.passed
-        error = result.error or ""
+    error = result.error or ""
     assert "unreachable" not in error
     assert "the connection was reset" in error
     assert "ReadError" in error
     assert cause_of(error) == "unread"
     assert (
-                hint_for(error, EVAL(1)) == "The message says what failed; --verbose adds the traceback."
+        hint_for(error, EVAL(1)) == "The message says what failed; --verbose adds the traceback."
     )
