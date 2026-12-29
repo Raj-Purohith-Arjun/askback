@@ -972,6 +972,10 @@ class TestTheCrashGate:
     SECRET = "sk-abcdefghijklmnopqrstuvwxyz123456"
     GOOD = TestACrashedEvaluator.GOOD
 
+    @pytest.fixture(autouse=True)
+    def _outside_ci(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("CI", raising=False)  # `full` is refused under CI
+
     @classmethod
     def _broken(cls, *on: str) -> _Crashing:
         return _Crashing(RuntimeError(f"no key {cls.SECRET}"), on=on or ("hi",))
