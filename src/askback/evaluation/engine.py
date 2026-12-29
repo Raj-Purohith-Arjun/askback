@@ -210,7 +210,16 @@ class EvaluationEngine:
                 kwargs["manifest"] = manifest
             if name == "pii_egress" and "allowlist" not in kwargs and safety:
                 kwargs["allowlist"] = safety.get("pii_allowlist")
-            evaluators.append(EVALUATORS.get(name)(**kwargs))
+            build = EVALUATORS.get(name)
+            # `SystemExit` is not an `Exception`: uncaught, `sys.exit(0)` in a constructor would
+            # end the caller's process as a success, and nothing would name the evaluator.
+            try:
+                evaluators.append(build(**kwargs))
+            except SystemExit as exc:
+                raise ConfigError(
+                    f"evaluator '{name}' could not be built: it called sys.exit "
+                    f"({describe_error(exc)}). Fix it, or take it out of evaluation.evaluators."
+                ) from exc
 
         engine = cls(
             evaluators,
@@ -334,7 +343,8 @@ class EvaluationEngine:
             if rounds:
                 return evaluator.evaluate_exchange(case, turn, response, rounds)
             return evaluator.evaluate(case, turn, response)
-        except Exception as exc:  # noqa: BLE001 - a broken evaluator fails its own check
+        # `SystemExit` too: uncaught, `sys.exit(0)` in an evaluator ends the run with no report.
+        except (Exception, SystemExit) as exc:  # noqa: BLE001 - a broken evaluator fails its own check
             log.exception("Evaluator %s raised on case %s", evaluator.name, case.id)
             return EvalResult(
                 evaluator=evaluator.name,

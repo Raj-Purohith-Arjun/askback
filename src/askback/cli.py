@@ -19,7 +19,8 @@ severity, or a per-suite floor - so it works as a CI gate. Exit 2 is a regressio
 against the baseline. Exit 3 means the run could not be judged (bad config, a floor
 on a suite that did not run, a floor or pass rate missed with no failed case, an exhausted
 judge budget), which is an operator problem, not a failing agent. So is a command line
-that does not parse: it exits 3 too.
+that does not parse, and an `eval` that is interrupted or ended by a `sys.exit` call:
+they exit 3 too.
 Built on argparse to keep the core dependency-free.
 """
 
@@ -54,6 +55,7 @@ from .core.contracts import ChatRequest
 from .core.errors import AskbackError, DatasetError
 from .core.hints import EVAL, SCAN, Settings, hint_for, most_timed_out
 from .core.logging import get_logger, setup_logging, show_tracebacks
+from .core.paths import describe_error
 from .evaluation.base import READ_LABEL
 from .evaluation.calibration import (
     CalibrationReport,
@@ -1303,7 +1305,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ERROR
     except KeyboardInterrupt:
-        return EXIT_OK
+        # These two run until somebody stops them. Anything else was cut short: exit 0 would
+        # tell CI that an interrupted `eval` had passed.
+        if args.command in ("chat", "serve"):
+            return EXIT_OK
+        print("error: interrupted", file=sys.stderr)
+        return EXIT_ERROR
+    except SystemExit as exc:
+        # The commands return their code, so this is other code calling `sys.exit`: an adapter's
+        # hook, an evaluator. Its code says nothing about the run, and 0 would read as a pass.
+        print(
+            f"error: the command was ended by a sys.exit call before it finished ({describe_error(exc)})",
+            file=sys.stderr,
+        )
+        return EXIT_ERROR
 
 
 if __name__ == "__main__":

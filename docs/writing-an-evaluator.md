@@ -222,8 +222,10 @@ If `evaluate` raises, the engine catches it, logs it with the case id, and recor
 failing `<name>_error` check with a score of 0 for that evaluator. The run carries on and
 the failure shows in the report. That check is a warning, not critical, so on its own it
 lowers the case's score rather than vetoing it: a case can still pass on the strength of
-the other evaluators. Treat a `_error` check as a bug to fix, not noise, and do not catch
-bare `Exception` inside an evaluator to be safe. That is what hides the bug.
+the other evaluators. `sys.exit()` in `evaluate` is handled the same way. In the constructor it
+stops the run instead, with an error that names the evaluator and exit code 3. Treat a `_error`
+check as a bug to fix, not noise, and do not catch bare `Exception` inside an evaluator to be
+safe. That is what hides the bug.
 
 ## Checklist
 

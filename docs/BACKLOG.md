@@ -140,6 +140,16 @@ against, and building them on the simulator's replies would fit them to the simu
   workers would be sent to the agent once per worker. Supporting xdist needs both fixed and
   a test run under it; xdist is not a dependency today.
 
+- **Through `askback.evaluate()`, a `sys.exit` in an adapter, a hook or an evaluator's `provenance()` still
+  ends the caller's process**, with that call's exit code and no report. Plan step 3.7b (2026-12-28) put
+  the boundary in the command line (exit 3), not in the library.
+
+## Evaluator errors
+
+- **An evaluator that crashes on a graded reply adds only a WARNING, so the case can still pass.** With the
+  six default evaluators and one that exits in `evaluate()`, the built-in demo passed 8 of 8 with a mean
+  score of 0.72 (2026-12-28). Planned as step 3.7c.
+
 ## Clarification handling
 
 - **A courtesy closing can be read as the agent asking back.** An answer that ends "Is there something

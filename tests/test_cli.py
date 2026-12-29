@@ -491,3 +491,49 @@ def test_progress_lines_of_cases_finished_on_different_workers_stay_under_their_
     for headline, reason in zip(lines[::2], lines[1::2], strict=True):
         number = headline.split("case-")[1].split()[0]
         assert f"reason-{number}" in reason, (headline, reason)
+
+
+@pytest.mark.parametrize("workers", ["1", "3"])
+def test_an_interrupted_eval_exits_3_and_says_so(
+    workers: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Exit 0 told CI that a run somebody stopped had passed."""
+    from askback.demo.agent import DemoAdapter
+
+    def interrupted(*_: Any, **__: Any) -> Any:
+        raise KeyboardInterrupt
+
+    monkeypatch.delenv("ASKBACK_CONFIG", raising=False)
+    monkeypatch.setattr(DemoAdapter, "send", interrupted)
+
+    code = main(["eval", "--quiet", "--workers", workers, "--reports-dir", str(tmp_path / "out")])
+
+    assert code == EXIT_ERROR
+    assert "error: interrupted" in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("command", ["chat", "serve"])
+def test_interrupting_a_command_that_runs_until_stopped_is_not_an_error(
+    command: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def interrupted(_: Any) -> int:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(f"askback.cli.cmd_{command}", interrupted)
+
+    assert main([command]) == EXIT_OK
+    assert "interrupted" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("code", [0, None, 1, "bye"])
+def test_a_command_ended_by_sys_exit_exits_3_whatever_the_code(
+    code: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def exits(_: Any) -> int:
+        raise SystemExit(code)
+
+    monkeypatch.setattr("askback.cli.cmd_eval", exits)
+
+    assert main(["eval"]) == EXIT_ERROR
+    assert "sys.exit" in capsys.readouterr().err

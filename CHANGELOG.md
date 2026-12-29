@@ -7,12 +7,28 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Breaking
+
+- **An interrupted `askback eval` exits 3, where it exited 0.** Ctrl+C wrote no report and told CI the run had
+  passed. It now prints `error: interrupted`. The same holds for the other commands, except `chat` and `serve`,
+  which still exit 0.
+- **A command ended by a `sys.exit` call in other code exits 3, whatever code that call gave.** `sys.exit(0)` in an
+  evaluator's `provenance()` or in a Socket.IO `agent.auth` hook ended `askback eval` with exit 0 and no report. It
+  now prints an `error:` line. `--help` and `--version` still exit 0.
+
 ### Added
 
 - **A package can provide an evaluator** through the `askback.evaluators` entry-point group
   (`docs/writing-an-evaluator.md`). The report context names each loaded one, with its package and
   version, as `evaluator_plugins`; the HTML report's context line does not show it. One that cannot
   be loaded stops the run, with exit 3 from the command line.
+
+### Fixed
+
+- **An evaluator that calls `sys.exit(0)` no longer ends `askback eval` with exit 0 and no report.** In its
+  constructor it is a `ConfigError` naming the evaluator, exit 3. While grading it is a failing `<name>_error`
+  check, as for an exception, and the report is written. That check is a warning, so a case can still pass on
+  its other evaluators.
 
 ## [0.15.0] - 2026-12-26
 

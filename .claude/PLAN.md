@@ -1920,6 +1920,10 @@ name — discovery widens what is available, never what is silently accepted.
 - b. an evaluator that calls `sys.exit(0)` in `evaluate()`;
 - c. `KeyboardInterrupt` during `eval` (`cli.main` returns `EXIT_OK`).
 
+Found while doing it, the same result: `sys.exit(0)` in
+- d. an evaluator's `provenance()`;
+- e. a Socket.IO `agent.auth` hook, in its factory or in `credentials()`.
+
 **Touches.** `.claude/PLAN.md`, `src/askback/evaluation/engine.py`, `src/askback/cli.py`,
 `tests/test_evaluator_plugins.py`, `tests/test_cli.py`, `tests/expected_tests.json`,
 `docs/writing-an-evaluator.md`, `docs/BACKLOG.md`, `CHANGELOG.md`.
@@ -1930,10 +1934,14 @@ name — discovery widens what is available, never what is silently accepted.
   failing `<name>_error` check, and the report is still written. Keep the severities.
 - c. `cli.main`: print `error: interrupted` to stderr and exit 3. `chat` and `serve` still exit 0.
   Breaking in the CHANGELOG: 0 to 3.
-- To `docs/BACKLOG.md`, not fixed here: a Python adapter that calls `sys.exit` during
-  `askback.evaluate()`.
+- d, e. One boundary, not one fix per hook. `cli.main`: a `SystemExit` that leaves the command, whatever
+  its code, prints an error and exits 3. `parse_args` stays outside it, so `--help` and `--version` still
+  exit 0. a, b and c stay: they name the evaluator or keep the report.
+- To `docs/BACKLOG.md`, not fixed here: through `askback.evaluate()`, a `sys.exit` in an adapter, a hook
+  or `provenance()` ends the caller's process; and an evaluator that crashes on a graded reply adds only
+  a WARNING, so the case can still pass (planned as step 3.7c).
 
-**Done when.** Tests cover a, b and c at 1 and 3 workers, and none exits 0.
+**Done when.** Tests cover a to e at 1 and 3 workers, and none exits 0. `--help` still exits 0.
 
 **Watch.** Invariants 1 and 8. Expect 0 verdict moves, and HR at 80/101, 1 unmeasured, 28 critical.
 Anything else is a stop.

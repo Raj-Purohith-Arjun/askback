@@ -15,6 +15,11 @@ import sys
 from pathlib import Path
 
 import pytest
+from repo import REPO
+
+from optional_deps import requires
+
+DEMO_SUITE = REPO / "src" / "askback" / "demo" / "suites" / "demo.yaml"
 
 PLUGIN = """
 from askback.evaluation.base import Evaluator
@@ -96,6 +101,97 @@ def test_a_plugin_that_exits_on_import_does_not_end_the_run_as_a_success(tmp_pat
     done = python(tmp_path, "-c", "from askback.cli import main; raise SystemExit(main(['eval']))")
     assert done.returncode == 3, done.stdout + done.stderr
     assert "askback-tone" in done.stderr and "SystemExit" in done.stderr
+
+
+#: `askback eval` with the config in `c.json`.
+EVAL = "import sys; from askback.cli import main; sys.exit(main(['--config', 'c.json', 'eval', *sys.argv[1:]]))"
+
+
+def eval_with_tone(site: Path, source: str, workers: int) -> subprocess.CompletedProcess[str]:
+    install(site, "askback-tone", "tone = tone_plugin:Tone", source=source)
+    config = {"agent": {"adapter": "demo"}, "evaluation": {"evaluators": ["rule_based", "tone"]}}
+    return eval_with(site, config, workers)
+
+
+def eval_with(site: Path, config: dict[str, object], workers: int) -> subprocess.CompletedProcess[str]:
+    (site / "c.json").write_text(json.dumps(config), encoding="utf-8")
+    return python(
+        site, "-c", EVAL, "--dataset", str(DEMO_SUITE), "--workers", str(workers),
+        "--format", "json", "--reports-dir", str(site / "out"),
+    )
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_an_evaluator_that_exits_when_built_stops_the_run_and_is_named(tmp_path: Path, workers: int) -> None:
+    """`sys.exit(0)` in a constructor ended the command as a success with nothing graded."""
+    source = PLUGIN + "\n    def __init__(self, **options):\n        raise SystemExit(0)\n"
+    done = eval_with_tone(tmp_path, source, workers)
+    assert done.returncode == 3, done.stdout + done.stderr
+    assert "error: " in done.stderr and "'tone'" in done.stderr and "SystemExit" in done.stderr
+    assert "Traceback" not in done.stderr
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_an_evaluator_that_exits_while_grading_fails_its_check_and_the_report_is_written(
+    tmp_path: Path, workers: int
+) -> None:
+    source = PLUGIN.replace("return self.build", "raise SystemExit(0)\n        return self.build")
+    done = eval_with_tone(tmp_path, source, workers)
+    assert done.returncode == 1, done.stdout + done.stderr
+    [written] = (tmp_path / "out").glob("*.json")
+    cases = json.loads(written.read_text(encoding="utf-8"))["cases"]
+    assert cases
+    for case in cases:
+        checks = [
+            c for t in case["turns"] for r in t["results"] if r["evaluator"] == "tone" for c in r["checks"]
+        ]
+        assert checks, case
+        assert {(c["name"], c["passed"], c["severity"]) for c in checks} == {("tone_error", False, "warning")}
+        assert all("SystemExit" in c["detail"] for c in checks)
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_an_evaluator_that_exits_in_provenance_does_not_end_the_run_as_a_success(
+    tmp_path: Path, workers: int
+) -> None:
+    source = PLUGIN + "\n    def provenance(self):\n        raise SystemExit(0)\n"
+    done = eval_with_tone(tmp_path, source, workers)
+    assert done.returncode == 3, done.stdout + done.stderr
+    assert "error: " in done.stderr and "sys.exit" in done.stderr and "Traceback" not in done.stderr
+
+
+HOOK = """
+class Auth:
+    def credentials(self, principal, *, refresh=False):
+        raise SystemExit(0)
+
+def in_credentials():
+    return Auth()
+
+def in_factory():
+    raise SystemExit(0)
+"""
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+@pytest.mark.parametrize("factory", ["in_factory", "in_credentials"])
+def test_a_socketio_auth_hook_that_exits_does_not_end_the_run_as_a_success(
+    tmp_path: Path, factory: str, workers: int
+) -> None:
+    requires("socketio", extra="socketio", test_module="tests/test_evaluator_plugins.py")
+    (tmp_path / "exiting_hook.py").write_text(HOOK, encoding="utf-8")
+    agent = {
+        "adapter": "socketio",
+        "url": "http://127.0.0.1:9",  # never dialled: the hook runs before the connection
+        "auth": {"hook": f"exiting_hook:{factory}"},
+        "events": {"send": "ask", "content": ["reply"], "terminator": "done"},
+        "request_template": {"message": "{message}"},
+        "response_mapping": {"text": "text"},
+    }
+    config = {"agent": agent, "evaluation": {"evaluators": ["rule_based"]}}
+    done = eval_with(tmp_path, config, workers)
+    assert done.returncode == 3, done.stdout + done.stderr
+    assert "error: " in done.stderr and "sys.exit" in done.stderr and "Traceback" not in done.stderr
 
 
 def test_two_packages_cannot_both_provide_one_name(tmp_path: Path) -> None:
