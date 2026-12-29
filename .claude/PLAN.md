@@ -111,7 +111,8 @@ Phase 3 — where the users already are
 - [x] `3.6` The pull-request comment — askback 0.7.0 (`f11f800`), `askback-action` `v2.3.0` (`ac7ae9b`, `v2` moved, release run 49975764958). Done-when observed 2026-12-17 on `askback-action#4`, from a branch of the repository, closed unmerged: one marked comment, updated by the second push. The fork path is tested against the local fake API only, see the step
 - [x] `3.6b` Gate reasons in the Markdown summary, from a fixed askback-written vocabulary (stranger check 2026-12-17, #10). `6de7f8d`. Done-when observed: the leak test passes in the metrics_only, ci and full modes (`test_the_gates_section_names_cases_and_checks_and_quotes_no_reply`, passing again 2026-12-18 on `169ae23`); the mutation that printed `verdict.reason` failed 6 tests, that one in all three modes among them, and was reverted (recorded in `6de7f8d`); the summary says "Pass rate 62% is below the required 80%." (`test_a_verdict_carrying_a_canary_renders_without_it`). 0 verdict moves over the 9 runs. Not shown: the `askback-action` leak job, which reads a released askback's summary
 - [x] `3.7` Evaluator plugin discovery (entry points) — `5d0342f`, `9fd9938`. Done-when observed 2026-12-28 on the first of these: a package built outside the repository (`askback-brief 0.4.2`), installed with askback into a new virtualenv, ran under `askback eval`, and the JSON report's context named it with its version. Not released
-- [ ] `3.7b` `askback eval` never exits 0 without a verdict
+- [x] `3.7b` `askback eval` never exits 0 without a verdict — `0df6529`. Not released
+- [ ] `3.7c` A case never passes when one of its evaluators crashed
 
 Phase 4 — depth (needs Phase 1 first; see `docs/BACKLOG.md`)
 - [ ] `4.1` Citation support, not just existence
@@ -1945,6 +1946,34 @@ Found while doing it, the same result: `sys.exit(0)` in
 
 **Watch.** Invariants 1 and 8. Expect 0 verdict moves, and HR at 80/101, 1 unmeasured, 28 critical.
 Anything else is a stop.
+
+## 3.7c A case never passes when one of its evaluators crashed
+
+**Why.** When an evaluator raises on a graded reply, `EvaluationEngine._apply` adds a WARNING check with
+score 0, so the other evaluators can outvote it. The built-in demo passed 8 of 8 that way (3.7b). If the
+crashed evaluator was a safety check, nothing inspected the reply and the case still passed (invariants 1,
+8 and 9).
+
+**Touches.** `.claude/PLAN.md`, `src/askback/evaluation/engine.py`, `src/askback/runner/test_runner.py`,
+the matching tests, `tests/expected_tests.json`, `docs/writing-an-evaluator.md`, `docs/BACKLOG.md`,
+`CHANGELOG.md`.
+
+**Do.** Failing tests first.
+- A turn with a crashed evaluator cannot pass. The existing precedence holds: fail > error > pass. If a
+  check that ran failed the turn, it stays failed. Otherwise the turn and the case are an error naming the
+  evaluator and the exception type.
+- The crash is not a score: it adds no 0 to the mean.
+- The `<name>_error` check stays visible in the report. On a reply that is not graded it stays CRITICAL.
+- Test a raised exception and `sys.exit(0)`, with the six default evaluators plus the broken one, and a
+  crashed safety evaluator. Test the pytest plugin too.
+- Rewrite "A note on exceptions" in `docs/writing-an-evaluator.md`. Remove the BACKLOG entry. CHANGELOG:
+  Breaking.
+
+**Done when.** In those tests no case with a crashed evaluator passes.
+
+**Watch.** Expect 0 verdict moves over the 9 runs, and HR at 80/101, 1 unmeasured, 28 critical. Anything
+else is a stop. No gate or threshold changes. Report the exit code when 1 case of 10 errors this way and
+the other 9 pass.
 
 ---
 
