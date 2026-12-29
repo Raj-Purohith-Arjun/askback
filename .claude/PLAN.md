@@ -111,6 +111,7 @@ Phase 3 — where the users already are
 - [x] `3.6` The pull-request comment — askback 0.7.0 (`f11f800`), `askback-action` `v2.3.0` (`ac7ae9b`, `v2` moved, release run 49975764958). Done-when observed 2026-12-17 on `askback-action#4`, from a branch of the repository, closed unmerged: one marked comment, updated by the second push. The fork path is tested against the local fake API only, see the step
 - [x] `3.6b` Gate reasons in the Markdown summary, from a fixed askback-written vocabulary (stranger check 2026-12-17, #10). `6de7f8d`. Done-when observed: the leak test passes in the metrics_only, ci and full modes (`test_the_gates_section_names_cases_and_checks_and_quotes_no_reply`, passing again 2026-12-18 on `169ae23`); the mutation that printed `verdict.reason` failed 6 tests, that one in all three modes among them, and was reverted (recorded in `6de7f8d`); the summary says "Pass rate 62% is below the required 80%." (`test_a_verdict_carrying_a_canary_renders_without_it`). 0 verdict moves over the 9 runs. Not shown: the `askback-action` leak job, which reads a released askback's summary
 - [x] `3.7` Evaluator plugin discovery (entry points) — `5d0342f`, `9fd9938`. Done-when observed 2026-12-28 on the first of these: a package built outside the repository (`askback-brief 0.4.2`), installed with askback into a new virtualenv, ran under `askback eval`, and the JSON report's context named it with its version. Not released
+- [ ] `3.7b` `askback eval` never exits 0 without a verdict
 
 Phase 4 — depth (needs Phase 1 first; see `docs/BACKLOG.md`)
 - [ ] `4.1` Citation support, not just existence
@@ -1910,6 +1911,32 @@ check that passed).
 **Done when.** A package outside this repository registers an evaluator, it runs, and its name
 and version appear in the report context. The config can still refuse an unknown evaluator
 name — discovery widens what is available, never what is silently accepted.
+
+## 3.7b `askback eval` never exits 0 without a verdict
+
+**Why.** A run that graded nothing must not look like a pass (invariants 1 and 8). Reproduced on
+`4ad1f16`, with `--workers` 1 and 3; each exits 0 and writes no report:
+- a. an evaluator that calls `sys.exit(0)` in its constructor;
+- b. an evaluator that calls `sys.exit(0)` in `evaluate()`;
+- c. `KeyboardInterrupt` during `eval` (`cli.main` returns `EXIT_OK`).
+
+**Touches.** `.claude/PLAN.md`, `src/askback/evaluation/engine.py`, `src/askback/cli.py`,
+`tests/test_evaluator_plugins.py`, `tests/test_cli.py`, `tests/expected_tests.json`,
+`docs/writing-an-evaluator.md`, `docs/BACKLOG.md`, `CHANGELOG.md`.
+
+**Do.** Failing tests first.
+- a. `EvaluationEngine.from_config`: raise a `ConfigError` naming the evaluator. Exit 3.
+- b. `EvaluationEngine._apply`: treat `SystemExit` like any exception a broken evaluator raises: a
+  failing `<name>_error` check, and the report is still written. Keep the severities.
+- c. `cli.main`: print `error: interrupted` to stderr and exit 3. `chat` and `serve` still exit 0.
+  Breaking in the CHANGELOG: 0 to 3.
+- To `docs/BACKLOG.md`, not fixed here: a Python adapter that calls `sys.exit` during
+  `askback.evaluate()`.
+
+**Done when.** Tests cover a, b and c at 1 and 3 workers, and none exits 0.
+
+**Watch.** Invariants 1 and 8. Expect 0 verdict moves, and HR at 80/101, 1 unmeasured, 28 critical.
+Anything else is a stop.
 
 ---
 
