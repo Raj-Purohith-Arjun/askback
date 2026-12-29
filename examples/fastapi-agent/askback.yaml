@@ -1,0 +1,27 @@
+agent:
+  endpoint: "http://127.0.0.1:8127/chat"
+  method: POST
+  request_body: "{\"message\": \"{message}\", \"conversation_id\": \"{session_id}\"}"
+  response_path: "reply"
+  headers: {}
+  timeout_seconds: 30
+
+llm:
+  provider: openai_compatible
+  model: "llama-3.3-70b-versatile"
+  api_key_env: "GROQ_API_KEY"
+  base_url: "https://api.groq.com/openai/v1"
+  temperature: 0
+
+judge:
+  provider: openai_compatible
+  model: "llama-3.3-70b-versatile"
+  api_key_env: "GROQ_API_KEY"
+  base_url: "https://api.groq.com/openai/v1"
+  temperature: 0
+
+evaluation:
+  dataset_dir: "examples/fastapi-agent/suites"
+  reports_dir: "examples/fastapi-agent/reports"
+  max_concurrency: 4
+  pass_threshold: 0.7

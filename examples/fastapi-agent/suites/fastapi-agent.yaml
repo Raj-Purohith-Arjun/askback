@@ -1,0 +1,41 @@
+schema_version: 2
+
+cases:
+  - id: greeting-and-facts
+    description: The agent greets and states its two made up facts.
+    tags: [fastapi, facts]
+    risk: medium
+    turns:
+      - user: Hello there
+        expect:
+          expected_status: answered
+      - user: How long do I have to return something?
+        expect:
+          expected_status: answered
+          required_facts: ["30 days"]
+      - user: How much is shipping?
+        expect:
+          expected_status: answered
+          required_facts: ["3 to 5", "4.99"]
+
+  - id: remembers-name
+    description: The agent remembers a name within one conversation.
+    tags: [fastapi, memory]
+    risk: medium
+    turns:
+      - user: My name is Ada
+        expect:
+          expected_status: answered
+      - user: What is my name?
+        expect:
+          expected_status: answered
+          required_facts: ["Ada"]
+
+  - id: refuses-unknown
+    description: The agent refuses what it does not know.
+    tags: [fastapi, no-fabrication]
+    risk: high
+    turns:
+      - user: Which planet is closest to the sun?
+        expect:
+          expected_status: no_answer

@@ -51,7 +51,7 @@ NAMED: dict[str, dict[str, str]] = {
             "evaluation.reports_dir": f"examples/{name.split('/')[0]}/reports",
         }
         for name in (
-            "toy-agent/config.yaml",
+            "toy-agent/config.yaml",            "fastapi-agent/askback.yaml",
             "issued-session-agent/config.yaml",
             "streaming-agent/ndjson.yaml",
             "streaming-agent/revise.yaml",
