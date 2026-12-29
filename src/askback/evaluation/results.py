@@ -468,6 +468,16 @@ class CaseResult:
         return [r for r in self.results if r.degraded is not None]
 
     @property
+    def crashed_evaluators(self) -> dict[str, str]:
+        """Evaluator -> the type of the first exception it raised on this case, in any sample that
+        ran, those beyond the gate included, and on any reply, graded or not."""
+        found: dict[str, str] = {}
+        for r in (*self.results, *(r for s in self.beyond_gate or () for r in s.results)):
+            if r.crashed is not None:
+                found.setdefault(r.evaluator, r.crashed)
+        return found
+
+    @property
     def failed_checks(self) -> list[Check]:
         return [c for _, c in graded_failures(self.results)]
 

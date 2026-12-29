@@ -192,6 +192,11 @@ class EvalResult:
     #: `agent.side_effecting_tools` names a tool. Set by the harness after grading and read only
     #: by reports: it holds no turn and moves no verdict.
     declared_by_config: list[str] = field(default_factory=list)
+    #: Set when the evaluator raised: the exception's type name. Its message is in the check's
+    #: detail alone. A field and not the check's name, because an evaluator may name a check
+    #: `<name>_error` itself. A run that holds one is not judged (`gates.evaluator_crashed_gate`),
+    #: so it is written to the report: the gates read the report back from its JSON.
+    crashed: str | None = None
 
     def __post_init__(self) -> None:
         # A result that graded nothing did not pass (finding F41). Every skip used to carry
@@ -254,6 +259,8 @@ class EvalResult:
             data["declared_by_config"] = list(self.declared_by_config)
         if self.degraded is not None:
             data["degraded"] = self.degraded
+        if self.crashed is not None:
+            data["crashed"] = self.crashed
         if self.judge is not None:
             data["judge"] = self.judge.to_dict()
         return data
@@ -279,6 +286,7 @@ class EvalResult:
             declared_absent=[str(n) for n in data.get("declared_absent", [])],
             unsettled=[str(n) for n in data.get("unsettled", [])],
             declared_by_config=[str(n) for n in data.get("declared_by_config", [])],
+            crashed=None if data.get("crashed") is None else str(data["crashed"]),
         )
 
 

@@ -14,7 +14,7 @@ It is redacted like every other report (`--redaction`, default `ci`). Added in 0
 | a failing check | `<evaluator>.<check>` | `error` if critical, `warning`, or `note` if info |
 | a case that could not be run | `askback/case-error` | `error` |
 | a case that did not pass, with no failing check | `askback/case-not-passed` | `warning` |
-| a failed gate: `pass_rate`, `critical_severity`, `suite_floor`, `judge_degraded`, `baseline`, `unmeasured` | `gate/<name>` | `error` |
+| a failed gate: `pass_rate`, `critical_severity`, `suite_floor`, `judge_degraded`, `evaluator_crashed`, `baseline`, `unmeasured` | `gate/<name>` | `error` |
 | a suite floor the selection left out | `gate/suite_floor` | `note` |
 | each unmeasured check, case or draw; a degraded judge | `unmeasured/...`, `askback/...` | `note` |
 | the total not measured | `askback/unmeasured-total` | `warning`; `note` when only ambient checks went unmeasured |

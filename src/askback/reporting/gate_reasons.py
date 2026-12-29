@@ -75,6 +75,10 @@ SENTENCES: Mapping[str, str] = MappingProxyType(
             "{degraded:d} judged response(s) were graded by the heuristic fallback; "
             "max_degraded is {allowed:d}."
         ),
+        "evaluator_crashed": (
+            "Not judged: an evaluator crashed in {cases:d} case(s), so what it checks was not "
+            "checked there."
+        ),
         "judge_budget": (
             "The judge budget of ${budget_usd:.4f} was exceeded (${spent_usd:.4f} spent), and the "
             "run stopped after {cases_run:d} of {cases_planned:d} cases. It reaches no verdict."

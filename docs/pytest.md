@@ -118,6 +118,9 @@ One kind of unmeasured check fails the session without the flag: a reply, on a g
 turn, that matched the case's `unsettled_content`, or a clarifying question that matched that or its
 `prohibited_content`. Either may be the failure the case looks for.
 
+An evaluator that crashed fails the session without the flag too: the `askback gates` test is an error (exit `3`
+from `askback eval`), and if it was deselected the session fails anyway.
+
 The flag is **off by default**, because unmeasured is often expected: an agent that does not
 return retrieved passages leaves every grounding check unmeasured, and that is a fact about
 the agent's API, not a failure. Turn it on when your agent does send those fields, so that

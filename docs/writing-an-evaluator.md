@@ -235,9 +235,11 @@ The report shows a failing `<name>_error` check with the exception's message. It
 goes into the case's mean. It is a warning on a reply that is graded. On one that is not (a setup turn, a
 clarifying question asked on the way to an answer) it is critical, so it fails the case and the run.
 
-An error counts against the pass rate like any case that did not pass, and no gate looks for it
-separately: with the default `suite_pass_rate: 0.8`, a run in which 1 case of 10 errors this way and the
-other 9 pass exits 0. Read the error count, or raise the required rate.
+**The run exits 3, whatever its pass rate**: the `evaluator_crashed` gate names each case and evaluator. It counts a
+crash in any sample, on a graded reply or not, and in the samples `all_samples` sends after the pass rule has decided a
+case. No setting allows some. In the JSON report the result carries `crashed`, the exception's type (`[withheld]` in
+`metrics_only`), and the gate reads that key, so a check of your own named `<name>_error` is not taken for a crash. The Markdown report names the case and the
+evaluator, and does not quote the exception.
 
 `sys.exit()` in `evaluate` is handled the same way. In the constructor it stops the run instead, with an
 error that names the evaluator and exit code 3. Treat a `_error` check as a bug to fix, not noise, and do

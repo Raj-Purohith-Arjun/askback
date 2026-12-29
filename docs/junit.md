@@ -26,6 +26,7 @@ A check's own `(unmeasured)` entry has a message that starts `ambient:` when not
 
 The first suite, `askback gates`, holds one testcase per gate: `pass_rate`,
 `critical_severity`, `suite_floor: <suite>`, `judge_degraded` when a model judge took part,
+`evaluator_crashed` when an evaluator raised in any sample,
 `baseline` when `--compare-baseline` was given, `unsettled_content` when a reply on a graded turn matched a case's
 `unsettled_content`, or a clarifying question on one matched that or its `prohibited_content`, and `unmeasured` when `--fail-on-unmeasured`
 was.
@@ -34,7 +35,7 @@ was.
 |---|---|
 | met | passed |
 | failed, a regression included | `failure` |
-| could not be judged (exit `3`): a missing floor suite, an unreadable baseline, a run in which no check reached a verdict | `error` |
+| could not be judged (exit `3`): a missing floor suite, an unreadable baseline, a run in which no check reached a verdict or an evaluator crashed | `error` |
 | a floor your selection left out | `skipped` |
 
 So a run that fails only on a gate, with every case green or skipped, is not green here.

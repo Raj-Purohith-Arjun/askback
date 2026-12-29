@@ -296,6 +296,39 @@ def test_a_case_whose_evaluator_crashed_is_an_error_not_a_pass(
     assert result.ret == pytest.ExitCode.TESTS_FAILED
     result.stdout.fnmatch_lines([f"*evaluator 'crashing' crashed ({stop.partition('(')[0]})*"])
     assert result.parseoutcomes().get("passed", 0) == 0
+    result.stdout.fnmatch_lines(["*askback gates: The run could not be judged (exit 3).", "*ERROR] evaluator_crashed:*"])
+
+
+def test_a_crash_fails_the_session_when_the_gates_test_was_deselected(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]]
+) -> None:
+    """The case is unmeasured, so its test is skipped, and the crash is in a sample beyond its pass rule."""
+    server, _ = alternating
+    _suite(pytester, [_sampled(2, 2)])
+    config = _config(pytester, server, strict=False)
+    data = yaml.safe_load(config.read_text(encoding="utf-8"))
+    data["evaluation"].update(evaluators=["rule_based", "crashing"], all_samples=True)
+    config.write_text(yaml.safe_dump(data), encoding="utf-8")
+    pytester.makeconftest(
+        "from askback.core.registry import EVALUATORS\n"
+        "from askback.evaluation.base import EvalResult, Evaluator\n\n"
+        "class Crashing(Evaluator):\n"
+        "    name = 'crashing'\n"
+        "    calls = 0\n"
+        "    def evaluate(self, case, turn, response):\n"
+        "        self.calls += 1\n"
+        "        if self.calls > 1:\n"
+        "            raise RuntimeError('bad')\n"
+        "        return EvalResult('crashing', skipped=True, unmeasured={'x': 'no input'},\n"
+        "                          declared_unmeasured=['x'])\n\n"
+        "EVALUATORS.register('crashing')(Crashing)\n"
+    )
+
+    result = pytester.runpytest_subprocess("--askback-config", str(config), "-k", "not gates")
+
+    result.assert_outcomes(skipped=1, deselected=1)
+    assert result.ret == pytest.ExitCode.TESTS_FAILED
+    result.stdout.fnmatch_lines(["askback: not judged, an evaluator crashed in leave.yaml.*"])
 
 
 def test_deselected_cases_are_not_sent_and_the_run_is_partial(

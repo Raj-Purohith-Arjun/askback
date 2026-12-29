@@ -146,16 +146,12 @@ against, and building them on the simulator's replies would fit them to the simu
 
 ## Evaluator errors
 
-- **No gate looks for a crashed evaluator, so a run with one can exit 0.** Planned as step 3.7d. **No release
-  before 3.7d is merged.** The case is an error or a fail, not a pass, and it lowers the pass rate and its suite's
-  rate, but these runs still exit 0 when the pass rate and the other gates pass (measured 2026-12-28):
-  - 1 case of 10 errors on a crashed evaluator and the other 9 pass, at the default 80% pass rate;
-  - an evaluator crashes on every case, with `suite_pass_rate: 0`;
-  - `--compare-baseline`: the crash is on a case that failed in the baseline and fails again. It adds no 0, so the
-    mean does not drop;
-  - `--compare-baseline`: the case was an error in the baseline and is an error again, now for the crash;
-  - `--fail-on-unmeasured`: an evaluator with no weight crashed on a turn where nothing else scored, so the case
-    is an error, not unmeasured.
+- **`gate()` cannot see a crash in a report saved before the `evaluator_crashed` gate (0.15.0 or earlier), and can
+  return exit 0 for it.** Such a report has no `crashed` key, only a failing `<name>_error` check, and an evaluator may
+  use that name for a check of its own, so the name is not read as a crash. Reached from Python only
+  (`RunReport.from_dict`, then `gate`): `askback eval` and the pytest plugin gate the run they just made. Kept as a
+  documented limit (`docs/api.md`); the way round it is to run the evaluation again. Pinned by
+  `test_known_limit_a_report_saved_before_the_marker_hides_its_crash`.
 
 ## Clarification handling
 

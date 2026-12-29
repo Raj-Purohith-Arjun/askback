@@ -96,7 +96,7 @@ from .core.config import AppConfig, default_samples, resolve_path
 from .core.errors import AskbackError, DatasetError
 from .datasets import TestCase, load_cases
 from .datasets.loader import SUPPORTED_SUFFIXES
-from .evaluation.gates import UNCONFIRMED, UNMEASURED, UNSETTLED, GateVerdict
+from .evaluation.gates import EVALUATOR_CRASHED, UNCONFIRMED, UNMEASURED, UNSETTLED, GateVerdict
 from .evaluation.results import CaseResult, RunReport, graded_failures
 from .harness import Decision, evaluate, gate
 from .reporting import redacted, resolve_mode
@@ -391,9 +391,9 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
         session.exitstatus = pytest.ExitCode.USAGE_ERROR
         state.made_usage_error = True
         return
-    # Unmeasured fails only when asked for. A run resting on guessed config, or holding words the
-    # suite calls unsettled, is never green.
-    backed = {UNCONFIRMED, UNSETTLED} | ({UNMEASURED} if state.fail_on_unmeasured else set())
+    # Unmeasured fails only when asked for. A run resting on guessed config, holding words the
+    # suite calls unsettled, or in which an evaluator crashed, is never green.
+    backed = {UNCONFIRMED, UNSETTLED, EVALUATOR_CRASHED} | ({UNMEASURED} if state.fail_on_unmeasured else set())
     if any(_failed_a_gate(f, backed) for f in state.files):
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
@@ -480,6 +480,11 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
         terminalreporter.write_line(
             f"askback: not judged, a reply in {', '.join(held)} matched `unsettled_content`, or asked "
             "a question back with a word its case lists. Read it."
+        )
+    crashed = [f.path.name for f in ran if _failed_a_gate(f, {EVALUATOR_CRASHED})]
+    if crashed:
+        terminalreporter.write_line(
+            f"askback: not judged, an evaluator crashed in {', '.join(crashed)}. Fix the evaluator."
         )
     if state is not None and state.fail_on_unmeasured:
         failing = [f.path.name for f in ran if _failed_a_gate(f, {UNMEASURED})]

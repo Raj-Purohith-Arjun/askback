@@ -97,6 +97,14 @@ cases to read. A reply left unmeasured because its history was not carried raise
 clarifying question asked earlier in that turn can. Nor does a turn left unmeasured because no conversation
 id was sent for a check on another conversation.
 
+A run in which an evaluator crashed, in any sample and on any reply, cannot pass. It gets an `evaluator_crashed`
+gate: exit `3`, also when another gate exited `1`, listing each case and evaluator. No setting allows some. An
+incomplete run is not given the gate; it exits `3` for the judge budget.
+
+**Known limit:** a report saved before this gate existed (0.15.0 or earlier) does not record crashes in a form the
+gate reads. `gate()` cannot tell whether an evaluator crashed in it, and can return exit `0`. Run the evaluation
+again instead of gating an old report.
+
 One thing a passing `Decision` does **not** mean:
 
 - **Check `partial`.** A filtered run can pass; suite floors for suites you left out are

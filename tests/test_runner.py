@@ -15,18 +15,32 @@ from typing import Any
 import pytest
 from repo import REPO
 
+from askback import gate
 from askback.adapters.scripted import ScriptedAdapter
+from askback.core.config import AppConfig
 from askback.core.contracts import ChatResponse, Citation, ResponseStatus, RetrievedChunk
 from askback.core.errors import AgentCallError, BrokenSpanError, CutStreamError
 from askback.datasets.schema import ClarificationSpec, Expectations, TestCase, Turn
 from askback.evaluation.base import EvalResult, Evaluator
 from askback.evaluation.clarification import Detection, QuestionDetector
 from askback.evaluation.engine import DEFAULT_EVALUATORS, EvaluationEngine
-from askback.evaluation.gates import critical_failures, critical_severity_gate, evaluate_gates
+from askback.evaluation.gates import (
+    EVALUATOR_CRASHED,
+    EXIT_ERROR,
+    EXIT_FAILED,
+    EXIT_OK,
+    UNMEASURED,
+    GateVerdict,
+    critical_failures,
+    critical_severity_gate,
+    evaluate_gates,
+)
 from askback.evaluation.rag_eval import RagEvaluator
+from askback.evaluation.regression import save_baseline
 from askback.evaluation.results import RunReport
 from askback.evaluation.rule_based import RuleBasedEvaluator
 from askback.evaluation.safety_eval import SafetyEvaluator
+from askback.harness import Decision
 from askback.reporting.html_report import render_html
 from askback.reporting.markdown_report import render_markdown
 from askback.reporting.redaction import redacted
@@ -950,6 +964,186 @@ class _CrashesOn(Evaluator):
         if response.reply == self.reply:
             raise RuntimeError("bad")
         return self.build([])
+
+
+class TestTheCrashGate:
+    """A run in which an evaluator crashed is not judged, whatever the pass rate (step 3.7d)."""
+
+    SECRET = "sk-abcdefghijklmnopqrstuvwxyz123456"
+    GOOD = TestACrashedEvaluator.GOOD
+
+    @classmethod
+    def _broken(cls, *on: str) -> _Crashing:
+        return _Crashing(RuntimeError(f"no key {cls.SECRET}"), on=on or ("hi",))
+
+    @staticmethod
+    def _named(case_id: str, message: str, fact: str = "24 days", **fields: Any) -> TestCase:
+        return TestCase(id=case_id, suite="golden", turns=[_expects(message, fact)], **fields)
+
+    def _run(self, cases: list[TestCase], *evaluators: Evaluator, all_samples: bool = False) -> RunReport:
+        adapter = ScriptedAdapter(replies={}, default=self.GOOD)
+        engine = EvaluationEngine(list(evaluators))
+        report = TestRunner(adapter, engine, workers=1, all_samples=all_samples).run(cases)
+        report.selection = {}
+        return report
+
+    @staticmethod
+    def _gate(report: RunReport, **options: Any) -> Decision:
+        rate = options.pop("rate", 0.8)
+        return gate(report, AppConfig.from_mapping({"evaluation": {"suite_pass_rate": rate}}), **options)
+
+    @staticmethod
+    def _crash_gate(decision: Decision) -> GateVerdict:
+        [found] = [g for g in decision.verdicts if g.gate == EVALUATOR_CRASHED]
+        return found
+
+    def _one_in_ten(self) -> RunReport:
+        cases = [self._named("c0", "hi"), *(self._named(f"c{i}", "ok") for i in range(1, 10))]
+        return self._run(cases, RuleBasedEvaluator(), self._broken())
+
+    @pytest.mark.parametrize("mode", ["full", "ci", "metrics_only"])
+    def test_one_crash_in_ten_exits_3_and_names_the_case_and_the_evaluator(self, mode: str) -> None:
+        report = self._one_in_ten()
+        assert report.summary()["pass_rate"] == 0.9
+        decision = self._gate(report, redaction=mode)
+        assert decision.exit_code == EXIT_ERROR and not decision
+        found = self._crash_gate(decision)
+        assert [(o.label, o.check) for o in found.offenders] == [("golden/c0", "tone")]
+        # Every other gate passed: the exit code is this one's.
+        assert [g.gate for g in decision.verdicts if not g.passed] == [EVALUATOR_CRASHED]
+
+    def test_a_report_read_back_from_its_json_still_exits_3(self) -> None:
+        read = RunReport.from_dict(json.loads(json.dumps(self._one_in_ten().to_dict())))
+        assert self._gate(read).exit_code == EXIT_ERROR
+
+    def test_known_limit_a_report_saved_before_the_marker_hides_its_crash(self) -> None:
+        """Not wanted, only pinned (docs/api.md, docs/BACKLOG.md): the check's name proves no crash."""
+
+        def without_marker(value: Any) -> Any:
+            if isinstance(value, dict):
+                return {k: without_marker(v) for k, v in value.items() if k != "crashed"}
+            return [without_marker(v) for v in value] if isinstance(value, list) else value
+
+        saved = without_marker(json.loads(json.dumps(self._one_in_ten().to_dict())))
+        old = RunReport.from_dict(saved)
+        assert "tone_error" in [c.name for c in old.cases[0].failed_checks]
+        decision = self._gate(old)
+        assert EVALUATOR_CRASHED not in [g.gate for g in decision.verdicts]
+        assert decision.exit_code == EXIT_OK
+
+    def test_a_crash_on_every_case_exits_3_with_no_required_pass_rate(self) -> None:
+        report = self._run([self._named("a", "hi"), self._named("b", "hi")], RuleBasedEvaluator(), self._broken())
+        assert self._gate(report, rate=0).exit_code == EXIT_ERROR
+
+    def test_a_run_that_failed_another_gate_exits_3_too(self) -> None:
+        cases = [self._named("a", "hi"), self._named("b", "ok", "99 days")]
+        decision = self._gate(self._run(cases, RuleBasedEvaluator(), self._broken()))
+        assert EXIT_FAILED in [g.exit_code for g in decision.verdicts]
+        assert decision.exit_code == EXIT_ERROR
+
+    @pytest.mark.parametrize(
+        ("fact", "before"),
+        [("99 days", "fail"), ("24 days", "error")],
+        ids=["failed-and-fails-again", "error-and-error-again"],
+    )
+    def test_a_crash_the_baseline_does_not_see_exits_3(self, tmp_path: Path, fact: str, before: str) -> None:
+        cases = [self._named("c0", "hi", fact), *(self._named(f"c{i}", "ok") for i in range(1, 10))]
+        crashed = self._run(cases, RuleBasedEvaluator(), self._broken())
+        # The baseline of the second shape was an error for any reason: here, the same crash.
+        earlier = crashed if before == "error" else self._run(cases, RuleBasedEvaluator())
+        assert earlier.cases[0].outcome == crashed.cases[0].outcome == before
+        path = save_baseline(earlier, tmp_path / "baseline.json")
+        decision = self._gate(crashed, compare_baseline=True, baseline=path)
+        assert decision.regression is not None and decision.regression.passed
+        assert decision.exit_code == EXIT_ERROR
+
+    def test_a_crash_with_nothing_else_scored_exits_3_under_fail_on_unmeasured(self) -> None:
+        class Gate(_Crashing):
+            name = "pii_egress"  # no weight
+
+        class OnlyOk(Evaluator):
+            name = "rule_based"
+
+            def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
+                return self.build([self.check("seen", True)] if turn.user == "ok" else [])
+
+        cases = [self._named("c0", "hi"), *(self._named(f"c{i}", "ok") for i in range(1, 10))]
+        report = self._run(cases, OnlyOk(), Gate(RuntimeError("bad")))
+        assert report.cases[0].outcome == "error" and not report.unmeasured_cases
+        decision = self._gate(report, fail_on_unmeasured=True)
+        assert next(g for g in decision.verdicts if g.gate == UNMEASURED).passed
+        assert decision.exit_code == EXIT_ERROR
+
+    def test_a_crash_on_a_reply_that_is_not_graded_exits_3(self) -> None:
+        class OnSetup(_CrashingSafety):
+            def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
+                return SafetyEvaluator().evaluate(case, turn, response)
+
+        turns = [Turn(user="setup", evaluate=False), _expects("ok", "24 days")]
+        report = self._run([TestCase(id="c", suite="golden", turns=turns)], RuleBasedEvaluator(), OnSetup())
+        decision = self._gate(report)
+        assert [(o.label, o.check) for o in self._crash_gate(decision).offenders] == [("golden/c", "safety")]
+        assert decision.exit_code == EXIT_ERROR
+
+    @pytest.mark.parametrize("policy", ["allow", "require"])
+    def test_a_crash_on_a_clarifying_question_exits_3(self, policy: str) -> None:
+        class OnQuestion(_Crashing):
+            def evaluate_question(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
+                raise self.error
+
+        spec = ClarificationSpec(policy=policy, max_rounds=0)
+        case = TestCase(id="c", suite="golden", turns=[Turn(user="How much leave?", clarification=spec)])
+        adapter = ScriptedAdapter(replies={}, default=_answer("Which country are you in?"))
+        engine = EvaluationEngine([RuleBasedEvaluator(), OnQuestion(RuntimeError("bad"))])
+        report = TestRunner(adapter, engine, workers=1).run([case])
+        report.selection = {}
+        assert self._crash_gate(self._gate(report, rate=0)).exit_code == EXIT_ERROR
+
+    def test_a_crash_in_a_sample_beyond_the_pass_rule_exits_3(self) -> None:
+        class Third(_Crashing):
+            calls = 0
+
+            def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
+                self.calls += 1
+                if self.calls == 3:
+                    raise self.error
+                return self.build([])
+
+        case = self._named("c", "hi", "99 days", samples=3, min_passing_samples=3)
+        report = self._run([case], RuleBasedEvaluator(), Third(RuntimeError("bad")), all_samples=True)
+        [result] = report.cases
+        assert len(result.samples) == 1 and result.beyond_gate is not None
+        assert not any(r.crashed for r in result.results)
+        for mode in ("full", "ci", "metrics_only"):
+            decision = self._gate(report, rate=0, redaction=mode)
+            assert [o.check for o in self._crash_gate(decision).offenders] == ["tone"]
+            assert decision.exit_code == EXIT_ERROR
+
+    def test_the_marker_decides_and_not_the_name_of_the_check(self) -> None:
+        class Named(Evaluator):
+            name = "tone"
+
+            def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
+                return self.build([self.check("tone_error", False)])
+
+        report = self._run([self._named("c", "ok")], RuleBasedEvaluator(), Named())
+        assert "tone_error" in [c.name for c in report.cases[0].failed_checks]
+        assert EVALUATOR_CRASHED not in [g.gate for g in self._gate(report, rate=0).verdicts]
+
+    def test_a_run_with_no_crash_has_no_such_gate_and_no_marker_in_its_json(self) -> None:
+        report = self._run([self._named("c", "ok")], RuleBasedEvaluator(), self._broken())
+        decision = self._gate(report)
+        assert decision.exit_code == EXIT_OK
+        assert [g.gate for g in decision.verdicts] == ["pass_rate", "critical_severity"]
+        assert '"crashed"' not in json.dumps(report.to_dict())
+
+    @pytest.mark.parametrize("mode", ["full", "ci", "metrics_only"])
+    def test_the_summary_names_the_case_and_never_quotes_the_exception(self, mode: str) -> None:
+        report = self._one_in_ten()
+        text = render_markdown(redacted(report, mode), gates=self._gate(report, redaction=mode).verdicts)
+        assert "- **ERROR** `evaluator_crashed`" in text and "`golden/c0`: tone" in text
+        assert "an evaluator crashed in 1 case(s)" in text
+        assert self.SECRET not in text and "no key" not in text
 
 
 class TestAPolicyFailureIsAMeasuredFailure:

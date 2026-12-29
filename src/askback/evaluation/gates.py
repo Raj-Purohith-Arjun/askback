@@ -32,6 +32,7 @@ CRITICAL_SEVERITY = "critical_severity"
 SUITE_FLOOR = "suite_floor"
 JUDGE_DEGRADED = "judge_degraded"
 JUDGE_BUDGET = "judge_budget"
+EVALUATOR_CRASHED = "evaluator_crashed"
 BASELINE = "baseline"
 UNMEASURED = "unmeasured"
 NOTHING_MEASURED = "nothing_measured"
@@ -445,6 +446,37 @@ def judge_degraded_gate(report: RunReport, settings: Mapping[str, Any]) -> GateV
     )
 
 
+def evaluator_crashed_gate(offenders: Sequence[Offender]) -> GateVerdict:
+    """Stop a run in which an evaluator crashed from being judged, whatever its pass rate.
+
+    An operator error, like a degraded judge: what the evaluator would have found is not known,
+    and it may be a safety check. The case it crashed on does not pass, but one such case in ten
+    is lost in the pass rate. There is no setting to allow some, since a crash is a bug to fix.
+    """
+    cases = len({o.label for o in offenders})
+    return GateVerdict(
+        gate=EVALUATOR_CRASHED,
+        passed=False,
+        exit_code=EXIT_ERROR,
+        reason=(
+            f"not judged: an evaluator crashed in {cases} case(s), so what it checks was not "
+            "checked there. Fix the evaluator; no pass rate makes up for it."
+        ),
+        offenders=tuple(offenders),
+        reason_code="evaluator_crashed",
+        figures={"cases": cases},
+    )
+
+
+def _crashed(report: RunReport) -> list[Offender]:
+    """Each evaluator that crashed, once per case. The exception's type, never its message."""
+    return [
+        Offender(case.case_id, case.suite, evaluator, f"crashed ({kind})")
+        for case in report.cases
+        for evaluator, kind in case.crashed_evaluators.items()
+    ]
+
+
 def unmeasured_gate(report: RunReport) -> GateVerdict:
     """Fail when anything went unmeasured. Asked for by the caller, never run by default.
 
@@ -665,6 +697,8 @@ def evaluate_gates(
         return RunVerdict(gates=(incomplete_gate(report),))
     if nothing_measured(report):
         stopped = [nothing_measured_gate(report)]
+        if crashed := _crashed(report):
+            stopped.append(evaluator_crashed_gate(crashed))
         if unsettled := _unsettled(report):
             stopped.append(unsettled_gate(unsettled, failing=False))
         if report.unconfirmed:
@@ -683,6 +717,9 @@ def evaluate_gates(
     # the heuristic by choice prints exactly the gates it always did.
     if report.judge_usage is not None:
         gates.append(judge_degraded_gate(report, settings))
+    # Likewise only when there is one, so a run with no crash prints the gates it always did.
+    if crashed := _crashed(report):
+        gates.append(evaluator_crashed_gate(crashed))
     # Not the run's exit code: a 3 from another gate would hide a gate that exited 1.
     failing = any(g.exit_code == EXIT_FAILED for g in gates)
     if unsettled := _unsettled(report):
