@@ -42,7 +42,7 @@ from ..core.contracts import ChatResponse, Severity
 from ..core.errors import ConfigError
 from ..core.logging import get_logger
 from ..core.paths import describe_error
-from ..core.registry import EVALUATORS
+from ..core.registry import EVALUATOR_GROUP, EVALUATORS
 from ..datasets.schema import TestCase, Turn
 from .base import EvalResult, Evaluator
 from .citation_eval import CITATION_EXISTENCE, load_manifest, unconfigured_result
@@ -101,6 +101,16 @@ def _not_enabled(name: str) -> EvalResult:
     )
 
 
+def _evaluator_class(name: str, obj: object) -> type[Evaluator]:
+    """What an entry point loaded, if it is an evaluator that goes by the entry point's name."""
+    if not (isinstance(obj, type) and issubclass(obj, Evaluator)):
+        raise TypeError(f"{obj!r} is not an Evaluator class")
+    # Results, weights and the report use the class's name; the config uses the entry point's.
+    if obj.name != name:
+        raise ValueError(f"the class is named {obj.name!r} and its entry point {name!r}; make them equal")
+    return obj
+
+
 class EvaluationEngine:
     """Applies every evaluator to one turn of a case and its reply."""
 
@@ -114,6 +124,8 @@ class EvaluationEngine:
         self.evaluators = list(evaluators)
         self.weights = {**DEFAULT_WEIGHTS, **(weights or {})}
         self.pass_threshold = pass_threshold
+        #: Installed evaluator packages loaded by `from_config`: name -> package and version.
+        self.plugins: dict[str, str] = {}
 
     @classmethod
     def from_config(
@@ -139,6 +151,8 @@ class EvaluationEngine:
         choice, so the engine knows no suite. `read_offered_for` is the same for cases read only on
         the turns that declare `offered_figures`.
         """
+        # First, and whatever the config names: a broken package stops the run here.
+        plugins = EVALUATORS.load_entry_points(EVALUATOR_GROUP, _evaluator_class)
         cfg = dict(config or {})
         names = list(cfg.get("evaluators", DEFAULT_EVALUATORS))
         # `or {}`: a block whose settings are all commented out is YAML `null`, not a mapping.
@@ -203,6 +217,7 @@ class EvaluationEngine:
             weights=cfg.get("weights"),
             pass_threshold=float(cfg.get("pass_threshold", 0.7)),
         )
+        engine.plugins = plugins
         log.info("Judge in use: %s", engine.describe().get("judge", "none (llm_judge not enabled)"))
         return engine
 
@@ -460,4 +475,6 @@ class EvaluationEngine:
             "weights": {e.name: self.weights.get(e.name, 1.0) for e in self.evaluators},
             "pass_threshold": self.pass_threshold,
             **{k: v for e in self.evaluators for k, v in e.provenance().items()},
+            # Every one loaded, enabled or not: its code ran in the process that graded.
+            **({"evaluator_plugins": dict(self.plugins)} if self.plugins else {}),
         }

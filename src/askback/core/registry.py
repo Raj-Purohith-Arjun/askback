@@ -13,16 +13,24 @@ agents, retrievers and tools in `askback_sim.registry`).
         ...
 
     # your config file -> evaluation.evaluators: [tone]
+
+An installed package can provide one without being imported by hand: it names the class in the
+`askback.evaluators` entry-point group, and `load_entry_points` registers it under the entry
+point's name (docs/writing-an-evaluator.md).
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+from importlib.metadata import entry_points
 from typing import Any, Generic, TypeVar
 
 from .errors import RegistryError
 
 T = TypeVar("T")
+
+#: The entry-point group a package provides evaluators through.
+EVALUATOR_GROUP = "askback.evaluators"
 
 
 class Registry(Generic[T]):
@@ -31,6 +39,7 @@ class Registry(Generic[T]):
     def __init__(self, kind: str) -> None:
         self.kind = kind
         self._items: dict[str, T] = {}
+        self._plugins: dict[str, str] | None = None
 
     def register(self, name: str, obj: T | None = None) -> Callable[[T], T] | T:
         """Register `obj` under `name`. Usable as a decorator or a direct call."""
@@ -46,6 +55,37 @@ class Registry(Generic[T]):
             return target
 
         return _add if obj is None else _add(obj)
+
+    def load_entry_points(self, group: str, check: Callable[[str, object], T]) -> dict[str, str]:
+        """Register what `group` provides, once. Name -> the package and version it came from.
+
+        `check` returns the object as this table's type, or raises saying why it is not one.
+        Any failure is raised, and nothing is remembered, so asking again fails again: a plugin
+        skipped quietly would look like a check that had nothing to report.
+        """
+        if self._plugins is not None:
+            return dict(self._plugins)
+        found: dict[str, str] = {}
+        for point in sorted(entry_points(group=group), key=lambda p: (p.name, p.value)):
+            dist = point.dist
+            source = "package not recorded" if dist is None else f"{dist.name} {dist.version}"
+            key = point.name.strip().lower()
+            # A documented boundary: importing someone else's package can raise anything.
+            try:
+                if key in found:
+                    raise RegistryError(f"already registered by {found[key]}")
+                target = check(key, point.load())
+                # The module may have registered the same object itself, with the decorator.
+                if self._items.get(key) is not target:
+                    self.register(key, target)
+            except Exception as exc:
+                raise RegistryError(
+                    f"{self.kind} plugin '{point.name}' from {source} ({point.value}) could not "
+                    f"be loaded: {type(exc).__name__}: {exc}. Fix or uninstall that package."
+                ) from exc
+            found[key] = source
+        self._plugins = found
+        return dict(found)
 
     def get(self, name: str) -> T:
         key = name.strip().lower()

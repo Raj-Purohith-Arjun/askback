@@ -1896,8 +1896,9 @@ script. `examples/custom-evaluator` shows the seam works; discovery is what make
 ecosystem. It is also the cheapest way to get domain expertise into the tool without putting
 domain knowledge in the core (invariant 6).
 
-**Touches.** `src/askback/core/registry.py`, `pyproject.toml`, `tests/`,
-`docs/writing-an-evaluator.md`.
+**Touches.** `src/askback/core/registry.py`, `src/askback/evaluation/engine.py`, `pyproject.toml`,
+`tests/`, `docs/writing-an-evaluator.md`. (`engine.py` added 2026-12-28, approved by the owner: the
+run report's context is built by `EvaluationEngine.describe`.)
 
 **Do.** Discover through an entry-point group (`askback.evaluators`), loaded once at startup,
 with the loaded plugins and their versions **named in the run report's context** — a report

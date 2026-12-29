@@ -145,7 +145,18 @@ it then fails a case through its critical checks and does not lift or lower the 
 
 `@EVALUATORS.register("name")` puts the class in a table, and the config names it from
 there. Registration happens when the module is imported, so something has to import it.
-There is no plugin discovery yet. Two ways:
+Three ways:
+
+- **Shipping your own as a package:** name the class in the `askback.evaluators` entry-point
+  group of your package's `pyproject.toml`, and install the package where askback is installed:
+
+  ```toml
+  [project.entry-points."askback.evaluators"]
+  disclaimer = "my_package.disclaimer:DisclaimerEvaluator"
+  ```
+
+  The entry point's name must equal the class's `name`. The config still has to list it under
+  `evaluation.evaluators` for it to run.
 
 - **Contributing a built-in:** put it under `src/askback/evaluation/` and import it from
   `askback/evaluation/__init__.py`.
@@ -160,6 +171,16 @@ There is no plugin discovery yet. Two ways:
   ```
 
 Names are unique. Registering a name twice is an error that names the first owner.
+
+Installed plugins are loaded once, when the first engine is built from a config, whether or not
+that config names them. One that cannot be loaded (its import fails, it is not an `Evaluator`
+class, or its name is taken) stops the run with exit code 3 from the command line. The report's
+`context.evaluator_plugins` names each loaded plugin with its package and version, so a reader
+of the JSON report can tell that code outside askback was in the process that graded it. The
+HTML report's context line does not show it. A module you import by hand, the other two ways
+above and below, is not listed there.
+
+Installing a plugin runs its code in your askback runs: install only packages you trust.
 
 ## Testing an evaluator
 
