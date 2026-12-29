@@ -15,6 +15,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
 - **A command ended by a `sys.exit` call in other code exits 3, whatever code that call gave.** `sys.exit(0)` in an
   evaluator's `provenance()` or in a Socket.IO `agent.auth` hook ended `askback eval` with exit 0 and no report. It
   now prints an `error:` line. `--help` and `--version` still exit 0.
+- **An empty `--format` exits 3 before any case runs** (#48, fixes #43). `askback eval --format ""`, or `--format ,`,
+  ran the cases, wrote no report and, when the gates passed, exited 0. Thanks @gravion-ux.
+- **A suite file that is not valid UTF-8, or a YAML suite with an impossible date, exits 3, where it exited 1** (#46,
+  fixes #44). It ended in a traceback; it now prints an `error:` line naming the file. `load_cases` raises
+  `DatasetError` for it, where a `UnicodeDecodeError` or a `ValueError` came through. Thanks @AyushPaul26.
 - **A case does not pass when one of its evaluators crashed.** An evaluator that raised, or called `sys.exit`, on
   a graded reply added a warning and a score of 0, which the other evaluators could outvote: the built-in demo
   passed 8 of 8 with one that crashed on each reply. The turn is now an error naming the evaluator and the
@@ -69,6 +74,10 @@ config key, an endpoint or a report field, and when it does the entry says so.
 - **An evaluator that calls `sys.exit(0)` no longer ends `askback eval` with exit 0 and no report.** In its
   constructor it is a `ConfigError` naming the evaluator, exit 3. While grading it is a failing `<name>_error`
   check, as for an exception, and the report is written.
+- **The `http` adapter no longer calls an agent "unreachable" when the connection was lost after it was made** (#39,
+  fixes #15). The error says `the connection was reset`, or `the reply broke the protocol`. Thanks @vivekaashyap.
+- **`askback scan` says a URL has no host** (#47, fixes #45). For `http://` it said the URL must start with `http://`
+  or `https://`. It exits 3, as before. Thanks @gravion-ux.
 
 ## [0.15.0] - 2026-12-26
 
