@@ -40,7 +40,8 @@ say "mypy"
 mypy src || die "mypy"
 
 say "pytest"
-pytest --strict-env || die "pytest"
+# CI sets this, and some behaviour depends on it: redaction "full" is refused there.
+CI=true pytest --strict-env || die "pytest"
 
 say "built-in demo: must pass"
 askback eval || die "the built-in demo did not pass"
