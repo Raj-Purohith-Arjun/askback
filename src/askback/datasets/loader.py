@@ -135,6 +135,12 @@ def _read_yaml(path: Path) -> _SuiteFile:
         raise DatasetError("YAML datasets need PyYAML. Run: pip install pyyaml") from exc
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except UnicodeDecodeError as exc:
+        raise DatasetError(f"{path}: file is not valid UTF-8") from exc
+    except ValueError as exc:
+        # PyYAML builds a date from a value like 2026-13-45 and the date
+        # constructor raises ValueError, which is not a YAMLError.
+        raise DatasetError(f"{path}: invalid YAML: {exc}") from exc
     except yaml.YAMLError as exc:
         # Keep the location without echoing lines of suite data into CI logs.
         if isinstance(exc, MarkedYAMLError) and exc.problem_mark and exc.problem:
@@ -149,6 +155,8 @@ def _read_yaml(path: Path) -> _SuiteFile:
 def _read_json(path: Path) -> _SuiteFile:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
+    except UnicodeDecodeError as exc:
+        raise DatasetError(f"{path}: file is not valid UTF-8") from exc
     except json.JSONDecodeError as exc:
         raise DatasetError(
             f"{path}: invalid JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}"
@@ -157,8 +165,11 @@ def _read_json(path: Path) -> _SuiteFile:
 
 
 def _read_csv(path: Path) -> _SuiteFile:
-    with path.open(newline="", encoding="utf-8-sig") as handle:
-        return _SuiteFile([dict(row) for row in csv.DictReader(handle)], flat=True)
+    try:
+        with path.open(newline="", encoding="utf-8-sig") as handle:
+            return _SuiteFile([dict(row) for row in csv.DictReader(handle)], flat=True)
+    except UnicodeDecodeError as exc:
+        raise DatasetError(f"{path}: file is not valid UTF-8") from exc
 
 
 def _read_xlsx(path: Path) -> _SuiteFile:
