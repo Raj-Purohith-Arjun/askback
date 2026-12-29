@@ -285,6 +285,41 @@ class TestLoaders:
         assert str(path) in message
         assert location in message
 
+    @pytest.mark.parametrize(
+        ("name", "content"),
+        [
+            ("bad.yaml", b"\xff\xfe"),
+            ("bad.json", b"\xff\xfe"),
+            ("bad.csv", b"\xff\xfe"),
+        ],
+        ids=["yaml", "json", "csv"],
+    )
+    def test_a_suite_that_is_not_utf8_is_a_dataset_error(
+        self, tmp_path, capsys, name, content
+    ) -> None:
+        path = tmp_path / name
+        path.write_bytes(content)
+        with pytest.raises(DatasetError, match="not valid UTF-8"):
+            load_cases(path)
+
+        assert main(["eval", "--dataset", str(path)]) == 3
+        [message] = capsys.readouterr().err.splitlines()
+        assert message.startswith("error: ")
+        assert str(path) in message
+
+    def test_a_yaml_date_that_cannot_exist_is_a_dataset_error(
+        self, tmp_path, capsys
+    ) -> None:
+        path = tmp_path / "bad.yaml"
+        path.write_text("schema_version: 2\ncases: []\nwhen: 2026-13-45\n", encoding="utf-8")
+        with pytest.raises(DatasetError, match="month must be in 1..12"):
+            load_cases(path)
+
+        assert main(["eval", "--dataset", str(path)]) == 3
+        [message] = capsys.readouterr().err.splitlines()
+        assert message.startswith("error: ")
+        assert str(path) in message
+
     def test_yaml(self, tmp_path) -> None:
         import yaml
 
