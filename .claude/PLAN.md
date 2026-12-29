@@ -112,7 +112,8 @@ Phase 3 — where the users already are
 - [x] `3.6b` Gate reasons in the Markdown summary, from a fixed askback-written vocabulary (stranger check 2026-12-17, #10). `6de7f8d`. Done-when observed: the leak test passes in the metrics_only, ci and full modes (`test_the_gates_section_names_cases_and_checks_and_quotes_no_reply`, passing again 2026-12-18 on `169ae23`); the mutation that printed `verdict.reason` failed 6 tests, that one in all three modes among them, and was reverted (recorded in `6de7f8d`); the summary says "Pass rate 62% is below the required 80%." (`test_a_verdict_carrying_a_canary_renders_without_it`). 0 verdict moves over the 9 runs. Not shown: the `askback-action` leak job, which reads a released askback's summary
 - [x] `3.7` Evaluator plugin discovery (entry points) — `5d0342f`, `9fd9938`. Done-when observed 2026-12-28 on the first of these: a package built outside the repository (`askback-brief 0.4.2`), installed with askback into a new virtualenv, ran under `askback eval`, and the JSON report's context named it with its version. Not released
 - [x] `3.7b` `askback eval` never exits 0 without a verdict — `0df6529`. Not released
-- [ ] `3.7c` A case never passes when one of its evaluators crashed
+- [x] `3.7c` A case never passes when one of its evaluators crashed — `eea6686`. Not released
+- [ ] `3.7d` A run in which an evaluator crashed exits 3, whatever the pass rate
 
 Phase 4 — depth (needs Phase 1 first; see `docs/BACKLOG.md`)
 - [ ] `4.1` Citation support, not just existence
@@ -1974,6 +1975,32 @@ the matching tests, `tests/expected_tests.json`, `docs/writing-an-evaluator.md`,
 **Watch.** Expect 0 verdict moves over the 9 runs, and HR at 80/101, 1 unmeasured, 28 critical. Anything
 else is a stop. No gate or threshold changes. Report the exit code when 1 case of 10 errors this way and
 the other 9 pass.
+
+## 3.7d A run in which an evaluator crashed exits 3, whatever the pass rate
+
+**Why.** Since 3.7c a case with a crashed evaluator never passes, but 1 such case in 10 still exits 0 at the
+default 80% pass rate. Some `--compare-baseline` and `--fail-on-unmeasured` runs can exit 0 too (invariants
+1 and 8).
+
+**Touches.** `.claude/PLAN.md`, `CHANGELOG.md`, `src/askback/evaluation/` (gates, base, engine, results),
+`src/askback/runner/test_runner.py`, `src/askback/harness.py`, `src/askback/pytest_plugin.py`,
+`src/askback/reporting/`, the matching tests, `tests/expected_tests.json`, `README.md`, `docs/`. Another
+file is a stop.
+
+**Do.** Failing tests first.
+- Add a gate modelled on `judge_degraded`. It fails with exit 3 if any evaluator crashed in any sample,
+  graded or not, including samples beyond the pass rule. No option to tolerate crashes.
+- It names each suite/case and evaluator. Its reason uses the fixed vocabulary in
+  `reporting/gate_reasons.py`, and the exception text never reaches the Markdown summary.
+- Detect a crash from a structured marker, never by matching the check name.
+- Keep the rule that the highest exit code wins. A run with no crash prints and exits as before.
+- Update the docs that list gates or exit codes, the CHANGELOG (Breaking), and remove the 3.7d BACKLOG
+  entry.
+
+**Done when.** Tests show: 1 crash in 10 exits 3; the crash paths listed in the BACKLOG entry exit 3; the
+pytest plugin's gates test fails; `suite_pass_rate: 0` with a crash exits 3.
+
+**Watch.** Expect 0 verdict moves over the 9 runs, and HR unchanged. Anything else is a stop.
 
 ---
 
