@@ -65,6 +65,11 @@ non-verdict decide:
 - A declared check whose input the agent never sent (`expected_docs` with no list of retrieved
   passages, `min_citations` with no list of citations) makes the case an error (finding F36,
   triage Decision 1): the case asked, and the run could not put the question.
+- An evaluator that crashed on a graded reply makes the turn an error naming it and the exception
+  type, and the case an error: what it would have found is not known. The case's error names it
+  too, unless a later turn ended in an error of its own, which the case then shows. A crash in
+  any sample the pass rule counted holds the case, so a case that met its K of N does not pass on
+  it.
 - A declared check that reached no verdict for another reason (`must_refuse: false` on a reply
   that is neither an answer nor a refusal, `forbidden_tools` with no tool list) makes it
   unmeasured (finding F49).
@@ -334,12 +339,20 @@ class TestRunner:
                 if not self.all_samples:
                     break
 
-        passed = passing >= needed and not any(s.vetoed for s in samples)
+        # Unlike a send that failed, a crash holds the case even when K other samples passed: a reply
+        # came back, and part of what grades it did not run.
+        crashed = [s for s in samples if self.eval_engine.crash(s.results)]
+        passed = passing >= needed and not crashed and not any(s.vetoed for s in samples)
         # Fail outranks error and unmeasured: a measured failure in any sample decides a case
         # that did not pass. The first such sample, else the first that did not pass, is what
-        # a reader of the case wants to see.
+        # a reader of the case wants to see. A crashed sample comes before another error: it is
+        # what held the case.
         failed = not passed and any(s.failed for s in samples)
-        shown = next((s for s in samples if (s.failed if failed else not s.passed)), samples[-1])
+        shown = next(
+            (s for s in (samples if failed else [*crashed, *samples])
+             if (s.failed if failed else not s.passed)),
+            samples[-1],
+        )  # fmt: skip
         result = CaseResult(
             case_id=case.id,
             suite=case.suite,
@@ -414,6 +427,8 @@ class TestRunner:
         # leaving it, a failed send included, is covered.
         ungraded: list[tuple[Turn, TurnResult, list[_Seen]]] = []
         absence: str | None = None
+        #: Turns an evaluator crashed on and no check that ran failed, by index, with what crashed.
+        crashed: dict[int, str] = {}
         #: The turns that reached a verdict, by index: only their scores are averaged.
         decided: set[int] = set()
         #: Turns that declared `must_not_leak` and ended in an error, by index, with why the check
@@ -502,7 +517,15 @@ class TestRunner:
                 outcome.results, outcome.score, outcome.passed = (
                     self.eval_engine.evaluate_policy_only(case, turn, response, state.policy_only)
                 )
-                if outcome.passed or _measured_failure(outcome.score, outcome.results):
+                crash = self.eval_engine.crash(outcome.results)
+                measured = _measured_failure(outcome.score, outcome.results)
+                if crash is not None and (outcome.passed or not measured):
+                    outcome.passed = False
+                    crashed[index] = crash
+                elif outcome.passed or measured:
+                    # As for a graded turn: a failed policy or gate is a measured failure, and
+                    # outranks what another turn or sample could not do. A skipped policy is not.
+                    sample.failed = sample.failed or not outcome.passed
                     decided.add(index)
                 else:
                     outcome.unmeasured = NOTHING_SCORED
@@ -531,7 +554,12 @@ class TestRunner:
                     if unmapped_gap is not None:
                         absent = None
                 gap = self.eval_engine.declared_gap(outcome.results)
-                if unmapped_gap is not None:
+                crash = self.eval_engine.crash(outcome.results)
+                if crash is not None:
+                    outcome.passed = False
+                    if not failed:
+                        crashed[index] = crash
+                elif unmapped_gap is not None:
                     # Unmeasured, never passed (F49's rule). A measured failure in this turn
                     # already set `failed`, and it stands.
                     outcome.passed = False
@@ -600,6 +628,14 @@ class TestRunner:
                 decided.add(outcome.index)
             sample.results.extend(found)
 
+        for index, why in crashed.items():
+            outcome = sample.turns[index - 1]
+            # Last, because a gate may have failed the turn on a question asked on the way to it.
+            if not graded_failures(outcome.results, critical=True):
+                outcome.error, outcome.score = why, None
+        if crashed and sample.error is None and not sample.failed:
+            index, why = next(iter(crashed.items()))
+            sample.error = _where(why, index, len(case.turns))
         if absence is not None and sample.error is None and not sample.failed:
             sample.error = absence
         if sample.error is None and any(t.evaluated for t in sample.turns):

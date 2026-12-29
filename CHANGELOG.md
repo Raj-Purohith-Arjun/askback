@@ -15,6 +15,47 @@ config key, an endpoint or a report field, and when it does the entry says so.
 - **A command ended by a `sys.exit` call in other code exits 3, whatever code that call gave.** `sys.exit(0)` in an
   evaluator's `provenance()` or in a Socket.IO `agent.auth` hook ended `askback eval` with exit 0 and no report. It
   now prints an `error:` line. `--help` and `--version` still exit 0.
+- **A case does not pass when one of its evaluators crashed.** An evaluator that raised, or called `sys.exit`, on
+  a graded reply added a warning and a score of 0, which the other evaluators could outvote: the built-in demo
+  passed 8 of 8 with one that crashed on each reply. The turn is now an error naming the evaluator and the
+  exception type, unless a check that ran failed it: then it stays failed. The case reads fail if a check that ran
+  failed any of its turns or samples, and is otherwise an error. That error names the evaluator too, unless a
+  later turn ended in an error of its own, such as a timeout, which the case then shows. The crash no longer adds
+  a 0 to the mean, so the score of a case that failed beside one can rise. The `<name>_error` check stays in the
+  report. What moves, for a case with a crashed evaluator:
+  - pass to error. One crashed sample is enough, even when enough other samples passed;
+  - pass to fail, when the pass rule had tolerated a failed sample;
+  - fail to error, when only the crash's 0 had failed it;
+  - unmeasured to error, when a check the case declared reached no verdict, when a question in another turn went
+    unanswered, or when nothing else on the crashed turn scored. The list may not be complete: the rule is that a
+    crash holds the case, and fail outranks error, which outranks unmeasured.
+  A case with no crash of its own can move too: if the `control` it names crashed, it goes from pass to
+  unmeasured.
+  Exit codes follow. A run in which an evaluator crashes on every case, and no check that ran failed one, exits 3,
+  where it could exit 0 or 1. With `suite_pass_rate: 0` it still exits 0. Any run whose pass rate drops below the
+  required one exits 1 if a case in it failed, and 3 if none did. With `--compare-baseline`, a case that moved to
+  error or fail blocks by default. No gate changed: at the default pass rate of 80%, 1 such error in 10 cases
+  still exits 0.
+- **A failed clarification policy now outranks a timeout, missing input or an unmeasured part elsewhere in the
+  case.** When the reply was a question that `forbid` or `require` settled with no answer sent, a failed policy,
+  or a critical check that failed on that question, did not count as a measured failure. A timeout, or a declared
+  input that was never sent, in another turn or sample could make the case an error, and an unmeasured turn or
+  sample could make it unmeasured. Such a case now reads fail and has a score, and a run can exit 1 where it
+  exited 3.
+- **Some runs that exited 2 or 1 can now exit 0.** This follows from the two entries above, when the pass rate and
+  the other gates pass. A crashed evaluator is then in the report, and no gate looks for it.
+  - `--compare-baseline`, exit 2 to 0: a case that failed in the baseline fails again, and a crash on it no longer
+    lowers the mean past the tolerance;
+  - `--compare-baseline`, exit 2 to 0: a case that was an error in the baseline had failed only on the crash's 0,
+    and is now an error again, so nothing moved;
+  - `--compare-baseline`, exit 2 to 0, with no crash: a case that failed in the baseline has a failed policy
+    beside a timeout, missing input or an unmeasured part. It now reads fail again, where it had moved to error or
+    unmeasured;
+  - `--fail-on-unmeasured`, exit 1 to 0, with no crash: a case with a failed policy and an unanswered question in
+    another turn now reads fail, not unmeasured, and nothing else in the run is unmeasured;
+  - `--fail-on-unmeasured`, exit 1 to 0: an evaluator with no weight, such as `pii_egress`, crashed on a turn
+    where nothing else scored. The case is now an error, not unmeasured, and nothing else in the run is
+    unmeasured.
 
 ### Added
 
@@ -27,8 +68,7 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 - **An evaluator that calls `sys.exit(0)` no longer ends `askback eval` with exit 0 and no report.** In its
   constructor it is a `ConfigError` naming the evaluator, exit 3. While grading it is a failing `<name>_error`
-  check, as for an exception, and the report is written. That check is a warning, so a case can still pass on
-  its other evaluators.
+  check, as for an exception, and the report is written.
 
 ## [0.15.0] - 2026-12-26
 

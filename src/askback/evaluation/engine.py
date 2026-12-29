@@ -28,12 +28,17 @@ A clarifying question is also read for what the case prohibits (`inspect_questio
 4,317. Which document do you mean?" says the figure, whatever it goes on to ask. A listed word there is
 a declared check with no verdict, not a failure: it keeps the turn from passing and the run from being
 judged. An evaluator of your own may still return a critical failure.
+
+An evaluator that raises gives a `CrashedResult`: a failing `<name>_error` check and no score. What it
+would have found is not known, so it is not averaged in, and a graded turn that holds one cannot pass.
+As with a declared check left unmeasured, the runner applies that (`crash`), because a turn that failed
+on a check that ran stays failed.
 """
 
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -84,6 +89,15 @@ ABSENT_INPUT_KEY: Mapping[str, str] = {
     "retrieval_recall": "retrieved",
     "retrieval_mrr": "retrieved",
 }
+
+
+@dataclass(slots=True)
+class CrashedResult(EvalResult):
+    """The result of an evaluator that raised. A type of its own, so that a check an evaluator
+    happens to name `<name>_error` is not read as a crash. In a report it is a plain result."""
+
+    #: The exception's type name. The message is in the check's detail alone.
+    kind: str = ""
 
 
 def _not_enabled(name: str) -> EvalResult:
@@ -294,7 +308,7 @@ class EvaluationEngine:
                 found.append(
                     EvalResult(
                         evaluator=result.evaluator,
-                        score=0.0,
+                        score=None if isinstance(result, CrashedResult) else 0.0,
                         passed=False,
                         checks=[
                             replace(c, detail=f"{where}: {c.detail}") for c in critical
@@ -334,7 +348,7 @@ class EvaluationEngine:
         graded: bool = True,
         question: bool = False,
     ) -> EvalResult:
-        """One evaluator's result. A broken evaluator fails its own check, not the run."""
+        """One evaluator's result, or a `CrashedResult`: a broken evaluator does not stop the run."""
         try:
             if question:
                 return evaluator.evaluate_question(case, turn, response)
@@ -346,16 +360,18 @@ class EvaluationEngine:
         # `SystemExit` too: uncaught, `sys.exit(0)` in an evaluator ends the run with no report.
         except (Exception, SystemExit) as exc:  # noqa: BLE001 - a broken evaluator fails its own check
             log.exception("Evaluator %s raised on case %s", evaluator.name, case.id)
-            return EvalResult(
+            return CrashedResult(
                 evaluator=evaluator.name,
-                score=0.0,
+                kind=type(exc).__name__,
+                score=None,
                 passed=False,
                 checks=[
                     Evaluator.check(
                         f"{evaluator.name}_error",
                         False,
                         detail=describe_error(exc),
-                        # A gate that broke did not inspect the reply: that must veto.
+                        # A gate that broke did not inspect the reply: that must veto. On a graded
+                        # reply the runner makes the turn an error (`crash`).
                         severity=Severity.WARNING if graded else Severity.CRITICAL,
                     )
                 ],
@@ -383,6 +399,19 @@ class EvaluationEngine:
             and not has_critical_failure
             and not policy_failed
         )
+
+    @staticmethod
+    def crash(results: Sequence[EvalResult]) -> str | None:
+        """Why a graded turn cannot pass whatever its verdict says: which evaluators crashed on it,
+        and with what exception type. None when none did.
+
+        Kept out of `verdict` for the reason `declared_gap` is: the turn is an error, not failed,
+        unless a check that ran failed it.
+        """
+        crashed = [f"{r.evaluator!r} crashed ({r.kind})" for r in results if isinstance(r, CrashedResult)]
+        if not crashed:
+            return None
+        return f"evaluator {', '.join(crashed)}, so what it checks was not checked"
 
     @staticmethod
     def declared_gap(results: Sequence[EvalResult]) -> str | None:

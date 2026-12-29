@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 from repo import REPO
 
+from askback.evaluation.engine import DEFAULT_EVALUATORS
 from optional_deps import requires
 
 DEMO_SUITE = REPO / "src" / "askback" / "demo" / "suites" / "demo.yaml"
@@ -132,22 +133,30 @@ def test_an_evaluator_that_exits_when_built_stops_the_run_and_is_named(tmp_path:
 
 
 @pytest.mark.parametrize("workers", [1, 3])
-def test_an_evaluator_that_exits_while_grading_fails_its_check_and_the_report_is_written(
-    tmp_path: Path, workers: int
+@pytest.mark.parametrize("stop", ["SystemExit(0)", "RuntimeError('bad')"], ids=["exits", "raises"])
+def test_an_evaluator_that_crashes_while_grading_leaves_no_case_passing_and_the_report_is_written(
+    tmp_path: Path, stop: str, workers: int
 ) -> None:
-    source = PLUGIN.replace("return self.build", "raise SystemExit(0)\n        return self.build")
-    done = eval_with_tone(tmp_path, source, workers)
-    assert done.returncode == 1, done.stdout + done.stderr
+    """The six default evaluators used to outvote it: the demo passed 8 of 8."""
+    source = PLUGIN.replace("return self.build", f"raise {stop}\n        return self.build")
+    install(tmp_path, "askback-tone", "tone = tone_plugin:Tone", source=source)
+    names = [*DEFAULT_EVALUATORS, "tone"]
+    config = {"agent": {"adapter": "demo"}, "evaluation": {"evaluators": names}}
+    done = eval_with(tmp_path, config, workers)
+    assert done.returncode == 3, done.stdout + done.stderr
     [written] = (tmp_path / "out").glob("*.json")
     cases = json.loads(written.read_text(encoding="utf-8"))["cases"]
-    assert cases
+    assert len(cases) == 8
+    kind = stop.partition("(")[0]
     for case in cases:
+        assert not case["passed"] and case["score"] is None
+        assert "'tone'" in case["error"] and kind in case["error"]
         checks = [
             c for t in case["turns"] for r in t["results"] if r["evaluator"] == "tone" for c in r["checks"]
         ]
         assert checks, case
         assert {(c["name"], c["passed"], c["severity"]) for c in checks} == {("tone_error", False, "warning")}
-        assert all("SystemExit" in c["detail"] for c in checks)
+        assert all(kind in c["detail"] for c in checks)
 
 
 @pytest.mark.parametrize("workers", [1, 3])

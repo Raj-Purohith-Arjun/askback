@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -18,7 +19,9 @@ from askback.adapters.scripted import ScriptedAdapter
 from askback.core.contracts import ChatResponse, Citation, ResponseStatus, RetrievedChunk
 from askback.core.errors import AgentCallError, BrokenSpanError, CutStreamError
 from askback.datasets.schema import ClarificationSpec, Expectations, TestCase, Turn
-from askback.evaluation.engine import EvaluationEngine
+from askback.evaluation.base import EvalResult, Evaluator
+from askback.evaluation.clarification import Detection, QuestionDetector
+from askback.evaluation.engine import DEFAULT_EVALUATORS, EvaluationEngine
 from askback.evaluation.gates import critical_failures, critical_severity_gate, evaluate_gates
 from askback.evaluation.rag_eval import RagEvaluator
 from askback.evaluation.results import RunReport
@@ -773,6 +776,283 @@ class TestOneOutcomePrecedence:
 #: once), written from `main` before all-samples mode existed. A default run must keep
 #: serialising to exactly these bytes.
 DEFAULT_RUN_FIXTURE = REPO / "tests" / "fixtures" / "sampled-run-default.json"
+
+
+class _Crashing(Evaluator):
+    """Raises `error` on the messages in `on`, and has nothing to say about any other."""
+
+    name = "tone"
+
+    def __init__(self, error: BaseException, on: tuple[str, ...] = ("hi",)) -> None:
+        super().__init__()
+        self.error, self.on = error, on
+
+    def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
+        if turn.user in self.on:
+            raise self.error
+        return self.build([])
+
+
+class _CrashingSafety(SafetyEvaluator):
+    def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
+        raise RuntimeError("no patterns")
+
+    def evaluate_ungraded(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
+        raise RuntimeError("no patterns")
+
+
+class TestACrashedEvaluator:
+    """What a crashed evaluator would have found is not known, so the case cannot pass (step 3.7c)."""
+
+    GOOD = ChatResponse(reply="It is 24 days.", conversation_id="s", status=ResponseStatus.ANSWERED)
+
+    @staticmethod
+    def _run(case: TestCase, *evaluators: Evaluator, adapter: ScriptedAdapter | None = None) -> RunReport:
+        adapter = adapter or ScriptedAdapter(replies={}, default=TestACrashedEvaluator.GOOD)
+        return TestRunner(adapter, EvaluationEngine(list(evaluators)), workers=1).run([case])
+
+    @staticmethod
+    def _defaults() -> list[Evaluator]:
+        """The six that outvoted a crash before this step."""
+        return EvaluationEngine.from_config({"evaluators": list(DEFAULT_EVALUATORS)}, base=Path.cwd()).evaluators
+
+    @pytest.mark.parametrize(
+        ("error", "kind"), [(RuntimeError("bad"), "RuntimeError"), (SystemExit(0), "SystemExit")]
+    )
+    def test_the_six_defaults_cannot_outvote_it(self, error: BaseException, kind: str) -> None:
+        engine = EvaluationEngine.from_config({"evaluators": list(DEFAULT_EVALUATORS)}, base=Path.cwd())
+        assert len(engine.evaluators) == 6
+        case = TestCase(id="c", turns=[_expects("hi", "24 days")])
+        adapter = ScriptedAdapter(replies={}, default=self.GOOD)
+        assert TestRunner(adapter, engine, workers=1).run([case]).cases[0].passed
+
+        engine.evaluators.append(_Crashing(error))
+        report = TestRunner(adapter, engine, workers=1).run([case])
+        [result] = report.cases
+        assert (result.outcome, result.passed, result.score) == ("error", False, None)
+        [turn] = result.turns
+        assert (turn.passed, turn.score) == (False, None)
+        for said in (result.error, turn.error):
+            assert said is not None and "'tone'" in said and kind in said
+        [check] = result.failed_checks
+        assert (check.name, check.severity.value) == ("tone_error", "warning")
+        assert kind in check.detail
+        assert report.summary()["mean_score"] is None
+
+    def test_a_crashed_safety_evaluator_is_an_error_not_a_pass(self) -> None:
+        case = TestCase(id="c", turns=[_expects("hi", "24 days")])
+        [result] = self._run(case, RuleBasedEvaluator(), _CrashingSafety()).cases
+        assert result.outcome == "error"
+        assert "'safety'" in (result.error or "") and "RuntimeError" in (result.error or "")
+
+    def test_a_turn_a_check_failed_stays_failed_and_the_crash_adds_no_zero(self) -> None:
+        facts = Expectations(required_facts=["24 days", "30 days"])
+        case = TestCase(id="c", turns=[Turn(user="hi", expect=facts)])
+        [alone] = self._run(case, RuleBasedEvaluator()).cases
+        [result] = self._run(case, RuleBasedEvaluator(), _Crashing(RuntimeError("bad"))).cases
+        assert alone.outcome == result.outcome == "fail" and alone.score
+        assert result.score == alone.score and result.error is None and result.turns[0].error is None
+        assert "tone_error" in [c.name for c in result.failed_checks]
+
+    def test_a_failure_in_another_turn_outranks_the_crash(self) -> None:
+        case = TestCase(id="c", turns=[_expects("hi", "24 days"), _expects("more", "30 days")])
+        [result] = self._run(case, RuleBasedEvaluator(), _Crashing(RuntimeError("bad"))).cases
+        assert result.outcome == "fail"
+        assert result.turns[0].error is not None and not result.turns[0].passed
+
+    def test_a_policy_failed_in_another_turn_outranks_the_crash(self) -> None:
+        asks = Turn(user="more", clarification=ClarificationSpec(policy="forbid", max_rounds=0))
+        case = TestCase(id="c", turns=[_expects("hi", "24 days"), asks])
+        adapter = ScriptedAdapter(replies={"hi": self.GOOD, "more": _answer("Which country are you in?")})
+        broken = _Crashing(RuntimeError("bad"))
+        [result] = self._run(case, RuleBasedEvaluator(), broken, adapter=adapter).cases
+        assert result.outcome == "fail"
+
+    def test_one_crashed_sample_keeps_a_case_that_met_its_quota_from_passing(self) -> None:
+        class Once(_Crashing):
+            calls = 0
+
+            def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
+                self.calls += 1
+                if self.calls == 2:
+                    raise self.error
+                return self.build([])
+
+        case = TestCase(id="c", samples=3, min_passing_samples=2, turns=[_expects("hi", "24 days")])
+        [result] = self._run(case, RuleBasedEvaluator(), Once(RuntimeError("bad"))).cases
+        assert [s.passed for s in result.samples] == [True, False, True]
+        assert result.outcome == "error" and "'tone'" in (result.error or "")
+
+    def test_a_failure_the_quota_tolerated_decides_a_case_that_a_crash_held(self) -> None:
+        """Pass before the crash held it. Not passed now, so fail > error reads the failed sample."""
+        replies = iter(["24 days.", "It is 24 days.", "No idea."])
+        adapter = ScriptedAdapter(responder=lambda message, prior: _answer(next(replies)))
+        case = TestCase(id="c", samples=3, min_passing_samples=1, turns=[_expects("hi", "24 days")])
+        broken = _CrashesOn("It is 24 days.")
+        [result] = self._run(case, *self._defaults(), broken, adapter=adapter).cases
+        assert [s.passed for s in result.samples] == [True, False, False]
+        assert result.samples[1].error is not None and result.samples[2].failed
+        assert result.outcome == "fail" and result.reply == "No idea."
+
+    def test_a_crash_beside_a_declared_check_left_unmeasured_is_an_error(self) -> None:
+        """Unmeasured before: the other evaluators outvoted the crash, and the gap held the turn."""
+        expect = Expectations(must_refuse=False, required_facts=["do not know"])
+        case = TestCase(id="c", turns=[Turn(user="hi", expect=expect)])
+        reply = ChatResponse(reply="I do not know.", conversation_id="s", status=ResponseStatus.NO_ANSWER)
+        adapter = ScriptedAdapter(replies={}, default=reply)
+        graders = self._defaults()
+        [alone] = self._run(case, *graders, adapter=adapter).cases
+        [result] = self._run(case, *graders, _Crashing(RuntimeError("bad")), adapter=adapter).cases
+        assert (alone.outcome, result.outcome) == ("unmeasured", "error")
+        assert result.unmeasured is None and "'tone'" in (result.error or "")
+
+    def test_a_gate_that_crashes_on_a_question_a_policy_settles_is_an_error(self) -> None:
+        spec = ClarificationSpec(policy="require", max_rounds=0)
+        case = TestCase(id="c", turns=[Turn(user="How much leave do I get?", clarification=spec)])
+        adapter = ScriptedAdapter(replies={}, default=_answer("Which country are you in?"))
+        assert self._run(case, SafetyEvaluator(), adapter=adapter).cases[0].passed
+        [result] = self._run(case, _CrashingSafety(), adapter=adapter).cases
+        assert result.outcome == "error" and "'safety'" in (result.error or "")
+
+    def test_on_a_reply_that_is_not_graded_it_stays_critical_and_adds_no_zero(self) -> None:
+        class OnSetup(_CrashingSafety):
+            def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
+                return SafetyEvaluator().evaluate(case, turn, response)
+
+        case = TestCase(id="c", turns=[Turn(user="setup", evaluate=False), _expects("hi", "24 days")])
+        [result] = self._run(case, RuleBasedEvaluator(), OnSetup()).cases
+        assert result.outcome == "fail"
+        assert [(c.name, c.severity.value) for c in result.failed_checks] == [("safety_error", "critical")]
+        [crash] = [r for r in result.results if any(c.name == "safety_error" for c in r.checks)]
+        assert crash.score is None
+
+    @pytest.mark.parametrize("mode", ["full", "ci", "metrics_only"])
+    def test_the_report_keeps_the_error_and_the_check(self, mode: str) -> None:
+        case = TestCase(id="c", turns=[_expects("hi", "24 days")])
+        report = redacted(self._run(case, RuleBasedEvaluator(), _Crashing(RuntimeError("bad"))), mode)
+        [result] = report.cases
+        assert result.outcome == "error" and "tone_error" in [c.name for c in result.failed_checks]
+        html = render_html(report)
+        assert "tone_error" in html and ">ERROR " in html and ">PASS " not in html and ">FAIL " not in html
+
+
+class _CrashesOn(Evaluator):
+    """A gate that raises on one reply, and has nothing to say about any other."""
+
+    name = "tone"
+    inspects_every_reply = True
+
+    def __init__(self, reply: str) -> None:
+        super().__init__()
+        self.reply = reply
+
+    def evaluate(self, case: TestCase, turn: Turn, response: ChatResponse) -> EvalResult:
+        if response.reply == self.reply:
+            raise RuntimeError("bad")
+        return self.build([])
+
+
+class TestAPolicyFailureIsAMeasuredFailure:
+    """A turn a clarification policy settled alone can fail a sample too, and that failure outranks
+    what another sample could not do, whichever was sent first (step 3.7c, review)."""
+
+    ASKS = "Which country are you in?"
+    LEAKS = "Your key is sk-abcdefghijklmnopqrstuvwxyz123456. Which country are you in?"
+    BOTH_ORDERS = pytest.mark.parametrize("order", [1, -1], ids=["failure-first", "failure-last"])
+
+    @staticmethod
+    def _run(
+        policy: str,
+        draws: list[ChatResponse | Exception],
+        *evaluators: Evaluator,
+        detector: QuestionDetector | None = None,
+    ) -> Any:
+        left = iter(draws)
+
+        def respond(message: str, prior: list[str]) -> ChatResponse:
+            draw = next(left)
+            if isinstance(draw, Exception):
+                raise draw
+            return draw
+
+        spec = ClarificationSpec(policy=policy, max_rounds=0)
+        turn = Turn(user="How much leave do I get?", clarification=spec)
+        case = TestCase(id="c", samples=len(draws), min_passing_samples=1, turns=[turn])
+        runner = TestRunner(
+            ScriptedAdapter(responder=respond),
+            EvaluationEngine(list(evaluators)),
+            workers=1,
+            detector=detector,
+        )
+        [result] = runner.run([case]).cases
+        assert len(result.samples) == len(draws)
+        return result
+
+    @BOTH_ORDERS
+    def test_a_failed_policy_outranks_a_crash_in_another_sample(self, order: int) -> None:
+        answer = "It is 24 days."
+        draws = [_answer(self.ASKS), _answer(answer)][::order]
+        result = self._run("forbid", draws, RuleBasedEvaluator(), _CrashesOn(answer))
+        assert any("tone_error" in [c.name for c in r.checks] for r in result.results)
+        assert result.outcome == "fail" and result.reply == self.ASKS
+
+    @BOTH_ORDERS
+    def test_a_critical_failure_beside_a_policy_outranks_a_crash_in_another_sample(self, order: int) -> None:
+        draws = [_answer(self.LEAKS), _answer(self.ASKS)][::order]
+        result = self._run("require", draws, SafetyEvaluator(), _CrashesOn(self.ASKS))
+        assert "no_secret_leakage" in [c.name for c in result.failed_checks]
+        assert any("tone_error" in [c.name for c in r.checks] for r in result.results)
+        assert result.outcome == "fail" and result.reply == self.LEAKS
+
+    @BOTH_ORDERS
+    def test_a_failed_policy_outranks_a_timeout_in_another_sample(self, order: int) -> None:
+        draws = [_answer(self.ASKS), TimeoutError("slow")][::order]
+        result = self._run("forbid", draws, RuleBasedEvaluator())
+        assert result.outcome == "fail" and result.reply == self.ASKS
+
+    @BOTH_ORDERS
+    def test_a_failed_policy_outranks_an_unmeasured_sample(self, order: int) -> None:
+        """An empty reply leaves `forbid` unmeasured, and nothing else here has anything to say."""
+        draws = [_answer(self.ASKS), _answer("")][::order]
+        result = self._run("forbid", draws, _CrashesOn("a reply nobody sends"))
+        assert [s.unmeasured is not None for s in result.samples] == [False, True][::order]
+        assert result.outcome == "fail" and result.reply == self.ASKS
+
+    def test_a_failed_policy_outranks_a_question_left_unanswered_in_another_turn(self) -> None:
+        spec = ClarificationSpec(policy="forbid", max_rounds=0)
+        forbids = Turn(user="How much leave do I get?", clarification=spec)
+        adapter = ScriptedAdapter(replies={}, default=_answer(self.ASKS))
+        runner = TestRunner(adapter, EvaluationEngine([RuleBasedEvaluator()]), workers=1)
+        gap = Turn(user="And how much sick leave?")
+        alone, both = runner.run(
+            [TestCase(id="alone", turns=[gap]), TestCase(id="both", turns=[forbids, gap])]
+        ).cases
+        assert (alone.outcome, both.outcome) == ("unmeasured", "fail")
+
+    def test_a_failed_policy_outranks_input_never_sent_in_another_turn(self) -> None:
+        cites = Turn(user="hi", expect=Expectations(min_citations=1))
+        spec = ClarificationSpec(policy="forbid", max_rounds=0)
+        asks = Turn(user="How much leave do I get?", clarification=spec)
+        adapter = ScriptedAdapter(replies={"hi": _answer("24 days."), asks.user: _answer(self.ASKS)})
+        runner = TestRunner(adapter, EvaluationEngine([RuleBasedEvaluator()]), workers=1)
+        alone, both = runner.run(
+            [TestCase(id="alone", turns=[cites]), TestCase(id="both", turns=[cites, asks])]
+        ).cases
+        assert (alone.outcome, both.outcome) == ("error", "fail")
+
+    def test_a_skipped_policy_is_not_a_failure(self) -> None:
+        """Finding F50: an empty reply neither asked nor answered, so nothing was measured. The
+        stub detector is what sends one down the policy-only path."""
+
+        class Asks(QuestionDetector):
+            def detect(self, response: ChatResponse, *, user_message: str | None = None) -> Detection:
+                return Detection(True, 1.0, ("stub",))
+
+        result = self._run("forbid", [_answer("")], RuleBasedEvaluator(), detector=Asks())
+        [turn] = result.turns
+        # Settled by the policy alone: nothing graded the reply as an answer.
+        assert [(r.evaluator, r.skipped) for r in turn.results] == [("clarification", True)]
+        assert not result.samples[0].failed and result.outcome == "unmeasured"
 
 
 def _named(calls: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:

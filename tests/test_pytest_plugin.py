@@ -28,6 +28,7 @@ requires("httpx", extra="http", test_module="tests/test_pytest_plugin.py")
 
 from askback.core.contracts import Severity  # noqa: E402
 from askback.evaluation.base import Check, EvalResult  # noqa: E402
+from askback.evaluation.engine import DEFAULT_EVALUATORS  # noqa: E402
 from askback.evaluation.results import CaseResult, SampleResult  # noqa: E402
 from askback.pytest_plugin import (  # noqa: E402
     AskbackDegradedWarning,
@@ -267,6 +268,34 @@ def test_a_case_below_its_quota_fails_and_says_how_many_draws_passed(
     result.stdout.fnmatch_lines(
         ["cites: Failed: rule_based.min_citations", "*1 of 2 samples passed (3 planned); 3 needed.*"]
     )
+
+
+@pytest.mark.parametrize("stop", ["RuntimeError('bad')", "SystemExit(0)"], ids=["raises", "exits"])
+def test_a_case_whose_evaluator_crashed_is_an_error_not_a_pass(
+    pytester: pytest.Pytester, alternating: tuple[HTTPServer, list[int]], stop: str
+) -> None:
+    server, _ = alternating
+    _suite(pytester, [_sampled(1, 1)])
+    config = _config(pytester, server, strict=False)
+    data = yaml.safe_load(config.read_text(encoding="utf-8"))
+    data["evaluation"]["evaluators"] = [*DEFAULT_EVALUATORS, "crashing"]
+    config.write_text(yaml.safe_dump(data), encoding="utf-8")
+    pytester.makeconftest(
+        "from askback.core.registry import EVALUATORS\n"
+        "from askback.evaluation.base import Evaluator\n\n"
+        "class Crashing(Evaluator):\n"
+        "    name = 'crashing'\n"
+        "    def evaluate(self, case, turn, response):\n"
+        f"        raise {stop}\n\n"
+        "EVALUATORS.register('crashing')(Crashing)\n"
+    )
+
+    # Its own process: the registration would otherwise stay in this one.
+    result = pytester.runpytest_subprocess("--askback-config", str(config))
+
+    assert result.ret == pytest.ExitCode.TESTS_FAILED
+    result.stdout.fnmatch_lines([f"*evaluator 'crashing' crashed ({stop.partition('(')[0]})*"])
+    assert result.parseoutcomes().get("passed", 0) == 0
 
 
 def test_deselected_cases_are_not_sent_and_the_run_is_partial(

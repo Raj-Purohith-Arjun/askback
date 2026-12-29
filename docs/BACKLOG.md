@@ -146,9 +146,16 @@ against, and building them on the simulator's replies would fit them to the simu
 
 ## Evaluator errors
 
-- **An evaluator that crashes on a graded reply adds only a WARNING, so the case can still pass.** With the
-  six default evaluators and one that exits in `evaluate()`, the built-in demo passed 8 of 8 with a mean
-  score of 0.72 (2026-12-28). Planned as step 3.7c.
+- **No gate looks for a crashed evaluator, so a run with one can exit 0.** Planned as step 3.7d. **No release
+  before 3.7d is merged.** The case is an error or a fail, not a pass, and it lowers the pass rate and its suite's
+  rate, but these runs still exit 0 when the pass rate and the other gates pass (measured 2026-12-28):
+  - 1 case of 10 errors on a crashed evaluator and the other 9 pass, at the default 80% pass rate;
+  - an evaluator crashes on every case, with `suite_pass_rate: 0`;
+  - `--compare-baseline`: the crash is on a case that failed in the baseline and fails again. It adds no 0, so the
+    mean does not drop;
+  - `--compare-baseline`: the case was an error in the baseline and is an error again, now for the crash;
+  - `--fail-on-unmeasured`: an evaluator with no weight crashed on a turn where nothing else scored, so the case
+    is an error, not unmeasured.
 
 ## Clarification handling
 
