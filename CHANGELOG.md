@@ -7,6 +7,13 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Added
+
+- **A package can provide an evaluator** through the `askback.evaluators` entry-point group
+  (`docs/writing-an-evaluator.md`). The report context names each loaded one, with its package and
+  version, as `evaluator_plugins`; the HTML report's context line does not show it. One that cannot
+  be loaded stops the run, with exit 3 from the command line.
+
 ## [0.15.0] - 2026-12-26
 
 ### Breaking

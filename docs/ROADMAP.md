@@ -208,7 +208,7 @@ could not be measured, without opening an editor.
 *Cost: 2–3 weeks. Each item is a distribution channel, not a feature.*
 
 *Status, 2026-12-19:* shipped, except evaluator plugin discovery; the list below is the plan as
-written. The Action is now at `v5` (updated 2026-12-23). Its pull-request comment shipped in `v2.3.0` and was shown on a
+written. Discovery was built on 2026-12-28 and is not yet released. The Action is now at `v5` (updated 2026-12-23). Its pull-request comment shipped in `v2.3.0` and was shown on a
 real pull request on 2026-12-17 (`askback-action#4`, a throwaway from a branch of that repository,
 closed unmerged): one comment, updated by the second push. A pull request from a fork has not been
 shown on GitHub.
@@ -332,7 +332,7 @@ two rows after it moved down one.
 Phase 3. What shipped as 0.5.0 is the row above, not that. Most of Phase 3 had shipped before it
 (the Python API, pytest, JUnit and SARIF in 0.2.0; the Action in its own repository). What
 remained of Phase 3 on that date had no version: the PR comment, since shipped (see the status line
-in Phase 3), and evaluator plugin discovery, still open.
+in Phase 3), and evaluator plugin discovery, open then (built 2026-12-28, not yet released).
 
 *Amended 2026-12-19:* 0.9.0 was "citation support, calibrated detector, intervals, generated
 adversarial suites", gated on Phase 4. What shipped as 0.9.0 is the row above, not that, and Phase 4
