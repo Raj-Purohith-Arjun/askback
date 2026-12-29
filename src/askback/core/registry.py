@@ -70,7 +70,8 @@ class Registry(Generic[T]):
             dist = point.dist
             source = "package not recorded" if dist is None else f"{dist.name} {dist.version}"
             key = point.name.strip().lower()
-            # A documented boundary: importing someone else's package can raise anything.
+            # A documented boundary: importing someone else's package can raise anything, or
+            # call `sys.exit`, which uncaught would end the command as a success.
             try:
                 if key in found:
                     raise RegistryError(f"already registered by {found[key]}")
@@ -78,7 +79,7 @@ class Registry(Generic[T]):
                 # The module may have registered the same object itself, with the decorator.
                 if self._items.get(key) is not target:
                     self.register(key, target)
-            except Exception as exc:
+            except (Exception, SystemExit) as exc:
                 raise RegistryError(
                     f"{self.kind} plugin '{point.name}' from {source} ({point.value}) could not "
                     f"be loaded: {type(exc).__name__}: {exc}. Fix or uninstall that package."

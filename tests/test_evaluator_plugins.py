@@ -89,6 +89,15 @@ def test_the_command_exits_3_on_a_plugin_that_cannot_load(tmp_path: Path) -> Non
     assert "askback-tone" in done.stderr and "Traceback" not in done.stderr
 
 
+@pytest.mark.parametrize("call", ["sys.exit(0)", "sys.exit()", "raise SystemExit(0)"])
+def test_a_plugin_that_exits_on_import_does_not_end_the_run_as_a_success(tmp_path: Path, call: str) -> None:
+    """`SystemExit` is not an `Exception`: uncaught, the command would exit 0 with nothing graded."""
+    install(tmp_path, "askback-tone", "tone = tone_plugin:Tone", source=f"import sys\n{call}\n")
+    done = python(tmp_path, "-c", "from askback.cli import main; raise SystemExit(main(['eval']))")
+    assert done.returncode == 3, done.stdout + done.stderr
+    assert "askback-tone" in done.stderr and "SystemExit" in done.stderr
+
+
 def test_two_packages_cannot_both_provide_one_name(tmp_path: Path) -> None:
     install(tmp_path, "askback-tone", "tone = tone_plugin:Tone")
     install(tmp_path, "other-tone", "tone = other_plugin:Tone", module="other_plugin")
