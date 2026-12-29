@@ -16,7 +16,7 @@ from repo import REPO
 from test_gates import KNOWN_CRITICAL_CASES, SETTINGS, case, floors_met, report
 
 from askback import __version__
-from askback.cli import _print_summary, _print_verdict, main
+from askback.cli import _print_summary, _print_verdict, build_parser, main
 from askback.evaluation.gates import EXIT_ERROR, EXIT_FAILED, EXIT_OK, evaluate_gates
 from askback.evaluation.results import SampleResult
 
@@ -208,6 +208,23 @@ class TestCliRendering:
             )
             assert exit_code == EXIT_OK
             assert "8/8 passed" in capsys.readouterr().out
+
+    def test_a_wrong_log_level_is_a_usage_error_not_a_traceback(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        with pytest.raises(SystemExit) as exit_info:
+            main(["--log-level", "LOUD", "info"])
+
+        assert exit_info.value.code == EXIT_ERROR
+        err = capsys.readouterr().err
+        assert err.startswith("usage: askback")
+        assert "DEBUG" in err
+        assert "Traceback" not in err
+
+    @pytest.mark.parametrize("level", ["debug", "DEBUG"])
+    def test_log_level_accepts_either_case(self, level: str) -> None:
+        args = build_parser().parse_args(["--log-level", level, "info"])
+        assert args.log_level == "DEBUG"
 
     def test_version_prints_the_single_sourced_version(
         self, capsys: pytest.CaptureFixture[str]
