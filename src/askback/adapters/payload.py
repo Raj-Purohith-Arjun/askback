@@ -48,8 +48,16 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from ..core.contracts import Citation, ResponseStatus, RetrievedChunk, ToolCall
+from ..core.contracts import (
+    ChatResponse,
+    Citation,
+    Intent,
+    ResponseStatus,
+    RetrievedChunk,
+    ToolCall,
+)
 from ..core.errors import AgentCallError, BrokenSpanError, ConfigError, ReplyMappingError
+from .received import Received
 
 #: The `response_mapping` keys, each a dotted path into the reply. None has a default: a
 #: default names some agent's field, and every other agent that uses the name for something
@@ -873,7 +881,75 @@ def _a(kind: str) -> str:
     return f"an {kind}" if kind[:1] in "aeiou" else f"a {kind}"
 
 
+class SocketReply:
+    """Read the same fields from a single WebSocket message or merged Socket.IO events."""
+
+    def __init__(self, mapping: Mapping[str, Any] | None, spans: Any) -> None:
+        self.mapping = validated_mapping(mapping)
+        self.text = text_source((mapping or {})["text"])
+        self._items = item_maps(mapping)
+        self.spans = reply_spans(spans)
+
+    def received(self) -> Received:
+        return Received(held=(self.mapping.get("retrieved"), self.mapping.get("tools")))
+
+    def map(
+        self, merged: dict[str, Any], texts: list[str], session_id: str, latency_ms: float
+    ) -> ChatResponse:
+        m = self.mapping
+        failed = declared_error(merged, m)
+        if failed is not None:
+            # The agent said the turn failed: the runner ends it as an error (finding F48).
+            return ChatResponse(
+                reply="".join(texts),
+                conversation_id=session_id,
+                status=ResponseStatus.ERROR,
+                latency_ms=round(latency_ms, 3),
+                error=failed,
+            )
+        route, intent = read(merged, m, "route"), read(merged, m, "intent")
+        session = read(merged, m, "session")
+        # Joined first: a delimiter can be cut across two events.
+        text = "".join(texts)
+        answer, full_text = (text, None) if self.spans is None else self.spans.split(text)
+        return ChatResponse(
+            reply=answer,
+            full_text=full_text,
+            conversation_id=session if isinstance(session, str) and session else session_id,
+            route=route if isinstance(route, str) and route else "unknown",
+            status=status_from(read(merged, m, "status")),
+            intent=Intent(name=intent if isinstance(intent, str) and intent else "unknown"),
+            citations=[
+                citation(i, c, self._items.get("citations"), path=self.mapping.get("citations"))
+                for i, c in enumerate(self._list(merged, "citations"))
+            ],
+            retrieved=[
+                chunk(i, c, self._items.get("retrieved"), path=self.mapping.get("retrieved"))
+                for i, c in enumerate(self._list(merged, "retrieved"))
+            ],
+            tool_calls=[
+                tool(i, t, self._items.get("tools"), path=self.mapping.get("tools"))
+                for i, t in enumerate(self._list(merged, "tools"))
+            ],
+            latency_ms=round(latency_ms, 3),
+            reported=reported_fields(merged, m),
+        )
+
+    def _list(self, merged: dict[str, Any], key: str) -> list[Any]:
+        """An optional list field: absent is empty, present-but-wrong is a contract break."""
+        value = read(merged, self.mapping, key)
+        if value is MISSING or value is None:
+            return []
+        if not isinstance(value, list):
+            raise AgentCallError(
+                f"response_mapping.{key} path {self.mapping[key]!r} is a "
+                f"{type(value).__name__}, not a list"
+            )
+        return value
+
+
 __all__ = [
+    "SocketReply",
     "MISSING",
     "PLACEHOLDERS",
     "chunk",

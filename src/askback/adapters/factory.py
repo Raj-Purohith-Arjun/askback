@@ -27,7 +27,7 @@ from .in_process import DEFAULT_PRINCIPALS, InProcessAdapter, InProcessEngine
 #: config file at all never gets here: it is the built-in demo (see `askback.demo`).
 DEFAULT_ADAPTER = "in_process"
 
-VALID_ADAPTERS = ("in_process", "http", "socketio", "demo")
+VALID_ADAPTERS = ("in_process", "http", "socketio", "websocket", "demo")
 
 
 def adapter_name(settings: AppConfig) -> str:
@@ -90,6 +90,11 @@ def build_adapter(
         from ..demo import DemoAdapter
 
         return DemoAdapter.from_config(agent)
+
+    if name == "websocket":
+        from .websocket_adapter import WebSocketAdapter
+
+        return WebSocketAdapter(agent)
 
     if name == "socketio":
         # No ImportError guard here: that module imports python-socketio when it

@@ -6,8 +6,7 @@ simulator in your process and a service on the other side of a load balancer.
 
 You have two routes, and usually the first is enough.
 
-1. **Configure the built-in `http` adapter** for any agent that takes a JSON request over
-   HTTP and returns JSON. No code.
+1. **Configure a built-in adapter** for HTTP, plain WebSocket or Socket.IO.
 2. **Write an adapter** for anything else: a library call, a CLI, a message queue, a gRPC
    service, an SDK.
 
@@ -15,13 +14,47 @@ You have two routes, and usually the first is enough.
 
 | Supported | Not supported |
 |---|---|
-| HTTP, `POST` with a JSON body and a JSON reply; request and response shape are config. | Raw WebSocket, gRPC, `GET`-only APIs. Write a short [Python adapter](#route-2-write-an-adapter). |
+| HTTP, `POST` with a JSON body and a JSON reply; request and response shape are config. | gRPC, `GET`-only APIs. Write a short [Python adapter](#route-2-write-an-adapter). |
 | HTTP, `POST` with a reply streamed as Server-Sent Events or newline-delimited JSON, once you [declare](#route-1-the-http-adapter) how it ends: an end frame, a sentinel or a quiet period. | A stream whose only end is the connection closing. Onyx's streamed reply is [recorded](../examples/validation/onyx/RECORD.md) as ending that way. |
+| [Plain WebSocket](#plain-websocket), one JSON request and one JSON reply per turn. | Binary messages, unsolicited events or replies split across several messages. |
 | Socket.IO (Flask-SocketIO and the like): namespace, event names, metadata-before-text, terminator or idle completion, JWT sign-in hook, rate limits. One connection per session. | Replies delivered through an acknowledgement callback instead of events. |
 | Python: implement `AgentAdapter` (`send`, `describe`, enter/exit). | |
 
 The Socket.IO adapter never re-sends a turn, and a lost connection ends that session. HTTP
 retries can deliver a turn twice: see [Route 1](#route-1-the-http-adapter).
+
+## Plain WebSocket
+
+Install with `pip install "askback[websocket]"`. Use this for an agent that reads one
+JSON text message and sends exactly one complete JSON object back. For example:
+
+```yaml
+agent:
+  adapter: websocket
+  url: wss://agent.example.org/chat
+  principal_headers:
+    test_user: {}
+  request_template:
+    input: "{message}"
+    thread: "{session_id}"
+  response_mapping:
+    text: output.text
+    status: outcome
+    citations: refs
+    tools: calls
+  timeout_s: 30
+  conversation: {state: server}
+```
+
+Run your suite with this `agent` section. A reply of `{"output":{"text":"hello"}}`
+provides text alone. Checks requiring status, citations or tool calls remain
+unmeasured. Use the same paths, item mappings and reply spans as for HTTP below.
+
+Each session has its own connection and one principal. Only declare
+`conversation: {state: server}` if the agent actually keeps history. A disconnect,
+timeout or unreadable message ends that session without replay. Use a direct
+`ws://` or `wss://` URL. Handshakes do not follow redirects. Use a different
+adapter for Socket.IO or a service that pushes updates between replies.
 
 ## Route 1: the `http` adapter
 

@@ -162,12 +162,12 @@ a text mapping declared by hand.
 
 First, the transport gap, because it is the one that makes the tool unusable rather than
 inconvenient: **most deployed chat agents stream**. Streamed HTTP (Server-Sent Events and
-newline-delimited JSON) is now read (plan step 2.0). Raw WebSocket is not, nor is a stream that ends
+newline-delimited JSON) is now read (plan step 2.0). Plain WebSocket now supports a single JSON reply per turn. It cannot grade a stream that ends
 only by closing. Phase 1 ran its agents over
 plain JSON and tried streaming on Open WebUI only, so how many agents need one of these is not
 measured. On the API that was graded, Ollama and Onyx stream by default, and Open WebUI and PrivateGPT do
 not; Dify's default was not recorded. Every one also offered plain JSON, and none needed plain WebSocket. So
-streamed HTTP came first, and WebSocket is deferred
+streamed HTTP came first, and multi-message WebSocket streams remain deferred
 ([BACKLOG.md](BACKLOG.md)). The work still comes before any convenience feature, since a convenience that cannot connect is worth nothing. The hard part is
 not the protocol, it is deciding what "the reply" is when it arrives in pieces, and saying so
 in writing.

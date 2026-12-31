@@ -7,6 +7,11 @@ config key, an endpoint or a report field, and when it does the entry says so.
 
 ## [Unreleased]
 
+### Added
+
+- A `websocket` adapter for one JSON text message each way per turn. Install
+  `askback[websocket]` and see [the configuration](docs/writing-an-adapter.md#plain-websocket).
+
 ## [0.16.0] - 2026-12-29
 
 ### Breaking

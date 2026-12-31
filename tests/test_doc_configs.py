@@ -26,7 +26,7 @@ from askback.datasets.schema import TestCase, Turn
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
 _BLOCK = re.compile(r"^( *)```ya?ml\n(.*?)^\1```", re.S | re.M)
-_CONFIG_ADAPTER = re.compile(r"^\s*adapter:\s*(http|socketio)\b", re.M)
+_CONFIG_ADAPTER = re.compile(r"^\s*adapter:\s*(http|socketio|websocket)\b", re.M)
 
 
 def _documented_configs() -> list[Any]:
@@ -55,6 +55,8 @@ def test_a_documented_config_loads(
     body: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     pytest.importorskip("httpx")
+    if "adapter: websocket" in body:
+        pytest.importorskip("websockets")
     if "adapter: socketio" in body:
         pytest.importorskip("socketio")
     # Building an adapter registers the config's tool declarations process-wide.

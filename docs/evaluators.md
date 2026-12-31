@@ -229,7 +229,7 @@ have been run, and what that evidence does not cover, are in [VALIDATION.md](VAL
 
 | Limit | Source |
 |---|---|
-| No plain WebSocket. | [BACKLOG](BACKLOG.md#transports) |
+| Plain WebSocket requires one JSON reply per turn. No multi-message streams. | [BACKLOG](BACKLOG.md#transports) |
 | No gRPC and no `GET`-only APIs: write a Python adapter. | [writing an adapter](writing-an-adapter.md#transports), [`http.py`](../src/askback/adapters/http.py) |
 | A stream whose only end is the connection closing is not supported. | [writing an adapter](writing-an-adapter.md#route-1-the-http-adapter) |
 | Socket.IO replies delivered through an acknowledgement callback are not read. | [BACKLOG](BACKLOG.md#socketio-adapter) |

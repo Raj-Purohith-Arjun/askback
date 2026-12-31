@@ -15,7 +15,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Raj-Purohith-Arjun/askback/badge)](https://scorecard.dev/viewer/?uri=github.com/Raj-Purohith-Arjun/askback)
 
 **Test a conversational agent the way it is used: over several turns, against its own sources, as different users.**
-`askback` drives your deployed agent through scripted conversations over HTTP or Socket.IO, grades the replies with layered checks, and turns the result into an exit code your CI can gate on.
+`askback` drives your deployed agent through scripted conversations over HTTP, Socket.IO or plain WebSocket, grades the replies with layered checks, and turns the result into an exit code your CI can gate on.
 
 <p align="center"><img src="https://raw.githubusercontent.com/Raj-Purohith-Arjun/askback/main/docs/cast/scan.gif" width="720" alt="A terminal: a demo agent starts, askback scan runs against it, and the outside-any-source check fails, read from the reply text, with exit code 1."></p>
 
@@ -342,7 +342,7 @@ opens the HR example's dashboard on port 8000. Testing your own agent needs none
 |---|---|
 | [Quickstart](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/quickstart.md) | a toy agent, a red run, a green one, a baseline; `init`, `scan`, all commands |
 | [Writing your first suite](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/first-suite.md) | cases, turns, expectations, clarifying questions, sampling |
-| [Writing an adapter](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/writing-an-adapter.md) | HTTP, streaming, Socket.IO, Python; probing an agent you cannot reach |
+| [Writing an adapter](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/writing-an-adapter.md) | HTTP, streaming, WebSocket, Socket.IO, Python; probing an agent you cannot reach |
 | [Evaluators](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/evaluators.md) | what each check needs, citations, known limits |
 | [Writing an evaluator](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/writing-an-evaluator.md) | your own checks |
 | [Reports](https://github.com/Raj-Purohith-Arjun/askback/blob/main/docs/reports.md) | redaction modes and formats |
