@@ -97,9 +97,8 @@ against, and building them on the simulator's replies would fit them to the simu
 
 ## Transports
 
-- **Plain WebSocket.** Deferred from plan step 2.0 on 2026-12-02. No agent in
-  `docs/VALIDATION.md` needed it, and every one offered a non-streaming HTTP reply. Plan step 2.0
-  has the evidence agent by agent.
+- **Plain WebSocket streams.** [One JSON message per turn](writing-an-adapter.md#plain-websocket)
+  is supported. Multiple application messages need a declared end before they can be graded.
 - **The rest of F29: a request over HTTP whose reply arrives on Socket.IO** (Open WebUI's web UI).
   Streamed HTTP does not close it. Deferred because the same agent's JSON API was graded.
 

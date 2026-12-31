@@ -67,29 +67,19 @@ from types import ModuleType
 from typing import Any, Protocol
 from urllib.parse import urlsplit
 
-from ..core.contracts import ChatResponse, Intent, ResponseStatus
+from ..core.contracts import ChatResponse
 from ..core.errors import AgentCallError, BrokenSpanError, ConfigError, CutStreamError
 from ..core.logging import get_logger
 from ..core.paths import describe_error
 from .base import AdapterLifecycle
 from .payload import (
     MISSING,
-    chunk,
-    citation,
-    declared_error,
+    SocketReply,
     declares_server_state,
     fill,
-    item_maps,
-    read,
-    reply_spans,
-    reported_fields,
-    status_from,
-    text_source,
-    tool,
     unmapped,
     uses_placeholder,
     validated_headers,
-    validated_mapping,
     validated_template,
 )
 from .received import Received
@@ -382,7 +372,6 @@ class SocketIOAdapter(AdapterLifecycle):
         spans: Any = None,
     ) -> None:
         super().__init__()
-        self._spans = reply_spans(spans)
         self.keeps_conversation = declares_server_state(conversation)
         try:
             self._sio: ModuleType = importlib.import_module("socketio")
@@ -420,11 +409,8 @@ class SocketIOAdapter(AdapterLifecycle):
         #: Whether each emitted payload carries askback's session id. A connection of its own
         #: per conversation is not an id the agent is given.
         self.sends_conversation_id = uses_placeholder(self._template, "session_id")
-        self._mapping = validated_mapping(response_mapping)
-        self._text = text_source((response_mapping or {})["text"])
-        self._items = item_maps(response_mapping)
-        #: Keys the config left out, so never read (F47; see HTTPAdapter.unmapped).
-        self.unmapped = unmapped(self._mapping)
+        self._reply = SocketReply(response_mapping, spans)
+        self.unmapped = unmapped(self._reply.mapping)
         self._content_mode = content_mode
         self._timeout_s = timeout_s
         self._idle_timeout_s = idle_timeout_s
@@ -511,8 +497,8 @@ class SocketIOAdapter(AdapterLifecycle):
         # Only when declared, so a run that declares nothing compares as it always did.
         if self.keeps_conversation:
             info["conversation"] = "server"
-        if self._spans is not None:
-            info["reply_spans"] = self._spans.describe()
+        if self._reply.spans is not None:
+            info["reply_spans"] = self._reply.spans.describe()
         return info
 
     # ------------------------------------------------------------------ #
@@ -550,7 +536,7 @@ class SocketIOAdapter(AdapterLifecycle):
                     f"({type(exc).__name__}); not retried, the session is lost"
                 ) from exc
 
-            got = _Got(received=Received(held=(self._mapping.get("retrieved"), self._mapping.get("tools"))))
+            got = _Got(received=self._reply.received())
             try:
                 self._await_reply(conn, session_id, got)
             except AgentCallError as exc:
@@ -558,7 +544,7 @@ class SocketIOAdapter(AdapterLifecycle):
                 raise CutStreamError(str(exc), got.sent(), got.received.held()) from exc
             latency_ms = (time.perf_counter() - started) * 1000
         try:
-            reply = self._map(got.merged, got.texts, session_id, latency_ms)
+            reply = self._reply.map(got.merged, got.texts, session_id, latency_ms)
         except BrokenSpanError as exc:
             raise BrokenSpanError(str(exc), got.sent(), got.received.held()) from exc
         except AgentCallError as exc:
@@ -741,12 +727,12 @@ class SocketIOAdapter(AdapterLifecycle):
             return payload
         # An event with no text at the declared place carries none, as before: a reply is
         # assembled from the events that do.
-        found = self._text.read(payload) if isinstance(payload, dict) else MISSING
+        found = self._reply.text.read(payload) if isinstance(payload, dict) else MISSING
         if found is MISSING:
             return None
         if not isinstance(found, str):
             raise AgentCallError(
-                f"content event {event!r}: response_mapping.text {self._text.describe()} "
+                f"content event {event!r}: response_mapping.text {self._reply.text.describe()} "
                 f"is a {type(found).__name__}, not text"
             )
         return found
@@ -761,60 +747,6 @@ class SocketIOAdapter(AdapterLifecycle):
                 "reply text or metadata, list it under content or metadata.",
                 self._endpoint, event,
             )
-
-    def _map(
-        self, merged: dict[str, Any], texts: list[str], session_id: str, latency_ms: float
-    ) -> ChatResponse:
-        m = self._mapping
-        failed = declared_error(merged, m)
-        if failed is not None:
-            # The agent said the turn failed: the runner ends it as an error (finding F48).
-            return ChatResponse(
-                reply="".join(texts),
-                conversation_id=session_id,
-                status=ResponseStatus.ERROR,
-                latency_ms=round(latency_ms, 3),
-                error=failed,
-            )
-        route, intent = read(merged, m, "route"), read(merged, m, "intent")
-        session = read(merged, m, "session")
-        # Joined first: a delimiter can be cut across two events.
-        text = "".join(texts)
-        answer, full_text = (text, None) if self._spans is None else self._spans.split(text)
-        return ChatResponse(
-            reply=answer,
-            full_text=full_text,
-            conversation_id=session if isinstance(session, str) and session else session_id,
-            route=route if isinstance(route, str) and route else "unknown",
-            status=status_from(read(merged, m, "status")),
-            intent=Intent(name=intent if isinstance(intent, str) and intent else "unknown"),
-            citations=[
-                citation(i, c, self._items.get("citations"), path=self._mapping.get("citations"))
-                for i, c in enumerate(self._list(merged, "citations"))
-            ],
-            retrieved=[
-                chunk(i, c, self._items.get("retrieved"), path=self._mapping.get("retrieved"))
-                for i, c in enumerate(self._list(merged, "retrieved"))
-            ],
-            tool_calls=[
-                tool(i, t, self._items.get("tools"), path=self._mapping.get("tools"))
-                for i, t in enumerate(self._list(merged, "tools"))
-            ],
-            latency_ms=round(latency_ms, 3),
-            reported=reported_fields(merged, m),
-        )
-
-    def _list(self, merged: dict[str, Any], key: str) -> list[Any]:
-        """An optional list field: absent is empty, present-but-wrong is a contract break."""
-        value = read(merged, self._mapping, key)
-        if value is MISSING or value is None:
-            return []
-        if not isinstance(value, list):
-            raise AgentCallError(
-                f"response_mapping.{key} path {self._mapping[key]!r} is a "
-                f"{type(value).__name__}, not a list"
-            )
-        return value
 
 
 # --------------------------------------------------------------------------- #

@@ -50,6 +50,8 @@ llm = ["httpx>=0.27"]
 http = ["httpx>=0.27"]
 # The Socket.IO adapter, for grading an agent that answers over a socket.
 socketio = ["python-socketio[client]>=5.11"]
+# Plain WebSocket framing and handshakes for the synchronous adapter.
+websocket = ["websockets>=14"]
 # The example Socket.IO agent the adapter's tests run against over a real socket.
 socketio-server = ["flask-socketio>=5.3", "simple-websocket>=1.0"]
 # tools/probe_agent.py, the single-file wire-format probe. It needs nothing from this package;
