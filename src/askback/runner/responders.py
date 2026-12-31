@@ -127,8 +127,8 @@ class PersonaResponder:
             unknown = sum(1 for key in keys if key not in facts)
             log.warning("Persona cited %d fact key(s) that are not on the sheet; declined.", unknown)
             return None
-        # A cited key is not a licence for a figure it does not contain.
-        allowed = " ".join(facts[key] for key in keys)
+        # Substring matching would let "12 boxes" justify "2 boxes".
+        allowed = {number for key in keys for number in _NUMBER.findall(facts[key])}
         if any(number not in allowed for number in _NUMBER.findall(answer)):
             log.warning("Persona stated a number outside its cited facts; declined.")
             return None

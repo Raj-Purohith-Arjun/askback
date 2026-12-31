@@ -645,6 +645,32 @@ class TestPersona:
         assert "Group A" not in [c[0] for c in adapter.calls]
 
     @pytest.mark.parametrize(
+        ("answer", "source"),
+        [
+            ("2 boxes.", "declined"),  # 2 appears on its own only in an uncited fact
+            ("12 boxes at 3 kg each.", "declined"),
+            ("12 boxes at 3.5 kg each.", "persona"),
+        ],
+    )
+    def test_numbers_must_match_cited_figures_exactly(self, answer: str, source: str) -> None:
+        persona = Persona(
+            goal="ship a parcel",
+            facts={"count": "12 boxes", "weight": "3.5 kg each", "delivery": "2 days"},
+        )
+        case = _case(_turn("Ship a parcel", fact="ready", answers=[]), persona=persona)
+        llm = FakeLLM(json.dumps({"answer": answer, "fact_keys": ["count", "weight"]}))
+        question = "Could you please specify how many boxes you have and how much each weighs?"
+        adapter = ScriptedAdapter(
+            replies={"Ship a parcel": _reply(question)}, default=_reply("The parcel is ready.")
+        )
+        report = _runner(adapter, persona_llm=llm).run([case])
+
+        (round_,) = report.cases[0].turns[0].rounds
+        assert round_.source == source
+        expected = answer if source == "persona" else persona.unknown_response
+        assert [call[0] for call in adapter.calls] == ["Ship a parcel", expected]
+
+    @pytest.mark.parametrize(
         "model_says",
         [
             '{"answer": "jane.doe@example.com, Group A.", "fact_keys": ["jane.doe@example.com"]}',

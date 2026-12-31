@@ -185,7 +185,14 @@ and `min_passing_samples` (run N times, require K), `user_id`/`tenant_id`, `risk
 Every reply is classified as a question or an answer by a free, deterministic detector. A
 question is answered (your scripted `answers`, then an optional model-backed `persona` that
 may only state facts from a sheet you give it) up to `max_rounds`, and the turn is graded on
-the **last** reply. Two outcomes are kept apart on purpose:
+the **last** reply.
+
+Askback extracts numbers from the persona's answer and the facts it cites using the same
+pattern. Each extracted number must match exactly. If the only cited fact says `12 boxes`
+and the model answers `2 boxes`, askback sends the persona's `unknown_response` to the agent
+and records the answer as `declined`.
+
+Two outcomes are kept apart on purpose:
 
 | It ends... | Meaning | Reported as |
 |---|---|---|
