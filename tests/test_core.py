@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from askback.cli import main
 from askback.core.config import AppConfig, default_samples, load_mapping
 from askback.core.errors import ConfigError, RegistryError
 from askback.core.registry import Registry
@@ -70,6 +71,34 @@ class TestConfig:
         assert data["server"]["host"] == "127.0.0.1", "unset var falls back to the default"
         assert data["server"]["port"] == 9999, "numeric env vars are coerced to int"
         assert data["server"]["debug"] is False, "boolean defaults are coerced too"
+
+    @pytest.mark.parametrize(
+        ("name", "content", "problem"),
+        [
+            ("bad.yaml", b"agent:\n  label: [config-marker, }", "invalid YAML at line 2, column 26"),
+            ("bad.json", b'{\n"config-marker": }', "invalid JSON at line 2, column 18"),
+            ("control.yml", b"label: config-marker\x00", "invalid YAML"),
+            ("date.yml", b"config-marker: 2026-13-45", "invalid YAML value"),
+            ("encoding.yaml", b"config-marker: \xff", "invalid UTF-8"),
+        ],
+        ids=["yaml", "json", "control-character", "date", "encoding"],
+    )
+    def test_malformed_config_stops_before_grading(
+        self, tmp_path, capsys, name, content, problem
+    ) -> None:
+        path = tmp_path / name
+        path.write_bytes(content)
+        with pytest.raises(ConfigError) as exc:
+            AppConfig.load(path)
+        assert problem in str(exc.value)
+
+        reports = tmp_path / "reports"
+        assert main(["--config", str(path), "eval", "--reports-dir", str(reports)]) == 3
+        [message] = capsys.readouterr().err.splitlines()
+        assert message.startswith("error: ")
+        assert str(path) in message and problem in message
+        assert "config-marker" not in message and "2026-13-45" not in message
+        assert not reports.exists()
 
     def test_missing_file_raises(self, tmp_path) -> None:
         with pytest.raises(ConfigError, match="not found"):

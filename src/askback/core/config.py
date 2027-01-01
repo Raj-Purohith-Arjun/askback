@@ -71,7 +71,11 @@ def load_mapping(path: str | Path) -> dict[str, Any]:
     p = Path(path)
     if not p.exists():
         raise ConfigError(f"Config file not found: {p}")
-    return _parsed(p.read_text(encoding="utf-8"), str(p), is_json=p.suffix.lower() == ".json")
+    try:
+        text = p.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise ConfigError(f"{p}: invalid UTF-8 config text") from exc
+    return _parsed(text, str(p), is_json=p.suffix.lower() == ".json")
 
 
 def parse_mapping(text: str) -> dict[str, Any]:
@@ -81,16 +85,34 @@ def parse_mapping(text: str) -> dict[str, Any]:
 
 def _parsed(text: str, where: str, *, is_json: bool) -> dict[str, Any]:
     if is_json:
-        data = json.loads(text)
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise ConfigError(
+                f"{where}: invalid JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}"
+            ) from exc
     else:
         try:
             import yaml
+            from yaml.error import MarkedYAMLError
         except ImportError as exc:  # pragma: no cover - environment dependent
             raise ConfigError(
                 "Reading YAML needs PyYAML. Run: pip install pyyaml "
                 "(or supply a .json file instead)."
             ) from exc
-        data = yaml.safe_load(text) or {}
+        try:
+            data = yaml.safe_load(text) or {}
+        except yaml.YAMLError as exc:
+            # PyYAML's exception text can quote the config line in CI logs.
+            if isinstance(exc, MarkedYAMLError) and exc.problem_mark:
+                mark = exc.problem_mark
+                raise ConfigError(
+                    f"{where}: invalid YAML at line {mark.line + 1}, column {mark.column + 1}"
+                ) from exc
+            raise ConfigError(f"{where}: invalid YAML") from exc
+        except ValueError as exc:
+            # PyYAML constructs dates before returning the mapping.
+            raise ConfigError(f"{where}: invalid YAML value (check dates and timestamps)") from exc
 
     if not isinstance(data, dict):
         raise ConfigError(f"{where} must contain a mapping at the top level.")

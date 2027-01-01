@@ -90,6 +90,10 @@ echo $?        # 1   (Windows PowerShell: $LASTEXITCODE)
 A report was written to `examples/toy-agent/reports/` (ignored by git). Open the JSON
 to see every check behind each verdict.
 
+If `--config` points to malformed YAML or JSON, Askback exits 3 before grading and writes
+no report. Check the file named in the error. For syntax errors, the message includes
+the line and column when the parser provides them.
+
 ## 4. Fix the agent
 
 Stop the toy agent (Ctrl+C in its terminal) and start the fixed one:
